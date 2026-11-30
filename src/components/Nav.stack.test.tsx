@@ -1,5 +1,5 @@
-// T5.6 Make the stack findable: a main-nav link "Paddle Stack" right after "For venue owners" (the user's call,
-// 2026-11-12). Plan names: `navLinks` in src/config/site.ts gains `{ href: '/paddle-stack', label: 'Paddle Stack' }`
+// T5.6 Make the stack findable: a main-nav link "Paddle stack" right after "For venue owners" (the user's call,
+// 2026-11-12). Plan names: `navLinks` in src/config/site.ts gains `{ href: '/paddle-stack', label: 'Paddle stack' }`
 // (a route, not a `#` anchor); Nav renders it as a router link in the top bar and in the phone menu panel
 // (`#menupanel`), while the anchor entries stay `/#…`.
 import { render, screen, within } from '@testing-library/react'
@@ -35,37 +35,37 @@ describe('navLinks config (T5.6)', () => {
   it('has a Paddle Stack route entry right after "For venue owners"', () => {
     const i = navLinks.findIndex((l) => l.label === 'For venue owners')
     expect(i).toBeGreaterThanOrEqual(0)
-    expect(navLinks[i + 1]).toEqual({ href: '/paddle-stack', label: 'Paddle Stack' })
+    expect(navLinks[i + 1]).toEqual({ href: '/paddle-stack', label: 'Paddle stack' })
   })
 
   it('keeps the other entries as # anchors', () => {
-    const others = navLinks.filter((l) => l.label !== 'Paddle Stack')
+    const others = navLinks.filter((l) => l.label !== 'Paddle stack')
     expect(others.map((l) => l.href)).toEqual(['#players', '#features', '#pricing', '#faq'])
   })
 
   it('exports stackLink for the footer with the same route and label', () => {
-    expect(stackLink).toEqual({ href: '/paddle-stack', label: 'Paddle Stack' })
+    expect(stackLink).toEqual({ href: '/paddle-stack', label: 'Paddle stack' })
   })
 })
 
 describe('Nav: Paddle Stack link (T5.6)', () => {
-  it('top bar links "Paddle Stack" to /paddle-stack, right after "For venue owners"', () => {
+  it('top bar links "Paddle stack" to /paddle-stack, right after "For venue owners"', () => {
     renderNav()
     const links = within(topBar()).getAllByRole('link', { hidden: true })
     const names = links.map((a) => a.textContent?.trim())
     const i = names.indexOf('For venue owners')
     expect(i).toBeGreaterThanOrEqual(0)
-    expect(names[i + 1]).toBe('Paddle Stack')
+    expect(names[i + 1]).toBe('Paddle stack')
     expect(links[i + 1]).toHaveAttribute('href', '/paddle-stack')
   })
 
-  it('phone menu panel links "Paddle Stack" to /paddle-stack, right after "For venue owners"', () => {
+  it('phone menu panel links "Paddle stack" to /paddle-stack, right after "For venue owners"', () => {
     renderNav()
     const links = within(menuPanel()).getAllByRole('link', { hidden: true })
     const names = links.map((a) => a.textContent?.trim())
     const i = names.indexOf('For venue owners')
     expect(i).toBeGreaterThanOrEqual(0)
-    expect(names[i + 1]).toBe('Paddle Stack')
+    expect(names[i + 1]).toBe('Paddle stack')
     expect(links[i + 1]).toHaveAttribute('href', '/paddle-stack')
   })
 
@@ -87,7 +87,7 @@ describe('Nav: Paddle Stack link (T5.6)', () => {
     const user = userEvent.setup()
     renderNav()
     expect(screen.getByTestId('where')).toHaveTextContent('/')
-    await user.click(within(topBar()).getByRole('link', { name: 'Paddle Stack', hidden: true }))
+    await user.click(within(topBar()).getByRole('link', { name: 'Paddle stack', hidden: true }))
     expect(screen.getByTestId('where')).toHaveTextContent('/paddle-stack')
   })
 
@@ -97,7 +97,7 @@ describe('Nav: Paddle Stack link (T5.6)', () => {
     const menu = screen.getByRole('button', { name: 'Menu' })
     await user.click(menu)
     expect(menu).toHaveAttribute('aria-expanded', 'true')
-    await user.click(within(menuPanel()).getByRole('link', { name: 'Paddle Stack', hidden: true }))
+    await user.click(within(menuPanel()).getByRole('link', { name: 'Paddle stack', hidden: true }))
     expect(screen.getByTestId('where')).toHaveTextContent('/paddle-stack')
     expect(menu).toHaveAttribute('aria-expanded', 'false')
   })

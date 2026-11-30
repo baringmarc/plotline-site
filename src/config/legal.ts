@@ -16,7 +16,7 @@ const notBilled = pricing.notBilled.map((n, i) => (i ? n[0].toLowerCase() + n.sl
 
 export const terms = (supportEmail: string): LegalPage => ({
   title: 'Terms for venues',
-  updated: 'October 2026',
+  updated: 'November 2026',
   intro: `These terms cover a venue's use of Plotline: an online booking page for your courts and the admin pages to run them. These terms are between your venue and ${provider}. Questions: ${supportEmail}.`,
   sections: [
     {
@@ -39,6 +39,7 @@ export const terms = (supportEmail: string): LegalPage => ({
       title: 'Payments',
       paragraphs: [
         'Players pay you directly: into your own GCash, Maya or bank account, by QR code or transfer, and send a proof that you approve. Plotline never holds your money. You collect the booking fee together with the court price.',
+        'Payment proof files are deleted 60 days after the booking ends. The payment record (amount, reference number and date) stays.',
         'Refunds to players are between you and the player.',
       ],
     },

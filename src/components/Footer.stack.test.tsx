@@ -1,5 +1,5 @@
 // T5.6 Make the stack findable: a footer link to Paddle Stack. Plan names: `stackLink` in src/config/site.ts
-// (`{ href: '/paddle-stack', label: 'Paddle Stack' }`), rendered by Footer as a router link.
+// (`{ href: '/paddle-stack', label: 'Paddle stack' }`), rendered by Footer as a router link.
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
@@ -23,9 +23,9 @@ function renderFooter() {
 }
 
 describe('Footer: Paddle Stack link (T5.6)', () => {
-  it('shows a "Paddle Stack" link to /paddle-stack from stackLink', () => {
+  it('shows a "Paddle stack" link to /paddle-stack from stackLink', () => {
     renderFooter()
-    expect(stackLink.label).toBe('Paddle Stack')
+    expect(stackLink.label).toBe('Paddle stack')
     expect(screen.getByRole('link', { name: stackLink.label })).toHaveAttribute('href', '/paddle-stack')
   })
 
