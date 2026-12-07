@@ -11,13 +11,13 @@ const PHOTO = fileURLToPath(new URL('../public/demo/court-1.jpg', import.meta.ur
 // The Share/Close bar is left out: it sticks to the bottom over the options on a phone, on purpose (opaque background).
 const dialogCards = '.stack-card-preview, .stack-card-options'
 
-async function scoredBoard(page: Page, theme: (typeof themes)[number]) {
+async function scoredBoard(page: Page, theme: (typeof themes)[number], names = NAMES) {
   watch(page)
   await stubNetwork(page)
   await setTheme(page, theme)
   await page.goto('/paddle-stack')
   await page.getByRole('textbox', { name: 'Game title (optional)' }).fill('Sunday Open Play')
-  await page.getByRole('textbox', { name: 'Players' }).fill(NAMES)
+  await page.getByRole('textbox', { name: 'Players' }).fill(names)
   await page.getByRole('button', { name: 'Start the stack' }).click()
   const court1 = page.getByRole('region', { name: 'Court 1' })
   await court1.getByRole('button', { name: 'Enter score' }).click()
@@ -35,6 +35,9 @@ async function previewReady(page: Page) {
   await expect.poll(() => img.evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth > 0), { timeout: 20_000 }).toBe(true)
 }
 
+// T9.1: a long session's standings are all on the card (two columns), or on more than one image.
+const many = (n: number) => Array.from({ length: n }, (_, i) => `Player ${i + 1}`).join('\n')
+
 for (const theme of themes) {
   test.describe(`share cards, ${theme}`, () => {
     test('player card preview', async ({ page }, testInfo) => {
@@ -50,6 +53,27 @@ for (const theme of themes) {
       await page.getByRole('radio', { name: 'Post' }).check()
       await previewReady(page)
       await checkPage(page, testInfo, { name: `stack-card-group-${theme}`, cards: dialogCards })
+    })
+
+    for (const size of ['Story', 'Post'] as const) {
+      test(`group card with 24 players, ${size.toLowerCase()} size`, async ({ page }, testInfo) => {
+        await scoredBoard(page, theme, many(24))
+        await page.getByRole('button', { name: 'Share standings' }).click()
+        await page.getByRole('radio', { name: size }).check()
+        await previewReady(page)
+        await checkPage(page, testInfo, { name: `stack-card-group-24-${size.toLowerCase()}-${theme}`, cards: dialogCards })
+      })
+    }
+
+    test('group card with 70 players takes two images', async ({ page }, testInfo) => {
+      await scoredBoard(page, theme, many(70))
+      await page.getByRole('button', { name: 'Share standings' }).click()
+      const dialog = page.getByRole('dialog', { name: 'Share a card' })
+      for (const n of [1, 2]) {
+        const img = dialog.getByRole('img', { name: `Preview of image ${n} of 2` })
+        await expect(img).toHaveAttribute('src', /^blob:/, { timeout: 20_000 })
+      }
+      await checkPage(page, testInfo, { name: `stack-card-group-70-${theme}`, cards: dialogCards })
     })
   })
 }

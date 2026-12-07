@@ -1,5 +1,6 @@
 // T5.5 review, carried into T8.7's share dialog: a download that throws shows the failure message instead of an
-// unhandled rejection.
+// unhandled rejection. T9.1: the group card is shared through `shareOrDownloadMany` (all its images together), so
+// both share functions are mocked to throw.
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
@@ -7,7 +8,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { paddleStack } from '../../config/paddleStack'
 import { createSession, fillCourts, recordScore } from './engine'
 import { drawGroupCard } from './shareCards/drawCard'
-import { shareOrDownload } from './shareImage'
+import { shareOrDownload, shareOrDownloadMany } from './shareImage'
 import { StackPage } from './StackPage'
 import { saveStack } from './storage'
 
@@ -18,7 +19,7 @@ vi.mock('./shareCards/drawCard', () => ({
 
 vi.mock('./shareImage', async (importOriginal) => {
   const actual = await importOriginal<typeof import('./shareImage')>()
-  return { ...actual, shareOrDownload: vi.fn() }
+  return { ...actual, shareOrDownload: vi.fn(), shareOrDownloadMany: vi.fn() }
 })
 
 class MemoryStorage {
@@ -50,6 +51,7 @@ afterEach(() => {
 
 it('shows the failure message in the share dialog when the download itself throws', async () => {
   vi.mocked(shareOrDownload).mockRejectedValue(new Error('createObjectURL failed'))
+  vi.mocked(shareOrDownloadMany).mockRejectedValue(new Error('createObjectURL failed'))
   render(
     <MemoryRouter>
       <StackPage />
@@ -61,4 +63,5 @@ it('shows the failure message in the share dialog when the download itself throw
   await waitFor(() => expect(drawGroupCard).toHaveBeenCalled())
   await user.click(within(dialog).getByRole('button', { name: paddleStack.share.shareButton }))
   expect(await within(dialog).findByRole('alert')).toHaveTextContent(paddleStack.share.failed)
+  expect(shareOrDownloadMany).toHaveBeenCalledTimes(1)
 })

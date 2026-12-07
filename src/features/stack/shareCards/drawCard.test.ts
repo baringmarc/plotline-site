@@ -2,14 +2,18 @@
 // choice and darkness, and the share-or-download fallback; no network request when making or sharing a card, uploaded
 // photo included". Plan gate, SPEC §6 "T8.7 plan gate" (2026-11-18): story 1080×1920 and post 1080×1350; four
 // built-in backgrounds drawn on the canvas (no image files); the organizer's photo under a darkness overlay; the group
-// card shows the rows that fit, then "+N more". T8.2: names and headings in the Paddle Stack face, after it loads.
+// card shows the rows that fit, then "+N more" (replaced by T9.1, SPEC §6 2026-12-07: every player is on the card, in
+// one or two columns, on more than one image only past two full columns; no "+N more" line ever; with several images
+// each shows `share.pageOf(page, pages)`; the column and row geometry is tested in drawCard.group.test.ts). T8.2:
+// names and headings in the Paddle Stack face, after it loads.
 //
 // Contract (the plan's names): `drawPlayerCard(data, { size, background, darkness })` and
 // `drawGroupCard(data, { size, background, darkness })` draw on a `document.createElement('canvas')` of
 // `CARD_SIZES[size]` and resolve with its PNG (`toBlob(…, 'image/png')`); they reject without a 2D context or when
 // toBlob gives null. A photo background is drawn with `drawImage`, covering the card without stretching, then a
 // full-card shade of effective alpha `overlayAlpha(darkness)`. Copy (the place line is gone since T8.7c):
-// `share.winRateLabel`, `share.streakLabel`, `share.record`, `share.diff`, `share.more(n)`, `share.footer`.
+// `share.winRateLabel`, `share.streakLabel`, `share.record`, `share.diff`, `share.pageOf(n, of)` (T9.1),
+// `share.footer`.
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { paddleStack } from '../../../config/site'
 import { STACK_DISPLAY } from '../fonts'
@@ -181,7 +185,10 @@ const groupData = (over: Partial<GroupCardData> = {}): GroupCardData => ({
     { place: 2, name: 'Juan dela Cruz', record: '3–1', diff: '+6' },
     { place: 4, name: 'Jose Rizal', record: '0–4', diff: '−30' },
   ],
-  more: 0,
+  columns: 1,
+  rowHeight: 62,
+  page: 1,
+  pages: 1,
   footer: share.footer,
   ...over,
 })
@@ -306,17 +313,47 @@ describe('drawGroupCard', () => {
     expect(drawn).toContain(share.footer)
   })
 
-  it('draws "+N more" when players did not fit', async () => {
+  it('never draws a "+N more" line, even on a full two-column image that has a next image (T9.1)', async () => {
+    const rows = Array.from({ length: 36 }, (_, i) => ({ place: i + 1, name: `Player ${i + 1}`, record: '1–1', diff: '0' }))
     const fake = fakeCanvas()
-    await drawGroupCard(groupData({ more: 9 }), { size: 'post', background: builtin(), darkness: 50 })
-    expect(joined(fake)).toContain(share.more(9))
+    await drawGroupCard(groupData({ rows, columns: 2, rowHeight: 40, page: 1, pages: 2 }), { size: 'post', background: builtin(), darkness: 50 })
+    expect(joined(fake)).not.toMatch(/\+\s?\d+\s+more/i)
+    expect(joined(fake)).not.toMatch(/\bmore\b/i)
+    expect(share).not.toHaveProperty('more')
   })
 
   it('draws no "more" line when everyone fits', async () => {
     const fake = fakeCanvas()
-    await drawGroupCard(groupData({ more: 0 }), { size: 'story', background: builtin(), darkness: 50 })
-    expect(joined(fake)).not.toContain(share.more(0))
+    await drawGroupCard(groupData(), { size: 'story', background: builtin(), darkness: 50 })
     expect(joined(fake)).not.toMatch(/\+\s?\d+\s+more/i)
+    expect(joined(fake)).not.toMatch(/\bmore\b/i)
+  })
+
+  it('draws "page of pages" when the standings take several images (T9.1)', async () => {
+    const fake = fakeCanvas()
+    await drawGroupCard(groupData({ page: 2, pages: 3 }), { size: 'story', background: builtin(), darkness: 50 })
+    expect(typeof share.pageOf(2, 3)).toBe('string')
+    expect(fake.texts.map((t) => t.text)).toContain(share.pageOf(2, 3))
+  })
+
+  it('draws no page label on a single image (T9.1)', async () => {
+    const fake = fakeCanvas()
+    await drawGroupCard(groupData({ page: 1, pages: 1 }), { size: 'post', background: builtin(), darkness: 50 })
+    expect(fake.texts.map((t) => t.text)).not.toContain(share.pageOf(1, 1))
+  })
+
+  it('draws the header and the footer on every image of several (T9.1)', async () => {
+    for (const page of [1, 2]) {
+      const fake = fakeCanvas()
+      const data = groupData({ page, pages: 2 })
+      await drawGroupCard(data, { size: 'post', background: builtin(), darkness: 50 })
+      const drawn = joined(fake)
+      expect(drawn, `image ${page}`).toContain(data.title)
+      expect(drawn, `image ${page}`).toContain(data.date)
+      expect(drawn, `image ${page}`).toContain(share.footer)
+      expect(drawn, `image ${page}`).toContain(share.pageOf(page, 2))
+      vi.restoreAllMocks()
+    }
   })
 
   it('draws the names in the Paddle Stack face', async () => {
@@ -427,7 +464,7 @@ describe('the organizer’s photo and the darkness', () => {
     await drawPlayerCard(playerData(), { size: 'story', background: { kind: 'photo', image: photo() }, darkness: 40 })
     vi.mocked(document.createElement).mockRestore()
     fakeCanvas()
-    await drawGroupCard(groupData({ more: 3 }), { size: 'post', background: { kind: 'photo', image: photo() }, darkness: 40 })
+    await drawGroupCard(groupData({ page: 1, pages: 2 }), { size: 'post', background: { kind: 'photo', image: photo() }, darkness: 40 })
     vi.mocked(document.createElement).mockRestore()
     fakeCanvas()
     await drawGroupCard(groupData(), { size: 'story', background: builtin(2), darkness: 40 })

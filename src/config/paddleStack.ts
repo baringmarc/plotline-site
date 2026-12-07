@@ -215,6 +215,8 @@ export const paddleStack = {
     cardButtonFor: (name: string) => `Share card for ${name}`,
     dialogTitle: "Share a card",
     previewAlt: "Preview of the card",
+    /** Each image's preview when the standings take more than one (T9.1). */
+    pageAlt: (n: number, of: number) => `Preview of image ${n} of ${of}`,
     sizeLabel: "Size",
     sizes: { story: "Story", post: "Post" },
     backgroundLabel: "Background",
@@ -240,8 +242,8 @@ export const paddleStack = {
     /** The player card's stat labels (with `record` and `diff` above). */
     winRateLabel: "Win %",
     streakLabel: "Best streak",
-    /** Under the group card's rows when not everyone fits. */
-    more: (n: number) => `+${n} more`,
+    /** On the group card when the standings take more than one image (T9.1). */
+    pageOf: (n: number, of: number) => `${n} of ${of}`,
     /** Arranging the player card in the preview (T8.7b). */
     layout: {
       hint: "Tap the card to pick it, then drag it to move it.",
@@ -267,6 +269,8 @@ export const paddleStack = {
       reset: "Reset layout",
     },
     groupFileName: "paddle-stack-standings.png",
+    /** Each image's file name when the standings take more than one (T9.1). */
+    groupPageFileName: (n: number) => `paddle-stack-standings-${n}.png`,
     /** A file name safe on every phone: lowercase letters, digits and dashes. */
     playerFileName: (name: string) => {
       const slug = name

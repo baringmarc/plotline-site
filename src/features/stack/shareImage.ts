@@ -10,18 +10,33 @@
 export const DOWNLOAD_URL_LIFETIME_MS = 60_000
 
 /** Shares the image as a file where the browser can (the phone's share sheet), otherwise downloads it. */
-export async function shareOrDownload(blob: Blob, fileName: string): Promise<'shared' | 'downloaded' | 'cancelled'> {
-  const file = new File([blob], fileName, { type: 'image/png' })
+export function shareOrDownload(blob: Blob, fileName: string): Promise<'shared' | 'downloaded' | 'cancelled'> {
+  return shareOrDownloadMany([{ blob, fileName }])
+}
+
+/**
+ * Shares several images in one share sheet where the browser can (T9.1: standings that take more than one image),
+ * otherwise downloads each of them.
+ */
+export async function shareOrDownloadMany(
+  images: { blob: Blob; fileName: string }[],
+): Promise<'shared' | 'downloaded' | 'cancelled'> {
+  const files = images.map(({ blob, fileName }) => new File([blob], fileName, { type: 'image/png' }))
   const nav = navigator as Navigator & { canShare?: (d: ShareData) => boolean }
-  if (typeof nav.canShare === 'function' && typeof nav.share === 'function' && nav.canShare({ files: [file] })) {
+  if (typeof nav.canShare === 'function' && typeof nav.share === 'function' && nav.canShare({ files })) {
     try {
-      await nav.share({ files: [file] })
+      await nav.share({ files })
       return 'shared'
     } catch (err) {
       if ((err as { name?: string } | null)?.name === 'AbortError') return 'cancelled'
-      // Any other failure: fall back to a download.
+      // Any other failure: fall back to downloads.
     }
   }
+  for (const { blob, fileName } of images) download(blob, fileName)
+  return 'downloaded'
+}
+
+function download(blob: Blob, fileName: string) {
   const url = URL.createObjectURL(blob)
   const a = document.createElement('a')
   a.href = url
@@ -30,5 +45,4 @@ export async function shareOrDownload(blob: Blob, fileName: string): Promise<'sh
   a.click()
   a.remove()
   setTimeout(() => URL.revokeObjectURL(url), DOWNLOAD_URL_LIFETIME_MS)
-  return 'downloaded'
 }
