@@ -417,6 +417,58 @@ describe('Steps, "Getting started" (T2.4)', () => {
   })
 })
 
+describe('Steps, onboarding copy (T41.5)', () => {
+  it('keeps the label and title, with the new lead', () => {
+    expect(stepsHead.label).toBe('Getting started')
+    expect(stepsHead.title).toBe('Live in four steps')
+    expect(stepsHead.lead).toBe(
+      "Send us your court details. We'll set up your booking page with you and show your team how to run it.",
+    )
+  })
+
+  it('renders the new lead on the page', () => {
+    const { container } = render(<Steps />)
+    expect(container.textContent).toContain(stepsHead.lead)
+    expect(container.textContent).toContain('Send us your court details.')
+  })
+
+  it('has the four new step titles, in order', () => {
+    expect(steps.map((s) => s.title)).toEqual([
+      'You send your details',
+      'We build your booking page',
+      'You check it',
+      'We launch together',
+    ])
+  })
+
+  it('no longer uses the old step titles', () => {
+    const titles = steps.map((s) => s.title)
+    for (const old of ['You contact us', 'We set up your venue', 'You get your link', 'We walk you through it']) {
+      expect(titles).not.toContain(old)
+    }
+  })
+
+  it('step 1 body covers courts, opening hours, rates, booking rules and where players pay', () => {
+    const body = steps[0].body
+    expect(body).toMatch(/courts/i)
+    expect(body).toMatch(/opening hours/i)
+    expect(body).toMatch(/rates/i)
+    expect(body).toMatch(/booking rules/i)
+    expect(body).toMatch(/where players pay/i)
+  })
+
+  it('step 3 body says the venue checks it before anyone has the link', () => {
+    expect(steps[2].body).toMatch(/before anyone/i)
+  })
+
+  it('step 4 body covers approving a payment proof, changing a rate and blocking a court', () => {
+    const body = steps[3].body
+    expect(body).toMatch(/approv\w* a payment proof/i)
+    expect(body).toMatch(/chang\w* a rate/i)
+    expect(body).toMatch(/block\w* a court/i)
+  })
+})
+
 /** Features court-booking-system doesn't ship yet (SAAS-PLAN Phase 5 "Copy"; SPEC §3.1). */
 const UNSHIPPED =
   /staff accounts?|booking alerts?|waitlist|skill level|reminder|logo|pay at the venue|pay when they arrive|walk-in|open play (sessions? )?(with )?slots|join open play|sign(s)? up for (open play|a session)/i

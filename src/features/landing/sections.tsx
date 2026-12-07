@@ -111,7 +111,8 @@ export function PlayerSide() {
       <div className="in">
         <SectionHead label={playerSide.label} title={playerSide.title} lead={playerSide.lead} />
         {/* one swipeable row on phones, four columns on wide screens */}
-        <ol className="walk" aria-label={playerSide.label}>
+        {/* tabIndex: the row scrolls sideways on phones, so keyboard users must be able to focus it (axe scrollable-region-focusable) */}
+        <ol className="walk" aria-label={playerSide.label} tabIndex={0}>
           {playerSide.steps.map((s, i) => (
             <li key={s.title}>
               <div className="frame">

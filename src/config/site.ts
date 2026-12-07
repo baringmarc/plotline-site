@@ -510,25 +510,25 @@ export const moneyFlow = {
 export const stepsHead = {
   label: "Getting started",
   title: "Live in four steps",
-  lead: "Nothing to set up on your own. We get your venue online together with you.",
+  lead: "Send us your court details. We'll set up your booking page with you and show your team how to run it.",
 };
 
 export const steps = [
   {
-    title: "You contact us",
-    body: "Send the form below or message us, and we set up a call at a time that suits you.",
+    title: "You send your details",
+    body: "Your courts, opening hours, rates, booking rules and where players pay, by the form below or a message.",
   },
   {
-    title: "We set up your venue",
-    body: "We add your courts, opening hours, rates and payment details with you.",
+    title: "We build your booking page",
+    body: "We enter everything for you and keep the link private while we work.",
   },
   {
-    title: "You get your link",
-    body: "Your own booking page, ready to post on your Facebook page and in your group chats.",
+    title: "You check it",
+    body: "Your own courts and prices, live, before anyone has the link.",
   },
   {
-    title: "We walk you through it",
-    body: "A short walkthrough for you and your team, and we stay a message away after.",
+    title: "We launch together",
+    body: "We show your team how to approve a payment proof, change a rate and block a court, and we stay a message away after.",
   },
 ];
 

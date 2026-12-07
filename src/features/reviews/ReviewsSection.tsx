@@ -15,7 +15,7 @@ export function ReviewsSection() {
         <p className="sub">Real reviews from people who book and run courts with us.</p>
 
         {reviews.isPending ? (
-          <div className="grid3" aria-label="Loading reviews">
+          <div className="grid3" role="status" aria-label="Loading reviews">
             <div className="card skeleton" />
             <div className="card skeleton" />
             <div className="card skeleton" />
