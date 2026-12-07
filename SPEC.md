@@ -113,7 +113,7 @@ A free open-play queue for organizers (`/paddle-stack`). The engine (`src/featur
 
 **Filling courts** (`fillCourts`). Continuous formats fill each free court, lowest court first, while enough players are waiting (4 in doubles, 2 in singles) and the format's rule finds a game (Round Robin may leave a court free, below). Round formats start a new round only when no game is on any court.
 
-**Results.** A game ends with a score (whole numbers 0–99 per side, no tie) or is skipped (no winner, no score; it still counts as a turn played). Only scored games count in the standings.
+**Results.** A game ends with a score (whole numbers 0–99 per side, no tie, and the winner on at least 11, `MIN_WINNING_SCORE`: below it `recordScore` refuses with `low-score` and the score form says "The winning score must be 11 or more." and keeps the typed values, T9.2; saves and live boards that already hold a lower score still load) or is skipped (no winner, no score; it still counts as a turn played). Only scored games count in the standings.
 
 **Fair rotation.** Doubles: the sides at the front of the line take the court while they fit (above): two pairs play each other, a pair plays the two solos, and four solos play 1 & 3 against 2 & 4. Team A is the team holding the side that was first in line. Singles: the 2 waiting longest play each other. When the game ends, everyone in it goes to the back of the line in the order they came on: sides alternating between the teams, team A's first (A1, B1, A2, B2; a pair counts as one side, its partners kept together).
 

@@ -10,6 +10,7 @@ import {
   isRoundFormat,
   lockPair,
   locksOffered,
+  MIN_WINNING_SCORE,
   recordScore,
   removePlayer,
   skipGame,
@@ -650,6 +651,10 @@ function Court({ number, game, nameOf, streakOf, act }: CourtProps) {
     const [sa, sb] = [Number(a), Number(b)]
     if (sa === sb) {
       setError(board.tie)
+      return
+    }
+    if (Math.max(sa, sb) < MIN_WINNING_SCORE) {
+      setError(board.lowScore)
       return
     }
     act((s) => recordScore(s, game.id, sa, sb))

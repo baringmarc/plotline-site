@@ -107,6 +107,20 @@ for (const theme of themes) {
       await checkPage(page, testInfo, { name: `stack-tv-${theme}`, cards: tvCards })
     })
 
+    test('a winning score under 11 is refused (T9.2)', async ({ page }, testInfo) => {
+      await open(page, theme)
+      await startStack(page)
+      const court1 = page.getByRole('region', { name: 'Court 1' })
+      await court1.getByRole('button', { name: 'Enter score' }).click()
+      const boxes = court1.getByRole('textbox')
+      await boxes.nth(0).fill('10')
+      await boxes.nth(1).fill('8')
+      await court1.getByRole('button', { name: 'Save score' }).click()
+      await expect(court1.getByText('The winning score must be 11 or more.')).toBeVisible()
+      await expect(boxes.nth(0)).toHaveValue('10')
+      await checkPage(page, testInfo, { name: `stack-low-score-${theme}`, cards: boardCards })
+    })
+
     test('TV mode with a last result and a break', async ({ page }, testInfo) => {
       test.skip(!isTvProject(testInfo.project.name), 'the TV board runs only at 1920×1080')
       await open(page, theme)

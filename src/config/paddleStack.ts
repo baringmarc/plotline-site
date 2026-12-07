@@ -119,6 +119,8 @@ export const paddleStack = {
     scoreFor: "Score for",
     tie: "A game can’t end in a tie.",
     badScore: "Scores are whole numbers from 0 to 99.",
+    /** T9.2: the winning side needs 11 or more. */
+    lowScore: "The winning score must be 11 or more.",
     upNext: "Up next",
     lineEmpty: "Nobody is waiting.",
     timeOut: "Time out",

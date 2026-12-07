@@ -15,6 +15,7 @@ export type StackErrorCode =
   | 'needs-pair'
   | 'tie'
   | 'bad-score'
+  | 'low-score'
   | 'not-found'
   | 'not-waiting'
   | 'game-over'
@@ -33,6 +34,8 @@ export class StackError extends Error {
 export const MIN_COURTS = 1
 export const MAX_COURTS = 12
 export const MAX_SCORE = 99
+/** The winning side's lowest score (T9.2: a typed "1" for "11" went through once). Stored games below it still load. */
+export const MIN_WINNING_SCORE = 11
 export const MAX_TITLE = 60
 export const LEVELS: readonly Level[] = [1, 2, 3]
 /** Winners stay, split up: a player goes off after this many wins in a row on one court. */
@@ -447,6 +450,7 @@ export function recordScore(session: Session, gameId: string, scoreA: number, sc
   const g = findPlaying(s, gameId)
   if (!validScore(scoreA) || !validScore(scoreB)) throw new StackError('bad-score', `Scores are whole numbers 0–${MAX_SCORE}`)
   if (scoreA === scoreB) throw new StackError('tie', 'A game cannot end in a tie')
+  if (Math.max(scoreA, scoreB) < MIN_WINNING_SCORE) throw new StackError('low-score', `The winner needs at least ${MIN_WINNING_SCORE}`)
   g.status = 'scored'
   g.scoreA = scoreA
   g.scoreB = scoreB
