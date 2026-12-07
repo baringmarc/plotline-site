@@ -120,6 +120,49 @@ for (const theme of themes) {
       await checkPage(page, testInfo, { name: `stack-winner-only-${theme}`, cards: boardCards })
     })
 
+    test('adding and removing a court during a session (T9.4)', async ({ page }, testInfo) => {
+      await open(page, theme)
+      await startStack(page)
+      // Ten players on two courts: both courts busy, two waiting.
+      await page.getByRole('button', { name: 'Add a court' }).click()
+      const court3 = page.getByRole('region', { name: 'Court 3' })
+      await expect(court3.getByText('Waiting for 4 players')).toBeVisible()
+      await page.getByRole('button', { name: 'Remove court 3' }).click()
+      await expect(page.getByRole('region', { name: 'Court 3' })).toHaveCount(0)
+      // A busy last court closes after its game (the user's call, 2026-12-08).
+      const court2 = page.getByRole('region', { name: 'Court 2' })
+      await page.getByRole('button', { name: 'Remove court 2' }).click()
+      await expect(court2.getByText('Closing after this game')).toBeVisible()
+      await expect(page.getByRole('button', { name: 'Remove court 2' })).toBeDisabled()
+      await expect(page.getByText('Court 2 closes after this game.')).toBeVisible()
+      await checkPage(page, testInfo, { name: `stack-courts-closing-${theme}`, cards: boardCards })
+      await court2.getByRole('button', { name: 'Skip score' }).click()
+      await expect(page.getByRole('region', { name: 'Court 2' })).toHaveCount(0)
+      await expect(page.getByRole('region', { name: 'Court 1' })).toBeVisible()
+    })
+
+    test('12 courts on the board (T9.4)', async ({ page }, testInfo) => {
+      await open(page, theme)
+      await page.getByRole('combobox', { name: 'Courts' }).selectOption('11')
+      await startStack(page)
+      await page.getByRole('button', { name: 'Add a court' }).click()
+      await page.getByRole('region', { name: 'Court 12' }).waitFor()
+      await expect(page.getByRole('button', { name: 'Add a court' })).toBeDisabled()
+      await expect(page.getByText('12 courts is the most.')).toBeVisible()
+      await checkPage(page, testInfo, { name: `stack-courts-12-${theme}`, cards: boardCards })
+    })
+
+    test('12 courts on the TV (T9.4)', async ({ page }, testInfo) => {
+      test.skip(!isTvProject(testInfo.project.name), 'the TV board runs only at 1920×1080')
+      await open(page, theme)
+      await page.getByRole('combobox', { name: 'Courts' }).selectOption('11')
+      await startStack(page)
+      await page.getByRole('button', { name: 'Add a court' }).click()
+      await page.getByRole('button', { name: 'TV mode' }).click()
+      await page.getByRole('region', { name: 'Court 12' }).waitFor()
+      await checkPage(page, testInfo, { name: `stack-tv-courts-12-${theme}`, cards: tvCards })
+    })
+
     test('a winning score under 11 is refused (T9.2)', async ({ page }, testInfo) => {
       await open(page, theme)
       await startStack(page)

@@ -7,6 +7,11 @@ import {
   backInLine,
   createSession,
   fillCourts,
+  MAX_COURTS,
+  MIN_COURTS,
+  setCourts,
+  closeLastCourt,
+  keepCourt,
   isRoundFormat,
   lockPair,
   locksOffered,
@@ -414,11 +419,15 @@ function Board({ session, act, onEnd, onRestart }: BoardProps) {
   const [adding, setAdding] = useState('')
   const [first, setFirst] = useState('')
   const [second, setSecond] = useState('')
-  const ids = { add: useId(), first: useId(), second: useId() }
+  const ids = { add: useId(), first: useId(), second: useId(), maxHint: useId(), closingHint: useId() }
   const nameOf = (id: string) => session.players.find((p) => p.id === id)?.name ?? ''
   const playing = session.games.filter((g) => g.status === 'playing')
   const out = session.players.filter((p) => p.status === 'out')
   const roundOn = isRoundFormat(session.format) && playing.length > 0
+  /** + Court and − Court (T9.4): − removes the last court, at once if free, else once its game ends (closing). */
+  const last = session.courts
+  const closing = session.closing === true
+  const atMax = last >= MAX_COURTS
   const roundRobin = session.format === 'round-robin'
   /** Pairs can be locked and unlocked on the board (SPEC §4 "Pair locks"); Round Robin keeps the start's pairs. */
   const locks = locksOffered(session.play, session.format) && !roundRobin
@@ -472,9 +481,42 @@ function Board({ session, act, onEnd, onRestart }: BoardProps) {
             nameOf={nameOf}
             streakOf={(t) => teamStreak(session, t)}
             winnerOnly={scoringOf(session) === 'winner'}
+            closing={session.closing === true && n === session.courts}
             act={act}
           />
         ))}
+      </div>
+      <div className="stack-court-count">
+        <button
+          type="button"
+          className="chipbtn"
+          aria-label={board.addCourtLabel}
+          aria-describedby={atMax ? ids.maxHint : undefined}
+          disabled={atMax}
+          onClick={() => act((s) => setCourts(s, s.courts + 1))}
+        >
+          {board.addCourt}
+        </button>
+        <button
+          type="button"
+          className="chipbtn"
+          aria-label={board.removeCourtLabel(last)}
+          aria-describedby={closing ? ids.closingHint : undefined}
+          disabled={last <= MIN_COURTS || closing}
+          onClick={() => act(closeLastCourt)}
+        >
+          {board.removeCourt}
+        </button>
+        {atMax && (
+          <p className="hint" id={ids.maxHint}>
+            {board.courtsMax}
+          </p>
+        )}
+        {closing && (
+          <p className="hint" id={ids.closingHint}>
+            {board.courtClosingHint(last)}
+          </p>
+        )}
       </div>
       {roundOn && <p className="hint">{board.roundWait}</p>}
 
@@ -618,12 +660,14 @@ interface CourtProps {
   streakOf: (team: Team) => number
   /** T9.3: a Winner only session records who won, with no score form. */
   winnerOnly: boolean
+  /** T9.4: the last court closes once this game ends; Keep court undoes it. */
+  closing: boolean
   act: (fn: (s: Session) => Session) => void
 }
 
 const SCORE = /^\d{1,2}$/
 
-function Court({ number, game, nameOf, streakOf, winnerOnly, act }: CourtProps) {
+function Court({ number, game, nameOf, streakOf, winnerOnly, closing, act }: CourtProps) {
   const [editing, setEditing] = useState(false)
   const [a, setA] = useState('')
   const [b, setB] = useState('')
@@ -680,6 +724,14 @@ function Court({ number, game, nameOf, streakOf, winnerOnly, act }: CourtProps) 
             <small className="stack-vs">{board.vs}</small>
             {side(game.teamB)}
           </p>
+          {closing && (
+            <div className="stack-court-closing">
+              <p className="hint">{board.courtClosing}</p>
+              <button type="button" className="chipbtn" aria-label={board.keepCourtLabel(number)} onClick={() => act(keepCourt)}>
+                {board.keepCourt}
+              </button>
+            </div>
+          )}
           {editing ? (
             <form className="stack-score" onSubmit={save} noValidate>
               {/* Each box shows its team (T8.2, the user's call), so the two scores can't be swapped. */}

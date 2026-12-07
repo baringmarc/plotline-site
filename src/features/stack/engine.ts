@@ -22,6 +22,7 @@ export type StackErrorCode =
   | 'game-over'
   | 'on-court'
   | 'bad-pair'
+  | 'court-busy'
 
 export class StackError extends Error {
   readonly code: StackErrorCode
@@ -75,6 +76,7 @@ const clone = (s: Session): Session => ({
   line: [...s.line],
   games: s.games.map((g) => ({ ...g, teamA: [...g.teamA] as Team, teamB: [...g.teamB] as Team })),
   ...(s.scoring === 'winner' ? { scoring: 'winner' as const } : {}),
+  ...(s.closing === true ? { closing: true as const } : {}),
 })
 
 /** How the session keeps results (T9.3): absent means Points. */
@@ -197,9 +199,10 @@ const winStreaks = (s: Session, court: number): Map<string, number> => {
   let staying = new Map<string, number>()
   for (const g of s.games) {
     if (g.court !== court || g.status === 'playing') continue
-    if (g.status !== 'scored') {
+    // A run lasts only while every winner stays on: a game without one of them starts afresh (T9.4 review).
+    if (g.status !== 'scored' || ![...staying.keys()].every((id) => inGame(g).includes(id))) {
       staying = new Map()
-      continue
+      if (g.status !== 'scored') continue
     }
     const winners = gameWinner(g) === 'A' ? g.teamA : g.teamB
     const next = new Map<string, number>()
@@ -419,10 +422,56 @@ export function removePlayer(session: Session, playerId: string): Session {
   }
   s.line = s.line.filter((id) => !unit.includes(id))
   setStatus(s, unit, 'removed')
+  closeIfDone(s)
   return s
 }
 
 // ---------- courts ----------
+
+/**
+ * Sets the number of courts during a session (T9.4; SPEC §4 "Courts during a session"). It doesn't fill a new
+ * court: the board runs `fillCourts` after every action. A court with a game on it can't be removed.
+ */
+export function setCourts(session: Session, n: number): Session {
+  if (!Number.isInteger(n) || n < MIN_COURTS || n > MAX_COURTS) {
+    throw new StackError('bad-courts', `Courts must be ${MIN_COURTS}–${MAX_COURTS}`)
+  }
+  if (playingGames(session).some((g) => g.court > n)) throw new StackError('court-busy', 'A game is on a court being removed')
+  const s = clone(session)
+  s.courts = n
+  delete s.closing
+  return s
+}
+
+/**
+ * − Court (T9.4, the user's call 2026-12-08): a free last court goes at once; a busy one is marked closing and goes
+ * as soon as its game ends, instead of refilling.
+ */
+export function closeLastCourt(session: Session): Session {
+  if (session.courts <= MIN_COURTS) throw new StackError('bad-courts', `Courts must be ${MIN_COURTS}–${MAX_COURTS}`)
+  const s = clone(session)
+  if (playingGames(s).some((g) => g.court === s.courts)) s.closing = true
+  else {
+    s.courts -= 1
+    delete s.closing
+  }
+  return s
+}
+
+/** Keep court: undoes a closing mark. */
+export function keepCourt(session: Session): Session {
+  const s = clone(session)
+  delete s.closing
+  return s
+}
+
+/** Removes the closing court once no game is on it. */
+function closeIfDone(s: Session) {
+  if (s.closing && !playingGames(s).some((g) => g.court === s.courts)) {
+    s.courts -= 1
+    delete s.closing
+  }
+}
 
 export function fillCourts(session: Session): Session {
   const s = clone(session)
@@ -499,6 +548,11 @@ export function skipGame(session: Session, gameId: string): Session {
 
 /** Sends a finished game's players where its format says. */
 function afterGame(s: Session, g: Game) {
+  afterGameMoves(s, g)
+  closeIfDone(s)
+}
+
+function afterGameMoves(s: Session, g: Game) {
   const order = cameOn(s, g)
   if (s.format !== 'winners-split' || g.status !== 'scored') {
     toBack(s, order)
@@ -509,8 +563,9 @@ function afterGame(s: Session, g: Game) {
   const losers = order.filter((id) => !winners.includes(id))
   toBack(s, losers)
   const streaks = winStreaks(s, g.court)
-  if (!winners.every((w) => streaks.has(w))) {
-    // Someone reached the cap: all four go off, losers first.
+  const closing = s.closing === true && g.court === s.courts
+  if (closing || !winners.every((w) => streaks.has(w))) {
+    // Someone reached the cap, or the court is closing (T9.4): all four go off, losers first.
     toBack(s, winners)
     return
   }
@@ -974,7 +1029,8 @@ export function deserialize(json: string): Session | null {
       isStr(g.id) &&
       Number.isInteger(g.court) &&
       (g.court as number) >= 1 &&
-      (g.court as number) <= courts &&
+      // A finished game may sit on a court removed later (T9.4); a playing game is on a court in use.
+      (g.court as number) <= (g.status === 'playing' ? courts : MAX_COURTS) &&
       isTeam(g.teamA) &&
       isTeam(g.teamB) &&
       new Set([...g.teamA, ...g.teamB]).size === perSide * 2 &&
@@ -984,5 +1040,10 @@ export function deserialize(json: string): Session | null {
   )
   if (!gamesOk) return null
   if (new Set((s.games as Game[]).map((g) => g.id)).size !== s.games.length) return null
+  // T9.4: a closing mark only in version 4, only as true, and only while the last court (of 2+) has a game on it.
+  if ('closing' in s) {
+    const lastBusy = (s.games as Game[]).some((g) => g.status === 'playing' && g.court === courts)
+    if (data.version !== SESSION_VERSION || s.closing !== true || courts < 2 || !lastBusy) return null
+  }
   return clone(s as unknown as Session)
 }

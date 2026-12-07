@@ -166,7 +166,8 @@ export function readSnapshot(value: unknown): LiveSnapshot | null {
 
   const games: SnapshotGame[] = []
   for (const g of rawGames) {
-    if (!isObj(g) || !isStr(g.id) || !isInt(g.court, 1, courts)) return null
+    // A finished game may sit on a court removed later (T9.4); a playing game is on a court in use.
+    if (!isObj(g) || !isStr(g.id) || !isInt(g.court, 1, g.status === 'playing' ? courts : MAX_COURTS)) return null
     const teamA = teamOf(g.teamA)
     const teamB = teamOf(g.teamB)
     if (!teamA || !teamB || !oneOf(GAME_STATUSES, g.status)) return null

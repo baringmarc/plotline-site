@@ -53,6 +53,8 @@ export interface Session {
   games: Game[]
   /** T9.3: 'winner' for a Winner only session; absent means Points (older saves and sessions). */
   scoring?: Scoring
+  /** T9.4: the last court closes once its game ends; set only while a game is on it. */
+  closing?: true
 }
 
 export interface StandingRow {

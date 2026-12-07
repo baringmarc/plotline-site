@@ -333,7 +333,8 @@ describe('readSnapshot: games (T6.1)', () => {
     ['games that are not a list', (s) => (s.games = null as unknown as Loose['games'])],
     ['a game that is not an object', (s) => (s.games[0] = 'g1' as unknown as Record<string, unknown>)],
     ['a game on court 0', (s) => (s.games[0].court = 0)],
-    ['a game on a court past the session’s courts', (s) => (s.games[0].court = Number(s.courts) + 1)],
+    // A finished game may sit on a court removed later (T9.4); a playing game may not.
+    ['a playing game on a court past the session’s courts', (s) => (s.games.find((g) => g.status === 'playing')!.court = Number(s.courts) + 1)],
     ['a game court that is not an integer', (s) => (s.games[0].court = 1.5)],
     ['a game with an unknown player in team A', (s) => (s.games[0].teamA = ['nobody', ...(s.games[0].teamA as string[]).slice(1)])],
     ['a game with an unknown player in team B', (s) => (s.games[0].teamB = ['nobody', ...(s.games[0].teamB as string[]).slice(1)])],

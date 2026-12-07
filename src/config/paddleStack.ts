@@ -147,6 +147,17 @@ export const paddleStack = {
     addPairSecond: "Second player",
     addPairSubmit: "Add pair",
     roundWait: "The next round starts when every court is done.",
+    /** T9.4: add or remove a court during a session. */
+    addCourt: "+ Court",
+    addCourtLabel: "Add a court",
+    removeCourt: "− Court",
+    removeCourtLabel: (n: number) => `Remove court ${n}`,
+    /** T9.4 (the user's call, 2026-12-08): a busy last court closes after its game. */
+    courtClosing: "Closing after this game",
+    courtClosingHint: (n: number) => `Court ${n} closes after this game.`,
+    keepCourt: "Keep court",
+    keepCourtLabel: (n: number) => `Keep court ${n}`,
+    courtsMax: "12 courts is the most.",
   },
   standings: {
     title: "Standings",
