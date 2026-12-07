@@ -22,9 +22,10 @@ async function open(page: Page, theme: (typeof themes)[number], path = '/paddle-
   await page.goto(path)
 }
 
-async function startStack(page: Page, opts: { singles?: boolean; title?: string } = {}) {
+async function startStack(page: Page, opts: { singles?: boolean; title?: string; winnerOnly?: boolean } = {}) {
   if (opts.title) await page.getByRole('textbox', { name: 'Game title (optional)' }).fill(opts.title)
   if (opts.singles) await page.getByRole('radio', { name: 'Singles' }).check()
+  if (opts.winnerOnly) await page.getByRole('radio', { name: 'Winner only' }).check()
   await page.getByRole('textbox', { name: 'Players' }).fill(NAMES)
   await page.getByRole('button', { name: 'Start the stack' }).click()
   await page.getByRole('button', { name: 'TV mode' }).waitFor()
@@ -105,6 +106,18 @@ for (const theme of themes) {
       await page.getByRole('button', { name: 'TV mode' }).click()
       await page.getByRole('button', { name: 'Exit TV mode' }).waitFor()
       await checkPage(page, testInfo, { name: `stack-tv-${theme}`, cards: tvCards })
+    })
+
+    test('a Winner only session records who won, with no points (T9.3)', async ({ page }, testInfo) => {
+      await open(page, theme)
+      await startStack(page, { winnerOnly: true })
+      const court1 = page.getByRole('region', { name: 'Court 1' })
+      await expect(court1.getByRole('button', { name: 'Enter score' })).toHaveCount(0)
+      await court1.getByRole('button', { name: / won$/ }).first().click()
+      const table = page.getByRole('table').first()
+      await expect(table.getByRole('columnheader', { name: 'W' })).toBeVisible()
+      await expect(table.getByRole('columnheader', { name: '+/−' })).toHaveCount(0)
+      await checkPage(page, testInfo, { name: `stack-winner-only-${theme}`, cards: boardCards })
     })
 
     test('a winning score under 11 is refused (T9.2)', async ({ page }, testInfo) => {

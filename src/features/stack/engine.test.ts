@@ -708,8 +708,8 @@ describe('serialize and deserialize', () => {
     expect(deserialize(json)).toEqual(s)
   })
 
-  it('writes version 3 (T8.9)', () => {
-    expect(JSON.parse(serialize(played())).version).toBe(3)
+  it('writes version 4 (T8.9; 4 since T9.3)', () => {
+    expect(JSON.parse(serialize(played())).version).toBe(4)
   })
 
   it('a restored session carries on', () => {
@@ -721,7 +721,7 @@ describe('serialize and deserialize', () => {
     expect(nameOf(s, s.players[0].id)).toBe('Ana')
   })
 
-  it.each([4, 0, '3', null])('refuses version %s instead of guessing', (version) => {
+  it.each([5, 0, '4', null])('refuses version %s instead of guessing', (version) => {
     const obj = JSON.parse(serialize(played()))
     obj.version = version
     expect(deserialize(JSON.stringify(obj))).toBeNull()

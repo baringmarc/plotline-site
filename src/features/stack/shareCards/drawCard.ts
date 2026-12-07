@@ -479,7 +479,8 @@ export async function drawGroupCard(data: GroupCardData, opts: DrawOptions): Pro
   const colsAt = (x: number) => ({
     place: x,
     name: x + (two ? 76 : 80) * Math.max(k, 0.7),
-    record: x + colW - (two ? 120 : 170) * Math.max(k, 0.7),
+    // Winner only (T9.3): no +/− column, so W–L sits at the right edge.
+    record: data.points !== false ? x + colW - (two ? 120 : 170) * Math.max(k, 0.7) : x + colW,
     diff: x + colW,
   })
   const columns = two ? [colsAt(LEFT), colsAt(LEFT + colW + gap)] : [colsAt(LEFT)]
@@ -491,7 +492,7 @@ export async function drawGroupCard(data: GroupCardData, opts: DrawOptions): Pro
     ctx.fillText('#', cols.place, head)
     ctx.textAlign = 'right'
     ctx.fillText(share.record, cols.record, head)
-    ctx.fillText(share.diff, cols.diff, head)
+    if (data.points !== false) ctx.fillText(share.diff, cols.diff, head)
   }
   ctx.fillRect(LEFT, GROUP_ROWS_TOP, right - LEFT, 2)
 
@@ -515,7 +516,7 @@ export async function drawGroupCard(data: GroupCardData, opts: DrawOptions): Pro
     ctx.textAlign = 'right'
     ctx.font = `500 ${px(32 * k)}px ${SANS}`
     ctx.fillText(row.record, cols.record, y)
-    ctx.fillText(row.diff, cols.diff, y)
+    if (data.points !== false) ctx.fillText(row.diff, cols.diff, y)
   })
   ctx.textAlign = 'left'
 

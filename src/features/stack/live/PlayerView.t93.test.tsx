@@ -1,0 +1,104 @@
+// T9.3 Winner-only scoring: the player view (TASKS.md Milestone 9; SPEC §4 "Live stacks"; SPEC §6 rows of 2026-12-07).
+// Do: "the points columns are hidden on the board, the TV, the player view and both share cards in a Winner only
+// session". Acceptance: "points columns hidden in each view …, v2 rebuilt on the player view with the right winners".
+// Plan names: `PlayerView` (useLiveViewer mocked, as in PlayerView.test.tsx) rebuilds the board with
+// `sessionFromSnapshot`; its `Standings` has no +/− column (`paddleStack.standings.diff` header) for a Winner only
+// board; a Points board keeps it.
+import { render, screen, within } from '@testing-library/react'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { paddleStack } from '../../../config/site'
+import { createSession, fillCourts, recordScore, recordWinner, standings } from '../engine'
+import type { Session } from '../types'
+import type { LiveStackView } from './api'
+import { PlayerView } from './PlayerView'
+import { buildSnapshot } from './snapshot'
+import type { ViewerState } from './viewer'
+
+const st = paddleStack.standings
+
+const useLiveViewer = vi.fn<(code: string) => ViewerState>()
+vi.mock('./useLiveViewer', () => ({ useLiveViewer: (code: string) => useLiveViewer(code) }))
+
+const NAMES = ['Ana', 'Ben', 'Cy', 'Dee', 'Eli', 'Fay']
+const playingOn = (s: Session) => s.games.find((g) => g.status === 'playing')!
+
+/** Winner only, one court: Ben & Dee beat Ana & Cy, then Eli & Ana beat Fay & Ben. */
+function winnerPlayed(): Session {
+  let s = fillCourts(createSession({ format: 'fair', courts: 1, title: 'Friday Open Play', names: NAMES, scoring: 'winner' }))
+  s = fillCourts(recordWinner(s, playingOn(s).id, 'B'))
+  s = fillCourts(recordWinner(s, playingOn(s).id, 'A'))
+  return s
+}
+
+function pointsPlayed(): Session {
+  let s = fillCourts(createSession({ format: 'fair', courts: 1, title: 'Friday Open Play', names: NAMES }))
+  s = fillCourts(recordScore(s, playingOn(s).id, 5, 11))
+  s = fillCourts(recordScore(s, playingOn(s).id, 11, 3))
+  return s
+}
+
+function viewOf(s: Session, over: Partial<LiveStackView> = {}): LiveStackView {
+  return { title: s.title, courts: s.courts, snapshot: buildSnapshot(s), version: 5, ended: false, expiresAt: '2026-12-08T12:00:00Z', venue: null, ...over }
+}
+
+function renderView(view: LiveStackView) {
+  useLiveViewer.mockReturnValue({ kind: 'ready', view, mode: 'live', updatedAt: new Date('2026-12-07T04:30:00Z') })
+  return render(
+    <MemoryRouter initialEntries={['/paddle-stack/live/CODE123']}>
+      <Routes>
+        <Route path="paddle-stack/live/:code" element={<PlayerView />} />
+      </Routes>
+    </MemoryRouter>,
+  )
+}
+
+const headers = () => within(screen.getByRole('table')).getAllByRole('columnheader').map((h) => h.textContent?.trim() ?? '')
+/** Each body row's cells as text. */
+const bodyRows = () =>
+  within(screen.getByRole('table'))
+    .getAllByRole('row')
+    .slice(1)
+    .map((r) => within(r).getAllByRole('cell').map((c) => c.textContent?.trim() ?? ''))
+
+beforeEach(() => {
+  useLiveViewer.mockReset()
+})
+
+describe('PlayerView standings for a Winner only board (T9.3)', () => {
+  it('the snapshot it shows is a v2 board', () => {
+    expect(buildSnapshot(winnerPlayed())).toMatchObject({ v: 2, scoring: 'winner' })
+  })
+
+  it('has no +/− column while live: #, Player, W, L only', () => {
+    renderView(viewOf(winnerPlayed()))
+    expect(headers()).toEqual([st.place, st.player, st.wins, st.losses])
+    expect(screen.queryByRole('columnheader', { name: st.diff })).toBeNull()
+  })
+
+  it('shows the right winners: places, wins and losses from the winner of each game', () => {
+    const s = winnerPlayed()
+    renderView(viewOf(s))
+    // Dee and Eli 1–0 share 1st; Ana and Ben 1–1 share 3rd; Cy and Fay 0–1 share 5th.
+    expect(bodyRows()).toEqual([
+      ['1', 'Dee', '1', '0'],
+      ['1', 'Eli', '1', '0'],
+      ['3', 'Ana', '1', '1'],
+      ['3', 'Ben', '1', '1'],
+      ['5', 'Cy', '0', '1'],
+      ['5', 'Fay', '0', '1'],
+    ])
+    expect(bodyRows()).toHaveLength(standings(s).length)
+  })
+
+  it('has no +/− column in the final standings either', () => {
+    renderView(viewOf(winnerPlayed(), { ended: true }))
+    expect(screen.getByRole('heading', { name: paddleStack.viewer.finalStandings })).toBeInTheDocument()
+    expect(headers()).toEqual([st.place, st.player, st.wins, st.losses])
+  })
+
+  it('a Points board keeps its +/− column', () => {
+    renderView(viewOf(pointsPlayed()))
+    expect(headers()).toEqual([st.place, st.player, st.wins, st.losses, st.diff])
+  })
+})

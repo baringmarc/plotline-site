@@ -64,13 +64,13 @@ describe('stack storage across the T8.3 update', () => {
     expect(loadStack()?.ended).toBe(true)
   })
 
-  it('saveStack writes version 3 (T8.9) with the title and play, no teams, and loads them back', () => {
+  it('saveStack writes version 4 (T8.9; 4 since T9.3) with the title and play, no teams, and loads them back', () => {
     const session = fillCourts(
       createSession({ format: 'fair', courts: 1, play: 'singles', title: 'Sunday Open Play', names: ['Andrew', 'Maria', 'Juan'] }),
     )
     expect(saveStack({ session, ended: false })).toBe(true)
     const raw = JSON.parse(localStorage.getItem(STACK_STORAGE_KEY)!) as { session: string }
-    expect(JSON.parse(raw.session).version).toBe(3)
+    expect(JSON.parse(raw.session).version).toBe(4)
     expect(raw.session).not.toContain('"teams"')
     expect(loadStack()).toEqual({ session, ended: false })
   })
@@ -146,12 +146,12 @@ describe('stack storage across the T8.9 update (Teams removed, saves version 3)'
     expect(s.games).toHaveLength(1)
   })
 
-  it('a resumed version 2 save is written back as version 3', () => {
+  it('a resumed version 2 save is written back as version 4 (T9.3)', () => {
     localStorage.setItem(STACK_STORAGE_KEY, JSON.stringify({ ended: false, session: V2_FIXED }))
     const loaded = loadStack()!
     expect(saveStack(loaded)).toBe(true)
     const raw = JSON.parse(localStorage.getItem(STACK_STORAGE_KEY)!) as { session: string }
-    expect(JSON.parse(raw.session).version).toBe(3)
+    expect(JSON.parse(raw.session).version).toBe(4)
     expect(raw.session).not.toContain('"teams"')
     expect(loadStack()).toEqual(loaded)
   })

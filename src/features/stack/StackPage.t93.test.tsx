@@ -1,0 +1,166 @@
+// T9.3 Winner-only scoring: the organizer's board (TASKS.md Milestone 9; SPEC §4 "Paddle Stack rules"; SPEC §6 rows
+// of 2026-12-07). Do: "In Winner only a court's result is two buttons, "Team A won" / "Team B won" (with the team
+// names), plus Skip; a game then holds `winner: 'A' | 'B'` and no scores … the points columns are hidden on the board".
+// Plan names: StackPage's `Court` in a Winner only session shows one button per team, labelled
+// `paddleStack.board.teamWon(teamName)` (team name as the score form shows it, "Ana & Ben" → "Ana & Ben won"), plus
+// the existing Skip (`board.skipScore`); no Enter score (`board.enterScore`). Tapping one calls `recordWinner`. The
+// standings table has no +/− column (`paddleStack.standings.diff` header) in a Winner only session.
+// Accessible structure as in StackPage.test.tsx: each court a region "Court N".
+import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter } from 'react-router-dom'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { paddleStack } from '../../config/site'
+import { createSession, fillCourts, recordScore, recordWinner } from './engine'
+import { StackPage } from './StackPage'
+import { loadStack, saveStack } from './storage'
+import type { Session } from './types'
+
+vi.mock('./voice', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./voice')>()
+  return { ...actual, canSpeak: vi.fn(() => false), announce: vi.fn(() => false), requestWakeLock: vi.fn(() => Promise.resolve(() => {})) }
+})
+
+const { board } = paddleStack
+const st = paddleStack.standings
+const NAMES = ['Ana', 'Ben', 'Cy', 'Dee', 'Eli', 'Fay']
+
+class MemoryStorage {
+  #items = new Map<string, string>()
+  getItem(k: string) {
+    return this.#items.get(k) ?? null
+  }
+  setItem(k: string, v: string) {
+    this.#items.set(k, String(v))
+  }
+  removeItem(k: string) {
+    this.#items.delete(k)
+  }
+}
+
+beforeEach(() => {
+  const storage = new MemoryStorage()
+  vi.stubGlobal('localStorage', storage)
+  Object.defineProperty(window, 'localStorage', { value: storage, configurable: true })
+})
+afterEach(() => {
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+})
+
+/** One court of Fair rotation doubles: Ana & Cy v Ben & Dee on court 1, Eli and Fay waiting. */
+const winnerBoard = () => fillCourts(createSession({ format: 'fair', courts: 1, names: NAMES, scoring: 'winner' }))
+const pointsBoard = () => fillCourts(createSession({ format: 'fair', courts: 1, names: NAMES }))
+
+function renderWith(session: Session, ended = false) {
+  saveStack({ session, ended })
+  return render(
+    <MemoryRouter initialEntries={['/paddle-stack']}>
+      <StackPage />
+    </MemoryRouter>,
+  )
+}
+
+const court = (n: number) => screen.getByRole('region', { name: `${board.court} ${n}` })
+const saved = () => loadStack()!.session
+const standingsTable = () => screen.getByRole('table', { name: st.title })
+const headers = (table: HTMLElement) => within(table).getAllByRole('columnheader').map((h) => h.textContent?.trim() ?? '')
+
+describe('the team-won copy (T9.3)', () => {
+  it('board.teamWon puts the team name first: "Ana & Ben won"', () => {
+    expect(board.teamWon('Ana & Ben')).toBe('Ana & Ben won')
+    expect(board.teamWon('Cy')).toBe('Cy won')
+  })
+})
+
+describe('a court in a Winner only session (T9.3)', () => {
+  it('shows a won button for each team (team A first) and Skip, and no Enter score', () => {
+    renderWith(winnerBoard())
+    const c = court(1)
+    const a = within(c).getByRole('button', { name: board.teamWon('Ana & Cy') })
+    const b = within(c).getByRole('button', { name: board.teamWon('Ben & Dee') })
+    expect(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(within(c).getByRole('button', { name: board.skipScore })).toBeInTheDocument()
+    expect(within(c).queryByRole('button', { name: board.enterScore })).toBeNull()
+  })
+
+  it("tapping team B's button records B as the winner with no scores, and the court refills", async () => {
+    const user = userEvent.setup()
+    renderWith(winnerBoard())
+    await user.click(within(court(1)).getByRole('button', { name: board.teamWon('Ben & Dee') }))
+    const g1 = saved().games.find((g) => g.id === 'g1')!
+    expect(g1.status).toBe('scored')
+    expect(g1.winner).toBe('B')
+    expect(g1.scoreA).toBeUndefined()
+    expect(g1.scoreB).toBeUndefined()
+    // Fair rotation: Eli, Fay, then the four in the order they came on → Eli & Ana v Fay & Ben.
+    const c = court(1)
+    expect(within(c).getByRole('button', { name: board.teamWon('Eli & Ana') })).toBeInTheDocument()
+    expect(within(c).getByRole('button', { name: board.teamWon('Fay & Ben') })).toBeInTheDocument()
+  })
+
+  it("tapping team A's button records A as the winner", async () => {
+    const user = userEvent.setup()
+    renderWith(winnerBoard())
+    await user.click(within(court(1)).getByRole('button', { name: board.teamWon('Ana & Cy') }))
+    expect(saved().games.find((g) => g.id === 'g1')).toMatchObject({ status: 'scored', winner: 'A' })
+  })
+
+  it('Skip still skips the game (no winner)', async () => {
+    const user = userEvent.setup()
+    renderWith(winnerBoard())
+    await user.click(within(court(1)).getByRole('button', { name: board.skipScore }))
+    const g1 = saved().games.find((g) => g.id === 'g1')!
+    expect(g1.status).toBe('skipped')
+    expect(g1.winner).toBeUndefined()
+  })
+
+  it('a Points session shows Enter score and no won buttons', () => {
+    renderWith(pointsBoard())
+    const c = court(1)
+    expect(within(c).getByRole('button', { name: board.enterScore })).toBeInTheDocument()
+    expect(within(c).queryByRole('button', { name: board.teamWon('Ana & Cy') })).toBeNull()
+    expect(within(c).queryByRole('button', { name: board.teamWon('Ben & Dee') })).toBeNull()
+  })
+})
+
+describe('the board’s standings in a Winner only session (T9.3)', () => {
+  it('has no +/− column, and shows the wins from the winner', async () => {
+    const user = userEvent.setup()
+    renderWith(winnerBoard())
+    await user.click(within(court(1)).getByRole('button', { name: board.teamWon('Ben & Dee') }))
+    const table = standingsTable()
+    expect(headers(table)).not.toContain(st.diff)
+    expect(within(table).queryByRole('columnheader', { name: st.diff })).toBeNull()
+    expect(headers(table).slice(0, 4)).toEqual([st.place, st.player, st.wins, st.losses])
+    const rows = within(table)
+      .getAllByRole('row')
+      .slice(1)
+      .map((r) => within(r).getAllByRole('cell').slice(0, 4).map((c) => c.textContent?.trim()))
+    expect(rows).toEqual([
+      ['1', 'Ben', '1', '0'],
+      ['1', 'Dee', '1', '0'],
+      ['3', 'Ana', '0', '1'],
+      ['3', 'Cy', '0', '1'],
+      ['3', 'Eli', '0', '0'],
+      ['3', 'Fay', '0', '0'],
+    ])
+    // No cell holds a signed point difference.
+    for (const cell of within(table).getAllByRole('cell')) expect(cell.textContent ?? '').not.toMatch(/^[+−]\d+$/)
+  })
+
+  it('the final standings of an ended Winner only session have no +/− column', () => {
+    let s = winnerBoard()
+    s = fillCourts(recordWinner(s, 'g1', 'A'))
+    renderWith(s, true)
+    const table = screen.getByRole('table', { name: paddleStack.ended.title })
+    expect(headers(table)).not.toContain(st.diff)
+  })
+
+  it('a Points session keeps its +/− column', () => {
+    let s = pointsBoard()
+    s = fillCourts(recordScore(s, 'g1', 11, 6))
+    renderWith(s)
+    expect(headers(standingsTable())).toContain(st.diff)
+  })
+})

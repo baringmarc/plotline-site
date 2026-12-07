@@ -7,7 +7,11 @@
 import { MAX_COURTS, MAX_SCORE, MAX_TITLE, MIN_COURTS } from '../engine'
 import type { Format, Game, GameStatus, Play, PlayerStatus, Session, Team } from '../types'
 
-export const SNAPSHOT_VERSION = 1
+/**
+ * The latest snapshot format. v2 (T9.3) is written only for a Winner only session (`scoring: 'winner'`, each scored
+ * game's `winner`); a Points session still writes v1, so a phone on an older page keeps following it. Both are read.
+ */
+export const SNAPSHOT_VERSION = 2
 export const MAX_SNAPSHOT_BYTES = 64 * 1024
 
 export type SnapshotPlayer = { id: string; name: string; status: PlayerStatus }
@@ -21,10 +25,14 @@ export type SnapshotGame = {
   status: GameStatus
   scoreA?: number
   scoreB?: number
+  /** v2 only: a Winner only game's winning team. */
+  winner?: 'A' | 'B'
 }
 
 export type LiveSnapshot = {
-  v: typeof SNAPSHOT_VERSION
+  v: 1 | 2
+  /** v2 only (T9.3). */
+  scoring?: 'winner'
   title: string
   play: Play
   format: Format
@@ -65,13 +73,16 @@ function toSnapshotGame(game: Game): SnapshotGame {
     status: game.status,
     ...(game.scoreA !== undefined ? { scoreA: game.scoreA } : {}),
     ...(game.scoreB !== undefined ? { scoreB: game.scoreB } : {}),
+    ...(game.winner !== undefined ? { winner: game.winner } : {}),
   }
 }
 
 /** Projects a session onto the snapshot. The session is not changed. */
 export function buildSnapshot(session: Session): LiveSnapshot {
+  const winnerOnly = session.scoring === 'winner'
   return {
-    v: SNAPSHOT_VERSION,
+    v: winnerOnly ? 2 : 1,
+    ...(winnerOnly ? { scoring: 'winner' as const } : {}),
     title: session.title,
     play: session.play,
     format: session.format,
@@ -102,7 +113,9 @@ export function sessionFromSnapshot(snapshot: LiveSnapshot): Session {
       status: g.status,
       ...(g.scoreA !== undefined ? { scoreA: g.scoreA } : {}),
       ...(g.scoreB !== undefined ? { scoreB: g.scoreB } : {}),
+      ...(g.winner !== undefined ? { winner: g.winner } : {}),
     })),
+    ...(snapshot.scoring === 'winner' ? { scoring: 'winner' as const } : {}),
   }
 }
 
@@ -119,7 +132,11 @@ const oneOf = <T extends string>(list: readonly T[], v: unknown): v is T => list
  * fields, or null for an unknown `v`, a snapshot over 64 KB, or any bad shape. It never guesses.
  */
 export function readSnapshot(value: unknown): LiveSnapshot | null {
-  if (!isObj(value) || value.v !== SNAPSHOT_VERSION) return null
+  if (!isObj(value) || (value.v !== 1 && value.v !== 2)) return null
+  const v = value.v
+  // v2 is a Winner only board; v1 has no scoring field.
+  if (v === 2 ? value.scoring !== 'winner' : 'scoring' in value) return null
+  const winnerOnly = v === 2
   if (encoder.encode(JSON.stringify(value)).length > MAX_SNAPSHOT_BYTES) return null
 
   const { title, play, format, courts, players: rawPlayers, line: rawLine, games: rawGames } = value
@@ -153,9 +170,12 @@ export function readSnapshot(value: unknown): LiveSnapshot | null {
     const teamA = teamOf(g.teamA)
     const teamB = teamOf(g.teamB)
     if (!teamA || !teamB || !oneOf(GAME_STATUSES, g.status)) return null
-    const { scoreA, scoreB } = g
+    const { scoreA, scoreB, winner } = g
     if (scoreA !== undefined && !isInt(scoreA, 0, MAX_SCORE)) return null
     if (scoreB !== undefined && !isInt(scoreB, 0, MAX_SCORE)) return null
+    // Winner only: a scored game names its winner and has no scores; nothing else has a winner.
+    if (winnerOnly && g.status === 'scored' && (!(winner === 'A' || winner === 'B') || scoreA !== undefined || scoreB !== undefined)) return null
+    if ((!winnerOnly || g.status !== 'scored') && winner !== undefined) return null
     games.push({
       id: g.id,
       court: g.court,
@@ -164,8 +184,9 @@ export function readSnapshot(value: unknown): LiveSnapshot | null {
       status: g.status,
       ...(scoreA !== undefined ? { scoreA } : {}),
       ...(scoreB !== undefined ? { scoreB } : {}),
+      ...(winner === 'A' || winner === 'B' ? { winner } : {}),
     })
   }
 
-  return { v: SNAPSHOT_VERSION, title, play, format, courts, players, line, games }
+  return { v, ...(winnerOnly ? { scoring: 'winner' as const } : {}), title, play, format, courts, players, line, games }
 }

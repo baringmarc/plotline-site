@@ -3,7 +3,7 @@ import { paddleStack } from '../../config/paddleStack'
 import { locksOffered, MAX_COURTS, MAX_TITLE, StackError, type NewPlayer } from './engine'
 import { parseNames } from './parseNames'
 import { formatsFor, startSession } from './startOptions'
-import type { Format, Level, Play, Session } from './types'
+import type { Format, Level, Play, Scoring, Session } from './types'
 
 const { start, formats } = paddleStack
 const key = (name: string) => name.toLocaleLowerCase()
@@ -12,6 +12,7 @@ const key = (name: string) => name.toLocaleLowerCase()
 export function StartForm({ onStart }: { onStart: (s: Session) => void }) {
   const [title, setTitle] = useState('')
   const [play, setPlay] = useState<Play>('doubles')
+  const [scoring, setScoring] = useState<Scoring>('points')
   const [courts, setCourts] = useState(2)
   const [format, setFormat] = useState<Format>('fair')
   const [names, setNames] = useState('')
@@ -66,6 +67,7 @@ export function StartForm({ onStart }: { onStart: (s: Session) => void }) {
           courts,
           players: list.map(withLevel),
           pairs: listed.map(([a, b]) => [byKey.get(a)!, byKey.get(b)!]),
+          scoring,
         }),
       )
     } catch (err) {
@@ -171,6 +173,19 @@ export function StartForm({ onStart }: { onStart: (s: Session) => void }) {
             />
             <span>
               <b>{p.label}</b>
+            </span>
+          </label>
+        ))}
+      </fieldset>
+
+      {/* T9.3: Points or Winner only, for the whole session. */}
+      <fieldset className="stack-scoring">
+        <legend>{start.scoringLabel}</legend>
+        {start.scorings.map((o) => (
+          <label key={o.id} className="stack-format">
+            <input type="radio" name="stack-scoring" value={o.id} checked={scoring === o.id} onChange={() => setScoring(o.id)} />
+            <span>
+              <b>{o.label}</b>
             </span>
           </label>
         ))}

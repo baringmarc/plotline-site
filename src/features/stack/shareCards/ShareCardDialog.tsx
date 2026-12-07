@@ -6,6 +6,7 @@
  */
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react'
 import { paddleStack } from '../../../config/paddleStack'
+import { scoringOf } from '../engine'
 import { shareOrDownload, shareOrDownloadMany } from '../shareImage'
 import type { Session } from '../types'
 import { BACKGROUNDS, DEFAULT_DARKNESS, loadPhoto, releasePhoto, type CardBackground } from './backgrounds'
@@ -99,10 +100,16 @@ export function ShareCardDialog({ session, playerId, onClose }: { session: Sessi
   const [touch] = useState(() => typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches)
   const player = playerId ? session.players.find((p) => p.id === playerId) : undefined
   const arranging = Boolean(player)
-  const cardLayout = arranging ? layout : undefined
+  // Winner only (T9.3): no points, so the player card has no +/− tile; the stored layout isn't changed.
+  const winnerOnly = scoringOf(session) === 'winner'
+  const shownLayout = useMemo<CardLayout>(
+    () => (winnerOnly && !layout.removedParts.includes('diff') ? { ...layout, removedParts: [...layout.removedParts, 'diff'] } : layout),
+    [layout, winnerOnly],
+  )
+  const cardLayout = arranging ? shownLayout : undefined
   const choices: Choices = { session, playerId, size, choice, photo, darkness, layout: cardLayout }
   const hasTitle = session.title.trim() !== ''
-  const rects: Partial<ReturnType<typeof itemRects>> = arranging ? itemRects(layout, size, { hasTitle }) : {}
+  const rects: Partial<ReturnType<typeof itemRects>> = arranging ? itemRects(shownLayout, size, { hasTitle }) : {}
   const sel = picked && rects[picked] ? picked : null
 
   // Redraw the preview whenever the card, size, background, darkness or layout changes; a stale draw is dropped.
@@ -242,8 +249,8 @@ export function ShareCardDialog({ session, playerId, onClose }: { session: Sessi
 
   const pct = (n: number, of: number) => `${(n / of) * 100}%`
   const { width: CW, height: CH } = CARD_SIZES[size]
-  // A session without a title has no title line to remove or bring back.
-  const parts = CARD_PARTS.filter((p) => p !== 'title' || hasTitle)
+  // A session without a title has no title line, and a Winner only one no +/− tile, to remove or bring back.
+  const parts = CARD_PARTS.filter((p) => (p !== 'title' || hasTitle) && (p !== 'diff' || !winnerOnly))
   const removedParts = parts.filter((p) => layout.removedParts.includes(p))
   const partsLeft = parts.filter((p) => !layout.removedParts.includes(p))
 

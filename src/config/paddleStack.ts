@@ -16,6 +16,12 @@ export const paddleStack = {
       { id: "singles", label: "Singles" },
       { id: "doubles", label: "Doubles" },
     ] as { id: "singles" | "doubles"; label: string }[],
+    /** T9.3: how results are kept, for the whole session. */
+    scoringLabel: "Scoring",
+    scorings: [
+      { id: "points", label: "Points" },
+      { id: "winner", label: "Winner only" },
+    ] as { id: "points" | "winner"; label: string }[],
     courtsLabel: "Courts",
     /** The format radio group's legend. */
     formatLabel: "Rotation",
@@ -113,6 +119,8 @@ export const paddleStack = {
     waiting: "Waiting for 4 players",
     vs: "vs",
     enterScore: "Enter score",
+    /** T9.3: a Winner only court's result button, one per team. */
+    teamWon: (team: string) => `${team} won`,
     skipScore: "Skip score",
     saveScore: "Save score",
     cancel: "Cancel",

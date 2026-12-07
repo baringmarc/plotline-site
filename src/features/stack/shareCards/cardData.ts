@@ -3,7 +3,7 @@
  * at story 1080×1920 or post 1080×1350. Pure: drawing is in drawCard.ts.
  */
 import { paddleStack } from '../../../config/paddleStack'
-import { standings } from '../engine'
+import { gameWinner, scoringOf, standings } from '../engine'
 import type { Game, Session } from '../types'
 
 const { share } = paddleStack
@@ -60,6 +60,8 @@ export interface GroupCardData {
   /** This image's number, from 1, and how many images the standings take. */
   page: number
   pages: number
+  /** False in a Winner only session (T9.3): no +/− column. `groupCardPages` always sets it; absent counts as true. */
+  points?: boolean
   footer: string
 }
 
@@ -78,7 +80,8 @@ const won = (g: Game, playerId: string): boolean | null => {
   const inA = (g.teamA as string[]).includes(playerId)
   const inB = (g.teamB as string[]).includes(playerId)
   if (!inA && !inB) return null
-  return inA ? g.scoreA! > g.scoreB! : g.scoreB! > g.scoreA!
+  const winner = gameWinner(g)
+  return inA ? winner === 'A' : winner === 'B'
 }
 
 /** The longest run of wins over the player's scored games, in order; skipped, cancelled and live games don't count or break it. */
@@ -165,6 +168,7 @@ export function groupCardPages(session: Session, opts: { date: Date; size: CardS
     ...groupLayout(rows.length, opts.size),
     page: i + 1,
     pages: chunks.length,
+    points: scoringOf(session) === 'points',
     footer: share.footer,
   }))
 }

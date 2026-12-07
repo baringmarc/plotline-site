@@ -820,9 +820,9 @@ function v1Save() {
   }
 }
 
-describe('serialize (T8.3; version 3 since T8.9)', () => {
-  it('writes version 3', () => {
-    expect(JSON.parse(serialize(createSession({ format: 'fair', courts: 1, names: names(4) }))).version).toBe(3)
+describe('serialize (T8.3; version 3 since T8.9, 4 since T9.3)', () => {
+  it('writes version 4', () => {
+    expect(JSON.parse(serialize(createSession({ format: 'fair', courts: 1, names: names(4) }))).version).toBe(4)
   })
 
   it('round-trips the title, singles and levels unchanged', () => {
@@ -862,7 +862,7 @@ describe('serialize (T8.3; version 3 since T8.9)', () => {
     expect(onCourt(next, 1).teamB).toEqual(ids(next, 'Ana'))
   })
 
-  it.each([4, 0, '3', 2.5, null, 99])('refuses version %j instead of guessing', (version) => {
+  it.each([5, 0, '4', 2.5, null, 99])('refuses version %j instead of guessing', (version) => {
     const obj = JSON.parse(serialize(createSession({ format: 'fair', courts: 1, names: names(4) })))
     obj.version = version
     expect(deserialize(JSON.stringify(obj))).toBeNull()
@@ -884,12 +884,12 @@ describe('deserialize a version 1 save (T8.3: doubles, no locks, no title)', () 
     expect(s!.games).toEqual(v1Save().session.games)
   })
 
-  it('the resumed stack carries on and is saved again as version 3', () => {
+  it('the resumed stack carries on and is saved again as version 4 (T9.3)', () => {
     const s = deserialize(JSON.stringify(v1Save()))!
     const next = fillCourts(recordScore(s, 'g2', 11, 9))
     expect(next.games.find((g) => g.id === 'g2')!.status).toBe('scored')
     expect(standings(next).find((r) => r.name === 'Ana')).toMatchObject({ wins: 1, games: 1 })
-    expect(JSON.parse(serialize(next)).version).toBe(3)
+    expect(JSON.parse(serialize(next)).version).toBe(4)
     expect(deserialize(serialize(next))).toEqual(next)
   })
 

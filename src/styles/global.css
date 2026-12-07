@@ -656,6 +656,9 @@ form.formcard > .btn { align-self: flex-start; }
 .stack-format small { color: var(--text-soft); font-size: 14px; }
 .stack-start fieldset.stack-play { grid-template-columns: 1fr 1fr; }
 .stack-start fieldset.stack-play legend { margin-bottom: 8px; }
+/* T9.3: the Scoring choice, laid out like Play. */
+.stack-start fieldset.stack-scoring { grid-template-columns: 1fr 1fr; }
+.stack-start fieldset.stack-scoring legend { margin-bottom: 8px; }
 .stack-start .hint { margin: 0; }
 .stack-start > .btn { align-self: flex-start; margin-top: 6px; }
 

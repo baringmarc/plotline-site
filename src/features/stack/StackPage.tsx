@@ -12,7 +12,9 @@ import {
   locksOffered,
   MIN_WINNING_SCORE,
   recordScore,
+  recordWinner,
   removePlayer,
+  scoringOf,
   skipGame,
   StackError,
   standings,
@@ -469,6 +471,7 @@ function Board({ session, act, onEnd, onRestart }: BoardProps) {
             game={playing.find((g) => g.court === n)}
             nameOf={nameOf}
             streakOf={(t) => teamStreak(session, t)}
+            winnerOnly={scoringOf(session) === 'winner'}
             act={act}
           />
         ))}
@@ -613,12 +616,14 @@ interface CourtProps {
   nameOf: (id: string) => string
   /** Wins in a row for this side (T8.6); a chip shows from 2. */
   streakOf: (team: Team) => number
+  /** T9.3: a Winner only session records who won, with no score form. */
+  winnerOnly: boolean
   act: (fn: (s: Session) => Session) => void
 }
 
 const SCORE = /^\d{1,2}$/
 
-function Court({ number, game, nameOf, streakOf, act }: CourtProps) {
+function Court({ number, game, nameOf, streakOf, winnerOnly, act }: CourtProps) {
   const [editing, setEditing] = useState(false)
   const [a, setA] = useState('')
   const [b, setB] = useState('')
@@ -717,9 +722,20 @@ function Court({ number, game, nameOf, streakOf, act }: CourtProps) {
             </form>
           ) : (
             <div className="stack-court-actions">
-              <button type="button" className="btn main" onClick={() => setEditing(true)}>
-                {board.enterScore}
-              </button>
+              {winnerOnly ? (
+                <>
+                  <button type="button" className="btn main" onClick={() => act((s) => recordWinner(s, game.id, 'A'))}>
+                    {board.teamWon(team(game.teamA))}
+                  </button>
+                  <button type="button" className="btn main" onClick={() => act((s) => recordWinner(s, game.id, 'B'))}>
+                    {board.teamWon(team(game.teamB))}
+                  </button>
+                </>
+              ) : (
+                <button type="button" className="btn main" onClick={() => setEditing(true)}>
+                  {board.enterScore}
+                </button>
+              )}
               <button type="button" className="btn ghost" onClick={() => act((s) => skipGame(s, game.id))}>
                 {board.skipScore}
               </button>
@@ -747,6 +763,8 @@ function ShareableStandings({ session, label }: { session: Session; label: strin
 
 function StandingsTable({ session, label, onCard }: { session: Session; label: string; onCard: (playerId: string) => void }) {
   const rows = standings(session)
+  // Winner only (T9.3): no points, so no +/− column.
+  const points = scoringOf(session) === 'points'
   const s = paddleStack.standings
   if (rows.every((r) => r.games === 0)) return <p className="hint">{s.empty}</p>
   return (
@@ -758,7 +776,7 @@ function StandingsTable({ session, label, onCard }: { session: Session; label: s
             <th scope="col">{s.player}</th>
             <th scope="col">{s.wins}</th>
             <th scope="col">{s.losses}</th>
-            <th scope="col">{s.diff}</th>
+            {points && <th scope="col">{s.diff}</th>}
             <th scope="col">
               <span className="sr-only">{paddleStack.share.cardButton}</span>
             </th>
@@ -773,7 +791,7 @@ function StandingsTable({ session, label, onCard }: { session: Session; label: s
                 <td>{r.name}</td>
                 <td>{r.wins}</td>
                 <td>{r.losses}</td>
-                <td>{diff > 0 ? `+${diff}` : diff}</td>
+                {points && <td>{diff > 0 ? `+${diff}` : diff}</td>}
                 <td>
                   <button
                     type="button"

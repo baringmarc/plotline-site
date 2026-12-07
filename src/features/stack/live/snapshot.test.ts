@@ -52,8 +52,8 @@ function hugeSession(): Session {
 // ---------- constants ----------
 
 describe('snapshot constants (T6.1)', () => {
-  it('the format version is 1 and the cap is 64 KB (PLATFORM.md §4)', () => {
-    expect(SNAPSHOT_VERSION).toBe(1)
+  it('the latest format version is 2 (T9.3; a Points board still builds v: 1) and the cap is 64 KB (PLATFORM.md §4)', () => {
+    expect(SNAPSHOT_VERSION).toBe(2)
     expect(MAX_SNAPSHOT_BYTES).toBe(64 * 1024)
   })
 })

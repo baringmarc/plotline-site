@@ -4,7 +4,7 @@
  * `StackError` and changes nothing.
  */
 import { roundRobinOrder } from './schedule'
-import type { Format, Game, Level, Play, Player, Session, StandingRow, Team } from './types'
+import type { Format, Game, Level, Play, Player, Scoring, Session, StandingRow, Team } from './types'
 
 export type StackErrorCode =
   | 'bad-format'
@@ -16,6 +16,7 @@ export type StackErrorCode =
   | 'tie'
   | 'bad-score'
   | 'low-score'
+  | 'bad-scoring'
   | 'not-found'
   | 'not-waiting'
   | 'game-over'
@@ -55,9 +56,10 @@ const FORMATS: readonly Format[] = [
   'winners-losers',
 ]
 const PLAYS: readonly Play[] = ['singles', 'doubles']
+export const SCORINGS: readonly Scoring[] = ['points', 'winner']
 /** Version 2's session-wide teams choice (T8.3–T8.8), read only to load old saves. */
 const V2_TEAMS = ['open', 'fixed']
-const SESSION_VERSION = 3
+const SESSION_VERSION = 4
 
 /** A player to add: a name, or a name with a skill level. */
 export type NewPlayer = string | { name: string; level?: Level }
@@ -72,7 +74,19 @@ const clone = (s: Session): Session => ({
   players: s.players.map((p) => ({ ...p })),
   line: [...s.line],
   games: s.games.map((g) => ({ ...g, teamA: [...g.teamA] as Team, teamB: [...g.teamB] as Team })),
+  ...(s.scoring === 'winner' ? { scoring: 'winner' as const } : {}),
 })
+
+/** How the session keeps results (T9.3): absent means Points. */
+export const scoringOf = (s: Session): Scoring => s.scoring ?? 'points'
+
+/** The winning team of a scored game, from its `winner` (Winner only) or its scores; null for any other game. */
+export function gameWinner(g: Game): 'A' | 'B' | null {
+  if (g.status !== 'scored') return null
+  if (g.winner === 'A' || g.winner === 'B') return g.winner
+  if (g.scoreA === undefined || g.scoreB === undefined || g.scoreA === g.scoreB) return null
+  return g.scoreA > g.scoreB ? 'A' : 'B'
+}
 
 const nameKey = (name: string) => name.trim().toLocaleLowerCase()
 
@@ -187,7 +201,7 @@ const winStreaks = (s: Session, court: number): Map<string, number> => {
       staying = new Map()
       continue
     }
-    const winners = (g.scoreA ?? 0) > (g.scoreB ?? 0) ? g.teamA : g.teamB
+    const winners = gameWinner(g) === 'A' ? g.teamA : g.teamB
     const next = new Map<string, number>()
     for (const w of winners) next.set(w, (staying.get(w) ?? 0) + 1)
     staying = [...next.values()].some((n) => n >= WIN_CAP) ? new Map() : next
@@ -238,8 +252,12 @@ export function createSession(opts: {
   pairs?: [NewPlayer, NewPlayer][]
   /** Names from `names` to lock as pairs, each standing at its further-back partner's spot (the start screen). */
   locks?: [string, string][]
+  /** T9.3: Points (the default) or Winner only. */
+  scoring?: Scoring
 }): Session {
   const play = opts.play ?? 'doubles'
+  const scoring = opts.scoring ?? 'points'
+  if (!SCORINGS.includes(scoring)) throw new StackError('bad-scoring', `Unknown scoring ${String(opts.scoring)}`)
   if (!FORMATS.includes(opts.format)) throw new StackError('bad-format', `Unknown format ${String(opts.format)}`)
   if (!PLAYS.includes(play)) throw new StackError('bad-combo', 'Unknown play')
   if (!comboOk(opts.format, play)) throw new StackError('bad-combo', `${opts.format} isn't offered in ${play}`)
@@ -253,7 +271,7 @@ export function createSession(opts: {
   if (pairs.length && !locksOffered(play, opts.format)) throw new StackError('bad-combo', `No pairs in ${opts.format} ${play}`)
   const locks = opts.locks ?? []
   if (locks.length && !locksOffered(play, opts.format)) throw new StackError('bad-combo', `No pairs in ${opts.format} ${play}`)
-  const empty: Session = { title, play, format: opts.format, courts: opts.courts, players: [], line: [], games: [] }
+  const empty: Session = { title, play, format: opts.format, courts: opts.courts, players: [], line: [], games: [], ...(scoring === 'winner' ? { scoring } : {}) }
   const s = pushPairs(pushPlayers(empty, names), pairs)
   for (const [a, b] of locks) {
     const ids = [a, b].map((n) => s.players.find((p) => nameKey(p.name) === nameKey(n))?.id)
@@ -448,12 +466,25 @@ const validScore = (n: number) => Number.isInteger(n) && n >= 0 && n <= MAX_SCOR
 export function recordScore(session: Session, gameId: string, scoreA: number, scoreB: number): Session {
   const s = clone(session)
   const g = findPlaying(s, gameId)
+  if (scoringOf(s) !== 'points') throw new StackError('bad-scoring', 'This session records the winner only')
   if (!validScore(scoreA) || !validScore(scoreB)) throw new StackError('bad-score', `Scores are whole numbers 0–${MAX_SCORE}`)
   if (scoreA === scoreB) throw new StackError('tie', 'A game cannot end in a tie')
   if (Math.max(scoreA, scoreB) < MIN_WINNING_SCORE) throw new StackError('low-score', `The winner needs at least ${MIN_WINNING_SCORE}`)
   g.status = 'scored'
   g.scoreA = scoreA
   g.scoreB = scoreB
+  afterGame(s, g)
+  return s
+}
+
+/** A Winner only session's result (T9.3): team A or B won; then the same moves as a scored game. */
+export function recordWinner(session: Session, gameId: string, winner: 'A' | 'B'): Session {
+  const s = clone(session)
+  const g = findPlaying(s, gameId)
+  if (scoringOf(s) !== 'winner') throw new StackError('bad-scoring', 'This session records scores')
+  if (winner !== 'A' && winner !== 'B') throw new StackError('bad-score', 'The winner is team A or team B')
+  g.status = 'scored'
+  g.winner = winner
   afterGame(s, g)
   return s
 }
@@ -473,7 +504,7 @@ function afterGame(s: Session, g: Game) {
     toBack(s, order)
     return
   }
-  const aWon = (g.scoreA ?? 0) > (g.scoreB ?? 0)
+  const aWon = gameWinner(g) === 'A'
   const winners = order.filter((id) => (aWon ? g.teamA : g.teamB).includes(id))
   const losers = order.filter((id) => !winners.includes(id))
   toBack(s, losers)
@@ -765,7 +796,7 @@ const sidePool = (s: Session): SideKey => {
   const pool = new Map<string, 'winners' | 'losers'>()
   for (const g of s.games) {
     if (g.status !== 'scored') continue
-    const aWon = (g.scoreA ?? 0) > (g.scoreB ?? 0)
+    const aWon = gameWinner(g) === 'A'
     for (const id of g.teamA) pool.set(id, aWon ? 'winners' : 'losers')
     for (const id of g.teamB) pool.set(id, aWon ? 'losers' : 'winners')
   }
@@ -787,12 +818,13 @@ export function standings(session: Session): StandingRow[] {
     rows.set(p.id, { playerId: p.id, name: p.name, place: 0, wins: 0, losses: 0, games: 0, pointsFor: 0, pointsAgainst: 0 })
   })
   for (const g of session.games) {
-    if (g.status !== 'scored') continue
+    const winner = gameWinner(g)
+    if (!winner) continue
     const a = g.scoreA ?? 0
     const b = g.scoreB ?? 0
-    for (const [team, pf, pa] of [
-      [g.teamA, a, b],
-      [g.teamB, b, a],
+    for (const [team, pf, pa, won] of [
+      [g.teamA, a, b, winner === 'A'],
+      [g.teamB, b, a, winner === 'B'],
     ] as const) {
       for (const id of team) {
         const r = rows.get(id)
@@ -800,7 +832,7 @@ export function standings(session: Session): StandingRow[] {
         r.games++
         r.pointsFor += pf
         r.pointsAgainst += pa
-        if (pf > pa) r.wins++
+        if (won) r.wins++
         else r.losses++
       }
     }
@@ -850,19 +882,25 @@ export function deserialize(json: string): Session | null {
   /** Version 2 with fixed pairs: every player is paired and every team is a pair. */
   let v2Fixed = false
   if (data.version === 1) {
-    if ('title' in data.session || 'play' in data.session || 'teams' in data.session || hasPartner(data.session)) return null
+    if ('title' in data.session || 'play' in data.session || 'teams' in data.session || 'scoring' in data.session || hasPartner(data.session)) return null
     s = { ...data.session, title: '', play: 'doubles' }
   } else if (data.version === 2) {
     const { teams, ...rest } = data.session
-    if (!V2_TEAMS.includes(teams as string)) return null
+    if (!V2_TEAMS.includes(teams as string) || 'scoring' in rest) return null
     v2Fixed = teams === 'fixed'
     if (v2Fixed && (rest.play !== 'doubles' || rest.format === 'americano' || rest.format === 'mexicano')) return null
     if (!v2Fixed && hasPartner(rest)) return null
     s = rest
+  } else if (data.version === 3) {
+    if ('teams' in data.session || 'scoring' in data.session) return null
+    s = data.session
   } else if (data.version === SESSION_VERSION) {
     if ('teams' in data.session) return null
-    s = data.session
+    const { scoring, ...rest } = data.session
+    if (scoring !== undefined && !SCORINGS.includes(scoring as Scoring)) return null
+    s = scoring === 'winner' ? { ...rest, scoring } : rest
   } else return null
+  const winnerOnly = s.scoring === 'winner'
 
   if (!FORMATS.includes(s.format as Format) || !PLAYS.includes(s.play as Play)) return null
   if (!comboOk(s.format as Format, s.play as Play)) return null
@@ -909,10 +947,18 @@ export function deserialize(json: string): Session | null {
     v.length === perSide &&
     v.every((id) => isStr(id) && byId.has(id)) &&
     (!v2Fixed || byId.get(v[0] as string)!.partner === v[1])
+  // Points: a scored game has two valid, different scores; Winner only (T9.3): its `winner` and no scores.
   const scoresOk = (g: Record<string, unknown>) =>
     g.status === 'scored'
-      ? typeof g.scoreA === 'number' && typeof g.scoreB === 'number' && validScore(g.scoreA) && validScore(g.scoreB) && g.scoreA !== g.scoreB
-      : g.scoreA === undefined && g.scoreB === undefined
+      ? winnerOnly
+        ? (g.winner === 'A' || g.winner === 'B') && g.scoreA === undefined && g.scoreB === undefined
+        : g.winner === undefined &&
+          typeof g.scoreA === 'number' &&
+          typeof g.scoreB === 'number' &&
+          validScore(g.scoreA) &&
+          validScore(g.scoreB) &&
+          g.scoreA !== g.scoreB
+      : g.scoreA === undefined && g.scoreB === undefined && g.winner === undefined
   // A pair on court plays as one team: locks are made off court.
   const pairsTogether = (g: Record<string, unknown>) =>
     g.status !== 'playing' ||
