@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="description" content="Compare two Plotline homepage designs featuring venue examples, booking and owner workflows, pricing and assisted setup.">
+  <title>Operator-first homepage concept · Plotline</title>
+  <link rel="icon" href="../../public/logo.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@500;700&amp;family=Fraunces:opsz,wght@9..144,600;9..144,700&amp;display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="concepts.css">
+</head>
+<body class="operator-first">
+  <a class="skip" href="#main">Skip to content</a>
+  <aside class="prototype-strip" aria-label="Design preview controls">
+    <div class="frame strip-inner"><span>Plotline redesign concepts</span><nav aria-label="Choose a concept"><a href="index.html">Court-first</a><a href="operator.html" aria-current="page">Operator-first</a></nav></div>
+  </aside>
+  <header class="site-header">
+    <div class="frame header-inner">
+      <a class="brand" href="#main"><img src="../../public/logo.svg" width="32" height="32" alt="">plotline</a>
+      <nav aria-label="Main navigation"><a href="#product">Owner tour</a><a href="#pricing">Pricing</a><a href="#venues">Find a venue</a><a href="https://plotline.fit/paddle-stack">Paddle Stack</a></nav>
+      <a class="button primary" href="#contact">Get your venue online</a>
+    </div>
+  </header>
+  <main id="main">
+    <section class="operator-hero" aria-labelledby="hero-title">
+      <div class="frame operator-hero-inner">
+        <div class="hero-copy">
+          <p class="eyebrow"><span></span> For court owners and managers</p>
+          <h1 id="hero-title">Run your courts <em>from one place.</em></h1>
+          <p class="hero-lead">Give players a booking link. Use one dashboard for your schedule, payment proofs and bookings, from the counter or your phone.</p>
+          <div class="actions">
+            <a class="button primary" href="#contact">Get your venue online</a>
+            <a class="button outline" href="#product">See the workflow</a>
+          </div>
+          <p class="hero-note">No setup or monthly fees for venues. Players pay ₱10 per confirmed online booking.</p>
+        </div>
+        <figure class="operator-shot">
+          <div class="shot-frame">
+            <picture>
+              <source media="(max-width: 760px)" srcset="../../public/admin-tour/dashboard-phone.png">
+              <img src="../../public/admin-tour/dashboard-desktop.png" width="1280" height="800" alt="Plotline demo dashboard with pending payment reviews, bookings and refunds owed">
+            </picture>
+          </div>
+          <figcaption><span></span> Actual dashboard · Claudex Courts demo</figcaption>
+        </figure>
+      </div>
+    </section>
+    <div class="operator-facts">
+      <ul class="frame"><li>Players pay your venue directly</li><li>Guest booking from a browser</li><li>Setup and walkthrough included</li></ul>
+    </div>
+    <section id="features" class="frame section" aria-labelledby="product-title">
+      <div class="section-copy"><p class="eyebrow">Owner workflow</p><h2 id="product-title">A day at the front desk.</h2><p>See how your staff can handle a booking, change court hours or check earnings.</p></div>
+      <div class="workflow" id="product" data-workflow>
+        <div class="workflow-tabs" role="group" aria-label="Owner workflows">
+          <button type="button" aria-pressed="true" aria-controls="workflow-bookings">Review bookings</button>
+          <button type="button" aria-pressed="false" aria-controls="workflow-schedule">Set court hours</button>
+          <button type="button" aria-pressed="false" aria-controls="workflow-earnings">Check earnings</button>
+        </div>
+        <div class="workflow-panel" id="workflow-bookings">
+          <figure class="product-figure sage-panel"><div class="shot-frame"><img src="../../public/admin-tour/bookings-desktop.png" width="1280" height="800" loading="lazy" alt="The booking records and status filters in Plotline’s demo admin"></div><figcaption>Bookings · Claudex Courts demo</figcaption></figure>
+          <div class="workflow-copy"><h3>Review proofs before you confirm.</h3><p>Players upload proof after paying your venue. Your team reviews it and confirms the booking. You can also move a booking to another time or court in the same sport.</p></div>
+        </div>
+        <div class="workflow-panel" id="workflow-schedule" hidden>
+          <figure class="product-figure sage-panel"><div class="shot-frame"><img src="../../public/admin-tour/schedule-desktop.png" width="1280" height="800" loading="lazy" alt="The weekly court hours and individual court settings in Plotline’s demo admin"></div><figcaption>Schedule · Claudex Courts demo</figcaption></figure>
+          <div class="workflow-copy"><h3>Keep the booking page current.</h3><p>Set opening hours, adjust peak rates from court settings and block out closures or open play so players can’t book those slots.</p></div>
+        </div>
+        <div class="workflow-panel" id="workflow-earnings" hidden>
+          <figure class="product-figure sage-panel"><div class="shot-frame"><img src="../../public/admin-tour/earnings-desktop.png" width="1280" height="800" loading="lazy" alt="Collected amounts, refunds, fees, net amounts and booked hours in Plotline’s demo admin"></div><figcaption>Earnings · Claudex Courts demo</figcaption></figure>
+          <div class="workflow-copy"><h3>See what came in.</h3><p>See collections, refunds and booked hours by period, and export your booking and payment records as CSV.</p></div>
+        </div>
+      </div>
+      <details class="tour-detail" id="admin-tour">
+        <summary>Watch the 70-second admin tour</summary>
+        <div class="tour-detail-body">
+          <video width="1280" height="720" controls playsinline preload="none" poster="../../public/admin-tour/admin-demo-poster.jpg" aria-label="Soundless Plotline admin walkthrough with captions">
+            <source src="../../public/admin-tour/admin-demo.webm" type="video/webm">
+            <source src="../../public/admin-tour/admin-demo.mp4" type="video/mp4">
+            <track kind="captions" src="../../public/admin-tour/admin-demo.vtt" srclang="en" label="English">
+          </video>
+          <div class="section-copy">
+            <h3>The full owner view</h3>
+            <p>See the dashboard, bookings, schedule, open play, courts, reports, and settings. The video has captions on screen.</p>
+            <a class="text-link" href="https://plotline.fit/#features">Open all seven admin views</a>
+          </div>
+        </div>
+      </details>
+    </section>
+    <section class="proof operator-proof" id="venues" aria-labelledby="venues-title">
+      <div class="frame proof-inner">
+        <div><p class="eyebrow">Player experience</p><h2 id="venues-title">See the booking side.</h2><a class="text-link" href="https://claudex-courts.plotline.fit/book">Try the Claudex Courts demo</a></div>
+        <a class="venue-link" href="https://leonards.plotline.fit/"><strong>Leonard’s Pickleball</strong><span>Cebu · Live booking page</span></a>
+        <a class="venue-link" href="https://prj-pickle-court-sports-center.plotline.fit/"><strong>PRJ Pickle Court Sports Center</strong><span>Consolacion · Live booking page</span></a>
+      </div>
+    </section>
+    <section class="product-band" aria-label="Player booking and venue pages">
+      <div class="frame section paired">
+        <div class="section-copy" id="players">
+          <p class="eyebrow">Player booking</p>
+          <h2>From open slot to confirmed booking.</h2>
+          <ol class="booking-steps">
+            <li><strong>Choose a court and time.</strong> Players see availability and rates and can book as a guest in their browser.</li>
+            <li><strong>Pay the venue.</strong> They pay by QR or transfer to your GCash, Maya or bank and upload proof.</li>
+            <li><strong>Your staff confirm.</strong> You check the proof and approve the booking.</li>
+            <li><strong>Find the booking later.</strong> Players can use their private link or find the booking under My bookings when signed in.</li>
+          </ol>
+          <a class="text-link" href="https://claudex-courts.plotline.fit/book">Try the player demo</a>
+        </div>
+        <div class="venue-profile" id="venue">
+          <p class="eyebrow">Your venue’s booking page</p>
+          <h3>Your courts, rates and rules.</h3>
+          <p>Share your own <strong>yourvenue.plotline.fit</strong> link on Facebook, Messenger, or wherever players find you.</p>
+          <ul class="check-list">
+            <li>Court photos, amenities, house rules and a map pin</li>
+            <li>Pickleball, badminton, basketball and tennis on one page</li>
+            <li>Peak and off-peak rates, closures and open play on the grid</li>
+          </ul>
+          <a class="text-link" href="#venues">See real venue pages</a>
+        </div>
+      </div>
+    </section>
+    <section id="pricing" class="frame section paired" aria-labelledby="price-title">
+      <div class="section-copy"><p class="eyebrow">Pricing and payment</p><h2 id="price-title">Your rates. A flat player fee.</h2><p>You set the court rate. Players pay it plus a flat booking fee directly to your GCash, Maya or bank. Your team checks the proof, and Plotline invoices the collected fees monthly.</p><p class="price-exclusion">Open play, blocked times and bookings your venue cancels are excluded from your invoice.</p><a class="text-link" href="https://plotline.fit/terms">Read venue terms</a></div>
+      <div class="pricing-board"><div><strong>₱0</strong><span>Setup and monthly subscription</span></div><div><strong>₱10</strong><span>Player fee per confirmed online booking</span></div><p>Example: The player pays your venue ₱810 on an ₱800 booking. Your venue keeps ₱800 after the fee.</p></div>
+    </section>
+    <section class="setup-band" id="start" aria-labelledby="setup-title">
+      <div class="frame section">
+        <div class="section-copy"><p class="eyebrow">Venue setup</p><h2 id="setup-title">From first call to first link.</h2><p>We set up your venue with you and walk your staff through the dashboard.</p></div>
+        <ol class="setup-grid"><li><h3>Bring your venue details</h3><p>Your court list, opening hours, rates, payment details and court photos help us get started.</p></li><li><h3>Review your booking page</h3><p>Check your courts, rates and player instructions with us before you share the link.</p></li><li><h3>Show your team the workflow</h3><p>Walk through payment review, schedule changes and what players see when they book.</p></li></ol>
+      </div>
+    </section>
+    <section class="frame section compact paired owner-faq" id="faq" aria-labelledby="faq-title">
+      <div class="section-copy">
+        <p class="eyebrow">Owner FAQ</p>
+        <h2 id="faq-title">Before you go live.</h2>
+        <p>Have a question about your venue? <a href="https://m.me/61595759948011">Ask us on Messenger.</a></p>
+      </div>
+      <div class="faq-list">
+        <details><summary>What if a player doesn’t pay?</summary><p>The slot is held for a set time. If no payment or proof arrives, the slot opens again and the venue isn’t billed.</p></details>
+        <details><summary>What if a player or venue cancels?</summary><p>Players can cancel up to your cutoff and you settle any refund. The fee still counts for a confirmed booking a player cancels. If your venue cancels, the player gets the fee back and Plotline excludes the booking from your invoice.</p></details>
+        <details><summary>Can I move a booking or block a court?</summary><p>Move a booking to another time or court in the same sport. You can block selected courts for maintenance or closures and update opening hours and rates from admin.</p></details>
+        <details><summary>Can I add more courts or branches?</summary><p>Add as many courts as you need at no extra cost per court. Each branch has its own venue page and is billed separately.</p></details>
+        <details><summary>Can my staff log in too?</summary><p>Tell us who needs access during setup so we can arrange team logins.</p></details>
+        <details><summary>How do open play and Paddle Stack fit together?</summary><p>Open play marks the courts and hours on your booking grid. Use <a href="https://plotline.fit/paddle-stack">Paddle Stack</a> to organize the rotation and share a live queue.</p></details>
+        <details><summary>Can I export my records if I leave?</summary><p>Export bookings and payments as CSV from admin. Your admin pages and export remain available for 30 days after you leave.</p></details>
+      </div>
+    </section>
+    <section class="contact-band" id="contact" aria-labelledby="contact-title">
+      <div class="frame section paired">
+        <div class="section-copy"><p class="eyebrow">For venue owners</p><h2 id="contact-title">Let’s talk about your venue.</h2><p>Tell us where you operate and how many courts you run. We’ll follow up about a setup call.</p><a class="text-link" href="https://m.me/61595759948011">Message us on Messenger</a></div>
+        <div class="contact-card" data-contact-preview></div>
+      </div>
+    </section>
+  </main>
+  <footer class="site-footer"><div class="frame footer-inner"><div><a class="brand" href="#main"><img src="../../public/logo.svg" width="32" height="32" alt="">plotline</a><p>Plot your day. Fill your hours.</p></div><nav aria-label="Footer"><a href="#venues">Find a venue</a><a href="#faq">FAQ</a><a href="https://plotline.fit/paddle-stack">Paddle Stack</a><a id="reviews" href="https://plotline.fit/#reviews">Write a review</a><a href="https://plotline.fit/terms">Terms</a><a href="https://plotline.fit/privacy">Privacy</a></nav></div></footer>
+  <script src="concepts.js"></script>
+</body>
+</html>

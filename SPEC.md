@@ -5,6 +5,7 @@ The source of truth for **what** the site does. [TASKS.md](TASKS.md) says what t
 Update this file in the same change as any behavior change, and add a row to §6 when a choice is made.
 
 > This repo is the marketing frontend only. The database, Edge Functions and contract live in court-booking-system ([`docs/PLATFORM.md`](../court-booking-system/docs/PLATFORM.md)).
+> The [2 December 2026 marketing audit](<reports/Plotline marketing site audit.md>) and [page concepts](designs/marketing-site/README.md) are proposals for a future review. §3.1 describes the production landing page.
 
 ## 1. Overview
 
@@ -12,7 +13,7 @@ Marketing site for a court booking product. Venue owners read about it, see the 
 reviews, and send a contact form; we then set their venue up with them.
 
 ### Goals
-- Convert venue owners: clear pitch, pricing, and a short contact form.
+- Convert venue owners with a clear pitch, pricing, a product demo and a short contact form.
 - Show social proof: venues and approved reviews.
 - Bring open-play organizers to the site with Paddle Stack (`/paddle-stack`, Milestone 5), a free open-play queue that leads them to the venue pitch. Rules: §4 "Paddle Stack rules". Since Milestone 6, a stack can go live: players follow it on their own phones, view-only (§4 "Live stacks"), and a Plotline venue's open-play session hands its stack off with the venue's logo.
 - Keep abuse low: validation shared by browser and server, honeypot, timing check, CAPTCHA before launch.
