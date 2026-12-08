@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 'react'
+import { Fragment, useCallback, useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { paddleStack } from '../../config/paddleStack'
 import {
@@ -10,6 +10,7 @@ import {
   MAX_COURTS,
   MIN_COURTS,
   setCourts,
+  replacePlayer,
   closeLastCourt,
   keepCourt,
   isRoundFormat,
@@ -30,6 +31,7 @@ import { loadStackFonts } from './fonts'
 import { parseNames } from './parseNames'
 import { ShareCardDialog } from './shareCards/ShareCardDialog'
 import { clearStack, loadStack, loadVoicePref, saveStack, saveVoicePref, STACK_STORAGE_KEY, type StackState } from './storage'
+import { ReplaceDialog } from './ReplaceDialog'
 import { StartForm } from './StartForm'
 import { TvBoard } from './TvBoard'
 import { getLiveStack, type LiveStackView } from './live/api'
@@ -37,7 +39,7 @@ import { GoLivePanel } from './live/GoLivePanel'
 import { HANDOFF_QUERY, parseHandoff, venueLogoUrl } from './live/handoff'
 import { LIVE_KEY_STORAGE_KEY, loadLiveKey } from './live/liveKey'
 import { useLiveStack } from './live/useLiveStack'
-import { announce, callOutText, canSpeak, requestWakeLock } from './voice'
+import { announce, callOutText, canSpeak, requestWakeLock, swapText } from './voice'
 import { courtTone, teamStreak } from './tvInfo'
 import type { Game, Player, Session, Team } from './types'
 
@@ -102,6 +104,18 @@ export function StackPage() {
         for (const g of filled) {
           announce(callOutText(g.court, g.teamA.map(nameOf), g.teamB.map(nameOf)))
         }
+      }
+    }
+    // A player on court replaced (T9.5): with voice on, say who came in for whom.
+    if (voiceOn && speakable && state) {
+      const nameOf = (id: string) => next.session.players.find((p) => p.id === id)?.name ?? ''
+      for (const g of next.session.games) {
+        const was = state.session.games.find((x) => x.id === g.id)
+        if (!was || was.status !== 'playing' || g.status !== 'playing') continue
+        const before = [...was.teamA, ...was.teamB]
+        const after = [...g.teamA, ...g.teamB]
+        const cameIn = after.filter((id) => !before.includes(id))
+        if (cameIn.length) announce(swapText(g.court, cameIn.map(nameOf), before.filter((id) => !after.includes(id)).map(nameOf)))
       }
     }
     setState(next)
@@ -482,6 +496,7 @@ function Board({ session, act, onEnd, onRestart }: BoardProps) {
             streakOf={(t) => teamStreak(session, t)}
             winnerOnly={scoringOf(session) === 'winner'}
             closing={session.closing === true && n === session.courts}
+            session={session}
             act={act}
           />
         ))}
@@ -662,23 +677,40 @@ interface CourtProps {
   winnerOnly: boolean
   /** T9.4: the last court closes once this game ends; Keep court undoes it. */
   closing: boolean
+  /** T9.5: for the Replace dialog (who's waiting, locked pairs). */
+  session: Session
   act: (fn: (s: Session) => Session) => void
 }
 
 const SCORE = /^\d{1,2}$/
 
-function Court({ number, game, nameOf, streakOf, winnerOnly, closing, act }: CourtProps) {
+function Court({ number, game, nameOf, streakOf, winnerOnly, closing, session, act }: CourtProps) {
   const [editing, setEditing] = useState(false)
   const [a, setA] = useState('')
   const [b, setB] = useState('')
   const [error, setError] = useState('')
   const headingId = useId()
+  const headingRef = useRef<HTMLHeadingElement>(null)
+  /** The side being replaced (T9.5): one player, or a locked pair as one. */
+  const [replacing, setReplacing] = useState<Player[] | null>(null)
   const team = (ids: readonly string[]) => ids.map(nameOf).join(' & ')
   const side = (ids: Team) => {
     const streak = streakOf(ids)
     return (
       <span className="stack-side">
-        <span>{team(ids)}</span>
+        <span>
+          {sidesOf(session, [...ids]).map((who, i) => {
+            const names = who.map((p) => p.name).join(' & ')
+            return (
+              <Fragment key={who[0].id}>
+                {i > 0 && ' & '}
+                <button type="button" className="stack-replace-name" aria-label={board.replaceLabel(names)} onClick={() => setReplacing(who)}>
+                  {names}
+                </button>
+              </Fragment>
+            )
+          })}
+        </span>
         {streak >= 2 && <span className="stack-court-streak">{paddleStack.tv.streak(streak)}</span>}
       </span>
     )
@@ -712,7 +744,7 @@ function Court({ number, game, nameOf, streakOf, winnerOnly, closing, act }: Cou
 
   return (
     <section className={`stack-court tone-${courtTone(number)}${game ? '' : ' empty'}`} aria-labelledby={headingId}>
-      <h2 id={headingId}>
+      <h2 id={headingId} ref={headingRef} tabIndex={-1}>
         {board.court} {number}
       </h2>
       {!game ? (
@@ -724,6 +756,20 @@ function Court({ number, game, nameOf, streakOf, winnerOnly, closing, act }: Cou
             <small className="stack-vs">{board.vs}</small>
             {side(game.teamB)}
           </p>
+          {replacing && (
+            <ReplaceDialog
+              session={session}
+              gameId={game.id}
+              outId={replacing[0].id}
+              outNames={replacing.map((p) => p.name)}
+              onReplace={(inId, to) => {
+                setReplacing(null)
+                act((s) => replacePlayer(s, game.id, replacing[0].id, inId, to))
+              }}
+              onClose={() => setReplacing(null)}
+              fallbackFocus={() => headingRef.current}
+            />
+          )}
           {closing && (
             <div className="stack-court-closing">
               <p className="hint">{board.courtClosing}</p>

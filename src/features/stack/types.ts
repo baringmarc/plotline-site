@@ -38,6 +38,8 @@ export interface Game {
   scoreB?: number
   /** A Winner only session's result (T9.3): the winning team, with no scores. */
   winner?: 'A' | 'B'
+  /** T9.5: the players who left this game mid-play, in the order they left; absent when nobody did. */
+  replaced?: string[]
 }
 
 export interface Session {

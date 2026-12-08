@@ -23,6 +23,7 @@ export type StackErrorCode =
   | 'on-court'
   | 'bad-pair'
   | 'court-busy'
+  | 'nobody-waiting'
 
 export class StackError extends Error {
   readonly code: StackErrorCode
@@ -74,7 +75,12 @@ const clone = (s: Session): Session => ({
   courts: s.courts,
   players: s.players.map((p) => ({ ...p })),
   line: [...s.line],
-  games: s.games.map((g) => ({ ...g, teamA: [...g.teamA] as Team, teamB: [...g.teamB] as Team })),
+  games: s.games.map((g) => ({
+    ...g,
+    teamA: [...g.teamA] as Team,
+    teamB: [...g.teamB] as Team,
+    ...(g.replaced ? { replaced: [...g.replaced] } : {}),
+  })),
   ...(s.scoring === 'winner' ? { scoring: 'winner' as const } : {}),
   ...(s.closing === true ? { closing: true as const } : {}),
 })
@@ -200,7 +206,8 @@ const winStreaks = (s: Session, court: number): Map<string, number> => {
   for (const g of s.games) {
     if (g.court !== court || g.status === 'playing') continue
     // A run lasts only while every winner stays on: a game without one of them starts afresh (T9.4 review).
-    if (g.status !== 'scored' || ![...staying.keys()].every((id) => inGame(g).includes(id))) {
+    // A winner replaced mid-game (T9.5) left on purpose; the others' runs carry on.
+    if (g.status !== 'scored' || ![...staying.keys()].every((id) => inGame(g).includes(id) || g.replaced?.includes(id))) {
       staying = new Map()
       if (g.status !== 'scored') continue
     }
@@ -423,6 +430,83 @@ export function removePlayer(session: Session, playerId: string): Session {
   s.line = s.line.filter((id) => !unit.includes(id))
   setStatus(s, unit, 'removed')
   closeIfDone(s)
+  return s
+}
+
+// ---------- replacing a player on court ----------
+
+/** The side going off for a replacement: a locked pair together (both on the same team), else the player alone. */
+const outSide = (s: Session, g: Game, outId: string): string[] => {
+  const team = g.teamA.includes(outId) ? g.teamA : g.teamB
+  return teamSides(s, team).find((side) => side.includes(outId))!
+}
+
+/**
+ * Who may come in for this player (T9.5), in line order: waiting solos for a solo; for a locked pair, waiting pairs,
+ * and solos when two or more are waiting (a solo comes in with the next waiting solo).
+ */
+export function replaceCandidates(session: Session, gameId: string, outId: string): string[][] {
+  const g = session.games.find((x) => x.id === gameId)
+  if (!g || g.status !== 'playing' || !inGame(g).includes(outId)) return []
+  const sides = lineSides(session)
+  const solos = sides.filter((x) => x.length === 1)
+  if (outSide(session, g, outId).length === 1) return solos
+  return sides.filter((x) => x.length === 2 || solos.length >= 2)
+}
+
+/** The side that comes in for `inId` (or by default) for this outgoing side; null when nobody eligible waits. */
+function incoming(s: Session, out: string[], inId: string | undefined): string[] | null {
+  const sides = lineSides(s)
+  const solos = sides.filter((x) => x.length === 1).map((x) => x[0])
+  if (inId === undefined) {
+    if (out.length === 1) return solos.length ? [solos[0]] : null
+    // As a court fills (SPEC §4 "Sides"): the front pair, or two solos; a lone solo that can't make two keeps its place.
+    return pickSides(sides, 2)?.flat() ?? null
+  }
+  const pick = sides.find((x) => x.includes(inId))!
+  if (out.length === 1) return pick.length === 1 ? pick : null
+  if (pick.length === 2) return pick
+  const partner = solos.find((id) => id !== inId)
+  return partner ? [inId, partner] : null
+}
+
+/** Who comes in by default for this player (T9.5); null when nobody eligible waits. */
+export function nextIn(session: Session, gameId: string, outId: string): string[] | null {
+  const g = session.games.find((x) => x.id === gameId)
+  if (!g || g.status !== 'playing' || !inGame(g).includes(outId)) return null
+  return incoming(session, outSide(session, g, outId), undefined)
+}
+
+/**
+ * Replaces a player on court (T9.5; SPEC §4 "Players"): the incoming side takes the same team spot, the game keeps
+ * its id and stays on, and the player (a locked pair together) goes to the front of the line or on a time out.
+ */
+export function replacePlayer(session: Session, gameId: string, outId: string, inId: string | undefined, to: 'front' | 'out'): Session {
+  if (to !== 'front' && to !== 'out') throw new StackError('bad-combo', 'A replaced player goes to the front or on a time out')
+  const s = clone(session)
+  const g = findPlaying(s, gameId)
+  if (!inGame(g).includes(outId)) throw new StackError('not-found', `${outId} is not in game ${gameId}`)
+  const out = outSide(s, g, outId)
+  if (inId !== undefined) {
+    const p = s.players.find((x) => x.id === inId)
+    if (!p || p.status !== 'waiting' || !s.line.includes(inId)) throw new StackError('not-waiting', `${inId} is not in the line`)
+    if (out.length === 1 && lineSides(s).find((x) => x.includes(inId))!.length === 2) {
+      throw new StackError('bad-pair', 'A waiting pair is not split')
+    }
+  }
+  const coming = incoming(s, out, inId)
+  if (!coming) throw new StackError('nobody-waiting', 'Nobody is waiting to come in')
+  const team = g.teamA.includes(outId) ? 'teamA' : 'teamB'
+  const spots = out.map((id) => g[team].indexOf(id))
+  const next = [...g[team]] as string[]
+  spots.forEach((spot, i) => (next[spot] = coming[i]))
+  g[team] = next as Team
+  s.line = s.line.filter((id) => !coming.includes(id))
+  setStatus(s, coming, 'playing')
+  if (to === 'front') toFront(s, out)
+  else setStatus(s, out, 'out')
+  const left = [...(g.replaced ?? []).filter((id) => !coming.includes(id)), ...out]
+  g.replaced = left
   return s
 }
 
@@ -1023,6 +1107,14 @@ export function deserialize(json: string): Session | null {
         return partner === undefined || team.includes(partner)
       }),
     )
+  // T9.5: who left a game mid-play, only in version 4: unique known players not in its teams.
+  const replacedOk = (g: Record<string, unknown>) =>
+    g.replaced === undefined ||
+    (data.version === SESSION_VERSION &&
+      Array.isArray(g.replaced) &&
+      g.replaced.length > 0 &&
+      g.replaced.every((id) => isStr(id) && byId.has(id) && !(g.teamA as string[]).includes(id) && !(g.teamB as string[]).includes(id)) &&
+      new Set(g.replaced).size === g.replaced.length)
   const gamesOk = s.games.every(
     (g) =>
       isObj(g) &&
@@ -1036,6 +1128,7 @@ export function deserialize(json: string): Session | null {
       new Set([...g.teamA, ...g.teamB]).size === perSide * 2 &&
       GAME_STATUSES.includes(g.status as string) &&
       scoresOk(g) &&
+      replacedOk(g) &&
       pairsTogether(g),
   )
   if (!gamesOk) return null

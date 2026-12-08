@@ -158,6 +158,15 @@ export const paddleStack = {
     keepCourt: "Keep court",
     keepCourtLabel: (n: number) => `Keep court ${n}`,
     courtsMax: "12 courts is the most.",
+    /** T9.5: replace a player on court. Each name on a court card opens the dialog. */
+    replaceLabel: (name: string) => `Replace ${name}`,
+    replaceTitle: (names: string[]) => `Replace ${names.join(" & ")}`,
+    replaceIn: "Who comes in",
+    replaceNext: (names: string[]) => `Next in line: ${names.join(" & ")}`,
+    replaceWhere: (names: string[]) => `Where ${names.length > 1 ? "do" : "does"} ${names.join(" & ")} go?`,
+    replaceFront: "Front of the line",
+    replaceTimeOut: "Time out",
+    replaceNobody: "Nobody is waiting to come in.",
   },
   standings: {
     title: "Standings",
@@ -216,6 +225,9 @@ export const paddleStack = {
     /** What is said when a court fills (English only, the user's call 2026-11-12). */
     callOut: (court: number, a: string[], b: string[]) =>
       `Court ${court}: ${a.join(" and ")}, versus ${b.join(" and ")}.`,
+    /** T9.5: what is said when a player on court is replaced. */
+    swap: (court: number, inNames: string[], outNames: string[]) =>
+      `Court ${court}: ${inNames.join(" and ")} in for ${outNames.join(" and ")}.`,
     sample: {
       court: 1,
       a: ["Andrew", "Juan"] as [string, string],

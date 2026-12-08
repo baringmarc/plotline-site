@@ -26,6 +26,10 @@ import { StackPage } from './StackPage'
 import { loadStack, saveStack } from './storage'
 import type { Format, Session } from './types'
 
+/** A team's names as one text, also when each name is its own Replace button (T9.5): the innermost element holding it. */
+const teamText = (text: string) => (_: string, el: Element | null) =>
+  !!el && el.textContent === text && ![...el.children].some((c) => c.textContent === text)
+
 vi.mock('./voice', async (importOriginal) => {
   const actual = await importOriginal<typeof import('./voice')>()
   return { ...actual, canSpeak: vi.fn(() => false), announce: vi.fn(() => false), requestWakeLock: vi.fn(() => Promise.resolve(() => {})) }
@@ -115,15 +119,15 @@ describe('adding a court in a continuous format fills it at once from the front 
     expect(screen.queryByRole('region', { name: `${board.court} 2` })).toBeNull()
     await user.click(addButton())
     const c2 = court(2)
-    expect(within(c2).getByText('Eli & Gus')).toBeInTheDocument()
-    expect(within(c2).getByText('Fay & Hal')).toBeInTheDocument()
+    expect(within(c2).getByText(teamText('Eli & Gus'))).toBeInTheDocument()
+    expect(within(c2).getByText(teamText('Fay & Hal'))).toBeInTheDocument()
     expect(within(c2).queryByText(board.waiting)).toBeNull()
     expect(screen.getByText(board.lineEmpty)).toBeInTheDocument()
     const s = saved()
     expect(s.courts).toBe(2)
     expect(playingOn(s, 2)).toBeDefined()
     // Court 1 is untouched.
-    expect(within(court(1)).getByText('Ana & Cy')).toBeInTheDocument()
+    expect(within(court(1)).getByText(teamText('Ana & Cy'))).toBeInTheDocument()
   })
 
   it('the new court is now the last one: − Court names it, and stays enabled while its game plays (user, 2026-12-08)', async () => {
@@ -213,7 +217,7 @@ describe('a busy court is not removed at once: it closes after its game (T9.4, u
     expect(remove).toBeEnabled()
     await user.click(remove)
     expect(court(2)).toBeInTheDocument()
-    expect(within(court(2)).getByText('Eli & Gus')).toBeInTheDocument()
+    expect(within(court(2)).getByText(teamText('Eli & Gus'))).toBeInTheDocument()
     expect(within(court(2)).getByText(board.courtClosing)).toBeInTheDocument()
     const s = saved()
     expect(s.courts).toBe(2)
@@ -266,7 +270,7 @@ describe('the TV board follows the new count (T9.4)', () => {
     await user.click(addButton())
     await user.click(screen.getByRole('button', { name: tv.open }))
     const c2 = screen.getByRole('region', { name: `${tv.court} 2` })
-    expect(within(c2).getByText('Eli & Gus')).toBeInTheDocument()
+    expect(within(c2).getByText(teamText('Eli & Gus'))).toBeInTheDocument()
   })
 
   it('after − Court, TV mode no longer shows Court 2', async () => {

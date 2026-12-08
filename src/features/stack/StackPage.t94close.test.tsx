@@ -25,6 +25,10 @@ import { loadStack, saveStack } from './storage'
 import { TvBoard } from './TvBoard'
 import type { Format, Session } from './types'
 
+/** A team's names as one text, also when each name is its own Replace button (T9.5): the innermost element holding it. */
+const teamText = (text: string) => (_: string, el: Element | null) =>
+  !!el && el.textContent === text && ![...el.children].some((c) => c.textContent === text)
+
 vi.mock('./voice', async (importOriginal) => {
   const actual = await importOriginal<typeof import('./voice')>()
   return { ...actual, canSpeak: vi.fn(() => false), announce: vi.fn(() => false), requestWakeLock: vi.fn(() => Promise.resolve(() => {})) }
@@ -128,8 +132,8 @@ describe('− Court on a busy last court marks it closing (T9.4, 2026-12-08)', (
   it('tapping it keeps Court 2 and its game, shows "Closing after this game" and Keep court on that card', async () => {
     await closingBoard()
     const c2 = court(2)
-    expect(within(c2).getByText('Eli & Gus')).toBeInTheDocument()
-    expect(within(c2).getByText('Fay & Hal')).toBeInTheDocument()
+    expect(within(c2).getByText(teamText('Eli & Gus'))).toBeInTheDocument()
+    expect(within(c2).getByText(teamText('Fay & Hal'))).toBeInTheDocument()
     expect(within(c2).getByText(board.courtClosing)).toBeInTheDocument()
     const keep = within(c2).getByRole('button', { name: board.keepCourtLabel(2) })
     expect(keep).toHaveTextContent(board.keepCourt)
@@ -205,8 +209,8 @@ describe('Keep court undoes it (T9.4, 2026-12-08)', () => {
     await user.click(keepButton(2)!)
     await scoreCourt(user, 2, '11', '5')
     expect(saved().courts).toBe(2)
-    expect(within(court(2)).getByText('Ida & Eli')).toBeInTheDocument()
-    expect(within(court(2)).getByText('Jo & Fay')).toBeInTheDocument()
+    expect(within(court(2)).getByText(teamText('Ida & Eli'))).toBeInTheDocument()
+    expect(within(court(2)).getByText(teamText('Jo & Fay'))).toBeInTheDocument()
   })
 })
 
@@ -224,7 +228,7 @@ describe('the closing court goes when its game ends, and nobody starts on it (T9
     expect(playingOn(s, 2)).toBeUndefined()
     expect(lineNames(s)).toEqual(['Ida', 'Jo', 'Eli', 'Fay', 'Gus', 'Hal'])
     // Court 1 plays on; − Court now names it and can't be used, with no closing hint.
-    expect(within(court(1)).getByText('Ana & Cy')).toBeInTheDocument()
+    expect(within(court(1)).getByText(teamText('Ana & Cy'))).toBeInTheDocument()
     expect(removeButton(1)).toBeDisabled()
     expect(screen.queryByText(board.courtClosing)).toBeNull()
     expect(screen.queryByText(board.courtClosingHint(2))).toBeNull()
@@ -282,7 +286,7 @@ describe('+ Court while a court is closing (T9.4, 2026-12-08)', () => {
     await user.click(addButton())
     expect(courtHeadings()).toEqual([`${board.court} 1`, `${board.court} 2`, `${board.court} 3`])
     expect(within(court(2)).queryByText(board.courtClosing)).toBeNull()
-    expect(within(court(2)).getByText('Eli & Gus')).toBeInTheDocument()
+    expect(within(court(2)).getByText(teamText('Eli & Gus'))).toBeInTheDocument()
     expect(keepButton(2)).toBeNull()
     expect(screen.queryByText(board.courtClosingHint(2))).toBeNull()
     // Ten players: Ida and Jo wait, so Court 3 is free and − Court can remove it.
@@ -301,7 +305,7 @@ describe('the TV shows nothing new for a closing court (T9.4, 2026-12-08)', () =
     expect(s.closing).toBe(true)
     render(<TvBoard session={s} nowOn={null} onExit={() => {}} />)
     const c2 = screen.getByRole('region', { name: `${tv.court} 2` })
-    expect(within(c2).getByText('Eli & Gus')).toBeInTheDocument()
+    expect(within(c2).getByText(teamText('Eli & Gus'))).toBeInTheDocument()
     expect(screen.queryByText(board.courtClosing)).toBeNull()
     expect(screen.queryByText(board.courtClosingHint(2))).toBeNull()
     expect(screen.queryByRole('button', { name: board.keepCourtLabel(2) })).toBeNull()

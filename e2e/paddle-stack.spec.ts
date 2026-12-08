@@ -141,6 +141,22 @@ for (const theme of themes) {
       await expect(page.getByRole('region', { name: 'Court 1' })).toBeVisible()
     })
 
+    test('replacing a player on court (T9.5)', async ({ page }, testInfo) => {
+      await open(page, theme)
+      await startStack(page)
+      // Ten players on two courts: Ana & Carla vs Ben & Dante on court 1; Ines and Jun wait.
+      const court1 = page.getByRole('region', { name: 'Court 1' })
+      await court1.getByRole('button', { name: 'Replace Ana' }).click()
+      const dialog = page.getByRole('dialog', { name: 'Replace Ana' })
+      await expect(dialog.getByRole('combobox', { name: 'Who comes in' })).toHaveValue('')
+      await expect(dialog.getByText('Where does Ana go?')).toBeVisible()
+      await checkPage(page, testInfo, { name: `stack-replace-dialog-${theme}`, cards: '.stack-replace-dialog' })
+      await dialog.getByRole('button', { name: 'Time out' }).click()
+      await expect(page.getByRole('dialog')).toHaveCount(0)
+      await expect(court1.getByRole('button', { name: 'Replace Ines' })).toBeVisible()
+      await expect(page.getByRole('button', { name: 'Back in line Ana' })).toBeVisible()
+    })
+
     test('12 courts on the board (T9.4)', async ({ page }, testInfo) => {
       await open(page, theme)
       await page.getByRole('combobox', { name: 'Courts' }).selectOption('11')

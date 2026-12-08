@@ -688,6 +688,27 @@ form.formcard > .btn { align-self: flex-start; }
 /* T9.4: + Court and − Court under the courts, with the hint for a disabled button. */
 .stack-court-count { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 14px; }
 .stack-court-count .hint { margin: 0; flex-basis: 100%; }
+/* T9.5: each name on a court card opens Replace; it reads as the name, with a dotted underline as the tap cue. */
+.stack-replace-name {
+  font: inherit; color: inherit; background: none; border: 0; padding: 2px 0; margin: 0; cursor: pointer; text-align: left;
+  text-decoration: underline dotted; text-decoration-thickness: 1.5px; text-underline-offset: 4px; overflow-wrap: anywhere;
+}
+.stack-replace-name:hover { text-decoration-style: solid; }
+.stack-replace-backdrop {
+  position: fixed; inset: 0; z-index: 60; background: rgba(20, 14, 12, 0.6);
+  display: flex; align-items: center; justify-content: center; padding: 16px;
+}
+.stack-replace-dialog {
+  background: var(--surface); color: var(--text); border-radius: 18px; padding: 20px 18px; width: 100%; max-width: 420px;
+  display: grid; gap: 10px; box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3); font-size: 16px; font-weight: 500;
+}
+.stack-replace-dialog h2 { margin: 0 0 4px; font-size: 22px; font-family: 'Bricolage Grotesque', 'DM Sans', -apple-system, 'Segoe UI', Roboto, sans-serif; font-weight: 800; letter-spacing: -0.01em; } /* on the body, outside .paddle-stack */
+.stack-replace-dialog label { font-weight: 700; }
+.stack-replace-dialog select { width: 100%; }
+.stack-replace-where { margin: 8px 0 0; font-weight: 700; }
+.stack-replace-dialog .hint { margin: 0; }
+.stack-replace-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+.stack-replace-actions .btn { padding: 10px 18px; font-size: 15px; }
 /* T9.4: a closing court's note and Keep court. */
 .stack-court-closing { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 .stack-teams { margin: 0; display: flex; flex-direction: column; gap: 4px; font-weight: 700; font-size: 18px; overflow-wrap: anywhere; }
