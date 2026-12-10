@@ -586,10 +586,10 @@ describe('saves carry game.replaced in version 4 (T9.5)', () => {
     return deserialize(JSON.stringify(d))
   }
 
-  it('a swapped session round-trips with replaced kept, still as version 4', () => {
+  it('a swapped session round-trips with replaced kept (version 5 since T9.6)', () => {
     const { s, g } = swappedSave()
     const json = serialize(s)
-    expect(JSON.parse(json).version).toBe(4)
+    expect(JSON.parse(json).version).toBe(5)
     const back = deserialize(json)
     expect(back).toEqual(s)
     expect(gameById(back!, g.id).replaced).toEqual([idOf(s, 'Cy')])

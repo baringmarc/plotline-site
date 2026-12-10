@@ -286,8 +286,8 @@ describe('saves with a removed court (T9.4)', () => {
     },
   )
 
-  it('the save version does not change (still 4)', () => {
-    expect(JSON.parse(serialize(removedAfter('scored'))).version).toBe(4)
+  it('the save version does not change for T9.4 (5 since T9.6)', () => {
+    expect(JSON.parse(serialize(removedAfter('scored'))).version).toBe(5)
   })
 
   it('a playing game on a court above courts still does not load', () => {

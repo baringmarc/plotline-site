@@ -397,8 +397,8 @@ describe('saves keep a closing court (T9.4, 2026-12-08)', () => {
     expect(deserialize(serialize(closing))).toEqual(closing)
   })
 
-  it('the save version stays 4', () => {
-    expect(saveOf(closeLastCourt(twoBusy())).version).toBe(4)
+  it('the save version is the current one (5 since T9.6)', () => {
+    expect(saveOf(closeLastCourt(twoBusy())).version).toBe(5)
   })
 
   it('a session that is not closing saves with no closing field', () => {

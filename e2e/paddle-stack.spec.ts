@@ -157,6 +157,34 @@ for (const theme of themes) {
       await expect(page.getByRole('button', { name: 'Back in line Ana' })).toBeVisible()
     })
 
+    test('a fixed match in Up next (T9.6)', async ({ page }, testInfo) => {
+      await open(page, theme)
+      await startStack(page)
+      // Ten players on two courts, Ines and Jun waiting; two more join: Kim and Leo.
+      await page.getByRole('textbox', { name: 'Add players' }).fill('Kim, Leo')
+      await page.getByRole('button', { name: 'Add', exact: true }).click()
+      const upNext = page.getByRole('region', { name: 'Up next' })
+      await upNext.getByRole('button', { name: 'Fixed match' }).click()
+      const dialog = page.getByRole('dialog', { name: 'Set up a fixed match' })
+      await dialog.getByRole('combobox', { name: 'Team A, player 1' }).selectOption({ label: 'Ines' })
+      await dialog.getByRole('combobox', { name: 'Team A, player 2' }).selectOption({ label: 'Leo' })
+      await dialog.getByRole('combobox', { name: 'Team B, player 1' }).selectOption({ label: 'Jun' })
+      await dialog.getByRole('combobox', { name: 'Team B, player 2' }).selectOption({ label: 'Kim' })
+      await checkPage(page, testInfo, { name: `stack-match-dialog-${theme}`, cards: '.stack-match-dialog' })
+      await dialog.getByRole('button', { name: 'Set up match' }).click()
+      await expect(page.getByRole('dialog')).toHaveCount(0)
+      const entry = upNext.locator('li.stack-line-match')
+      await expect(entry).toContainText('Fixed match: Ines & Leo vs Jun & Kim')
+      await expect(entry.getByRole('button', { name: 'Cancel the fixed match Ines & Leo vs Jun & Kim' })).toBeVisible()
+      await checkPage(page, testInfo, { name: `stack-match-upnext-${theme}`, cards: boardCards })
+      // Its turn: court 1 frees up and the match goes on as picked.
+      const court1 = page.getByRole('region', { name: 'Court 1' })
+      await court1.getByRole('button', { name: 'Skip score' }).click()
+      await expect(court1.getByRole('button', { name: 'Replace Ines' })).toBeVisible()
+      await expect(court1.getByRole('button', { name: 'Replace Kim' })).toBeVisible()
+      await expect(entry).toHaveCount(0)
+    })
+
     test('12 courts on the board (T9.4)', async ({ page }, testInfo) => {
       await open(page, theme)
       await page.getByRole('combobox', { name: 'Courts' }).selectOption('11')

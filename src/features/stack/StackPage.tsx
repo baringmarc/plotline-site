@@ -2,9 +2,11 @@ import { Fragment, useCallback, useEffect, useId, useRef, useState, type FormEve
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { paddleStack } from '../../config/paddleStack'
 import {
+  addMatch,
   addPairs,
   addPlayers,
   backInLine,
+  cancelMatch,
   createSession,
   fillCourts,
   MAX_COURTS,
@@ -16,6 +18,7 @@ import {
   isRoundFormat,
   lockPair,
   locksOffered,
+  matchesOffered,
   MIN_WINNING_SCORE,
   recordScore,
   recordWinner,
@@ -31,6 +34,7 @@ import { loadStackFonts } from './fonts'
 import { parseNames } from './parseNames'
 import { ShareCardDialog } from './shareCards/ShareCardDialog'
 import { clearStack, loadStack, loadVoicePref, saveStack, saveVoicePref, STACK_STORAGE_KEY, type StackState } from './storage'
+import { FixedMatchDialog } from './FixedMatchDialog'
 import { ReplaceDialog } from './ReplaceDialog'
 import { StartForm } from './StartForm'
 import { TvBoard } from './TvBoard'
@@ -41,7 +45,7 @@ import { LIVE_KEY_STORAGE_KEY, loadLiveKey } from './live/liveKey'
 import { useLiveStack } from './live/useLiveStack'
 import { announce, callOutText, canSpeak, requestWakeLock, swapText } from './voice'
 import { courtTone, teamStreak } from './tvInfo'
-import type { Game, Player, Session, Team } from './types'
+import type { FixedMatch, Game, Player, Session, Team } from './types'
 
 const { board, end, ended: endedCopy, venueCta, voice, tv, handoff: handoffCopy } = paddleStack
 
@@ -428,8 +432,35 @@ function sidesOf(session: Session, ids: string[]): Player[][] {
   return out
 }
 
+/** Up next, front first (T9.6): a waiting fixed match is one entry at its place; everyone else by side. */
+type LineEntry = { match: FixedMatch; key: string } | { side: Player[]; key: string }
+
+function lineEntries(session: Session): LineEntry[] {
+  const out: LineEntry[] = []
+  const done = new Set<FixedMatch>()
+  const free: string[] = []
+  const flush = () => {
+    for (const side of sidesOf(session, free)) out.push({ side, key: side[0].id })
+    free.length = 0
+  }
+  for (const id of session.line) {
+    const match = session.matches?.find((m) => [...m.teamA, ...m.teamB].includes(id))
+    if (!match) {
+      free.push(id)
+      continue
+    }
+    flush()
+    if (done.has(match)) continue
+    done.add(match)
+    out.push({ match, key: `match-${id}` })
+  }
+  flush()
+  return out
+}
+
 function Board({ session, act, onEnd, onRestart }: BoardProps) {
   const [confirming, setConfirming] = useState(false)
+  const [settingMatch, setSettingMatch] = useState(false)
   const [adding, setAdding] = useState('')
   const [first, setFirst] = useState('')
   const [second, setSecond] = useState('')
@@ -446,10 +477,28 @@ function Board({ session, act, onEnd, onRestart }: BoardProps) {
   /** Pairs can be locked and unlocked on the board (SPEC §4 "Pair locks"); Round Robin keeps the start's pairs. */
   const locks = locksOffered(session.play, session.format) && !roundRobin
   const pairedRoundRobin = roundRobin && session.players.some((p) => p.partner !== undefined)
-  /** Who a solo player can pair with: other solo players off court. */
+  /** Players waiting for a fixed match (T9.6): no Pair with… for them, and not offered as partners. */
+  const inMatch = new Set((session.matches ?? []).flatMap((m) => [...m.teamA, ...m.teamB]))
+  /** Who a solo player can pair with: other solo players off court, not in a fixed match. */
   const candidates = (id: string) =>
-    session.players.filter((p) => p.id !== id && p.partner === undefined && (p.status === 'waiting' || p.status === 'out'))
+    session.players.filter(
+      (p) => p.id !== id && p.partner === undefined && !inMatch.has(p.id) && (p.status === 'waiting' || p.status === 'out'),
+    )
   const label = (side: Player[]) => side.map((p) => p.name).join(' & ')
+  const byId = new Map(session.players.map((p) => [p.id, p]))
+  /** A fixed match's team as picked: "A & B" (one name in singles). */
+  const teamLabel = (team: Team) => team.map((id) => byId.get(id)?.name ?? '').join(' & ')
+  /** A side's Time out and Remove, named for the side. */
+  const sideButtons = (side: Player[]) => (
+    <>
+      <button type="button" className="chipbtn" aria-label={`${board.timeOut} ${label(side)}`} onClick={() => act((s) => timeOut(s, side[0].id))}>
+        {board.timeOut}
+      </button>
+      <button type="button" className="chipbtn" aria-label={`${board.remove} ${label(side)}`} onClick={() => act((s) => removePlayer(s, side[0].id))}>
+        {board.remove}
+      </button>
+    </>
+  )
 
   /** A side's buttons: Pair with… on a solo (in the line), Unlock on a pair. */
   const pairControls = (side: Player[], inLine: boolean) => {
@@ -541,29 +590,56 @@ function Board({ session, act, onEnd, onRestart }: BoardProps) {
           <p className="hint">{board.lineEmpty}</p>
         ) : (
           <ol>
-            {sidesOf(session, session.line).map((side) => (
-              <li key={side[0].id} className={side.length === 2 ? 'stack-line-pair' : undefined}>
-                <span>{label(side)}</span>
-                {pairControls(side, true)}
-                <button
-                  type="button"
-                  className="chipbtn"
-                  aria-label={`${board.timeOut} ${label(side)}`}
-                  onClick={() => act((s) => timeOut(s, side[0].id))}
-                >
-                  {board.timeOut}
-                </button>
-                <button
-                  type="button"
-                  className="chipbtn"
-                  aria-label={`${board.remove} ${label(side)}`}
-                  onClick={() => act((s) => removePlayer(s, side[0].id))}
-                >
-                  {board.remove}
-                </button>
-              </li>
-            ))}
+            {lineEntries(session).map((entry) => {
+              if ('side' in entry) {
+                const side = entry.side
+                return (
+                  <li key={entry.key} className={side.length === 2 ? 'stack-line-pair' : undefined}>
+                    <span>{label(side)}</span>
+                    {pairControls(side, true)}
+                    {sideButtons(side)}
+                  </li>
+                )
+              }
+              const { match } = entry
+              const [a, b] = [teamLabel(match.teamA), teamLabel(match.teamB)]
+              // Each team's sides (a locked pair as one), team A first, with their own Time out and Remove.
+              const sides = [match.teamA, match.teamB].flatMap((t) => sidesOf(session, [...t]))
+              return (
+                <li key={entry.key} className="stack-line-match">
+                  <span>{board.matchEntry(a, b)}</span>
+                  <button type="button" className="chipbtn" aria-label={board.matchCancelLabel(a, b)} onClick={() => act((s) => cancelMatch(s, match.teamA[0]))}>
+                    {board.matchCancel}
+                  </button>
+                  <div className="stack-match-members">
+                    {sides.map((side) => (
+                      <div className="stack-match-member" key={side[0].id}>
+                        <b>{label(side)}</b>
+                        {sideButtons(side)}
+                      </div>
+                    ))}
+                  </div>
+                </li>
+              )
+            })}
           </ol>
+        )}
+        {matchesOffered(session.format) && (
+          <div className="stack-match-open">
+            <button type="button" className="chipbtn" onClick={() => setSettingMatch(true)}>
+              {board.matchButton}
+            </button>
+          </div>
+        )}
+        {settingMatch && (
+          <FixedMatchDialog
+            session={session}
+            onCreate={(teamA, teamB) => {
+              setSettingMatch(false)
+              act((s) => addMatch(s, teamA, teamB))
+            }}
+            onClose={() => setSettingMatch(false)}
+          />
         )}
         {pairedRoundRobin ? (
           <form

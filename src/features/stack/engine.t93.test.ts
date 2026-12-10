@@ -571,17 +571,17 @@ function v3Save(): SaveData {
   }
 }
 
-describe('serialize (T9.3): version 4', () => {
-  it('writes version 4 for a Points session, with no scoring field', () => {
+describe('serialize (T9.3): version 4 (5 since T9.6)', () => {
+  it('writes the current version for a Points session, with no scoring field', () => {
     const d = saveOf(pointsPlayed())
-    expect(d.version).toBe(4)
+    expect(d.version).toBe(5)
     expect('scoring' in d.session).toBe(false)
     for (const g of d.session.games) expect('winner' in g, String(g.id)).toBe(false)
   })
 
-  it("writes version 4 for a Winner only session, with scoring 'winner' and each scored game's winner", () => {
+  it("writes the current version for a Winner only session, with scoring 'winner' and each scored game's winner", () => {
     const d = saveOf(winnerPlayed())
-    expect(d.version).toBe(4)
+    expect(d.version).toBe(5)
     expect(d.session.scoring).toBe('winner')
     const scoredGames = d.session.games.filter((g) => g.status === 'scored')
     expect(scoredGames.map((g) => g.winner)).toEqual(['A', 'B'])
@@ -680,9 +680,9 @@ describe('deserialize version 4 (T9.3): refuses what the engine could never make
     expect(deserialize(JSON.stringify(noScores))).toBeNull()
   })
 
-  it('an unknown version (5)', () => {
+  it('an unknown version (6; 5 is current since T9.6)', () => {
     const d = saveOf(winnerPlayed())
-    d.version = 5
+    d.version = 6
     expect(deserialize(JSON.stringify(d))).toBeNull()
   })
 })
@@ -699,9 +699,9 @@ describe('older saves load as Points (T9.3)', () => {
     expectCode(() => recordWinner(s!, 'g2', 'A'), 'bad-scoring')
   })
 
-  it('a version 3 save resaves as version 4 with no scoring field', () => {
+  it('a version 3 save resaves as the current version (5 since T9.6) with no scoring field', () => {
     const d = saveOf(deserialize(JSON.stringify(v3Save()))!)
-    expect(d.version).toBe(4)
+    expect(d.version).toBe(5)
     expect('scoring' in d.session).toBe(false)
   })
 

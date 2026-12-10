@@ -42,6 +42,12 @@ export interface Game {
   replaced?: string[]
 }
 
+/** T9.6: a fixed match waiting its turn: the teams as the organizer picked them (a locked pair is one team). */
+export interface FixedMatch {
+  teamA: Team
+  teamB: Team
+}
+
 export interface Session {
   /** Trimmed, at most 60 characters; '' when there is none. */
   title: string
@@ -57,6 +63,8 @@ export interface Session {
   scoring?: Scoring
   /** T9.4: the last court closes once its game ends; set only while a game is on it. */
   closing?: true
+  /** T9.6: fixed matches waiting their turn, each standing together in the line; absent when there are none. */
+  matches?: FixedMatch[]
 }
 
 export interface StandingRow {
