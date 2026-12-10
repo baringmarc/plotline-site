@@ -1262,9 +1262,9 @@ describe('saving (SPEC §4 "Saving": version 3, no teams)', () => {
     return s
   }
 
-  it('serialize writes version 3 and no teams', () => {
+  it('serialize writes version 5 (4 since T9.3, 5 since T9.6) and no teams', () => {
     const json = serialize(mixedMidPlay())
-    expect(JSON.parse(json).version).toBe(3)
+    expect(JSON.parse(json).version).toBe(5)
     expect(json).not.toContain('"teams"')
   })
 
@@ -1304,7 +1304,7 @@ describe('saving (SPEC §4 "Saving": version 3, no teams)', () => {
     expect(teamsNamed(next, onCourt(next, 1))).toEqual(['Cy|Dee', 'Eli|Fay'])
     expect(lineNames(next)).toEqual(['Ana', 'Ben'])
     expectConsistent(next)
-    expect(JSON.parse(serialize(next)).version).toBe(3)
+    expect(JSON.parse(serialize(next)).version).toBe(5)
     expect(deserialize(serialize(next))).toEqual(next)
   })
 
@@ -1317,7 +1317,7 @@ describe('saving (SPEC §4 "Saving": version 3, no teams)', () => {
     expect(player(s!, 'Cy').level).toBe(3)
     const next = fillCourts(recordScore(s!, 'g1', 11, 8))
     expect(playing(next)).toHaveLength(1)
-    expect(JSON.parse(serialize(next)).version).toBe(3)
+    expect(JSON.parse(serialize(next)).version).toBe(5)
   })
 
   it.each<[string, (d: SaveData) => void]>([
@@ -1387,7 +1387,7 @@ describe('deserialize refuses version 3 locks the engine could never make', () =
     expect(broken(idleSave, edit)).toBeNull()
   })
 
-  it.each([4, 0, '3', 2.5, null])('refuses version %j instead of guessing', (version) => {
+  it.each([6, 0, '4', 2.5, null])('refuses version %j instead of guessing', (version) => {
     const d = idleSave()
     d.version = version as number
     expect(deserialize(JSON.stringify(d))).toBeNull()

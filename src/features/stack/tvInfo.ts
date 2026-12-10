@@ -1,4 +1,5 @@
 /** What the TV and the board show beside a court: its colour, its last result, a side's win streak (SPEC §6, T8.6). */
+import { gameWinner } from './engine'
 import type { Session, Team } from './types'
 
 /** Six court colours (`--court-1` … `--court-6`), cycled: court 7 is tone 1 again. */
@@ -9,7 +10,7 @@ export function courtTone(court: number): number {
   return ((n - 1) % COURT_TONES) + 1
 }
 
-/** The latest scored game on this court, winner's score first; null when it has none. */
+/** The latest scored game on this court, winner's score first; null when it has none, or it has no score (Winner only, T9.3). */
 export function lastResult(session: Session, court: number): { high: number; low: number } | null {
   for (let i = session.games.length - 1; i >= 0; i--) {
     const g = session.games[i]
@@ -29,10 +30,11 @@ export function teamStreak(session: Session, team: Team): number {
   let streak = 0
   for (let i = session.games.length - 1; i >= 0; i--) {
     const g = session.games[i]
-    if (g.status !== 'scored' || g.scoreA === undefined || g.scoreB === undefined) continue
+    const winner = gameWinner(g)
+    if (!winner) continue
     const ids = [...g.teamA, ...g.teamB]
     if (!team.some((id) => ids.includes(id))) continue
-    const won = sameSide(g.teamA, team) ? g.scoreA > g.scoreB : sameSide(g.teamB, team) ? g.scoreB > g.scoreA : false
+    const won = sameSide(g.teamA, team) ? winner === 'A' : sameSide(g.teamB, team) ? winner === 'B' : false
     if (!won) break
     streak++
   }

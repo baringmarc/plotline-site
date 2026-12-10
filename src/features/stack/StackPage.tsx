@@ -1,17 +1,29 @@
-import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 'react'
+import { Fragment, useCallback, useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { paddleStack } from '../../config/paddleStack'
 import {
+  addMatch,
   addPairs,
   addPlayers,
   backInLine,
+  cancelMatch,
   createSession,
   fillCourts,
+  MAX_COURTS,
+  MIN_COURTS,
+  setCourts,
+  replacePlayer,
+  closeLastCourt,
+  keepCourt,
   isRoundFormat,
   lockPair,
   locksOffered,
+  matchesOffered,
+  MIN_WINNING_SCORE,
   recordScore,
+  recordWinner,
   removePlayer,
+  scoringOf,
   skipGame,
   StackError,
   standings,
@@ -22,6 +34,8 @@ import { loadStackFonts } from './fonts'
 import { parseNames } from './parseNames'
 import { ShareCardDialog } from './shareCards/ShareCardDialog'
 import { clearStack, loadStack, loadVoicePref, saveStack, saveVoicePref, STACK_STORAGE_KEY, type StackState } from './storage'
+import { FixedMatchDialog } from './FixedMatchDialog'
+import { ReplaceDialog } from './ReplaceDialog'
 import { StartForm } from './StartForm'
 import { TvBoard } from './TvBoard'
 import { getLiveStack, type LiveStackView } from './live/api'
@@ -29,9 +43,9 @@ import { GoLivePanel } from './live/GoLivePanel'
 import { HANDOFF_QUERY, parseHandoff, venueLogoUrl } from './live/handoff'
 import { LIVE_KEY_STORAGE_KEY, loadLiveKey } from './live/liveKey'
 import { useLiveStack } from './live/useLiveStack'
-import { announce, callOutText, canSpeak, requestWakeLock } from './voice'
+import { announce, callOutText, canSpeak, requestWakeLock, swapText } from './voice'
 import { courtTone, teamStreak } from './tvInfo'
-import type { Game, Player, Session, Team } from './types'
+import type { FixedMatch, Game, Player, Session, Team } from './types'
 
 const { board, end, ended: endedCopy, venueCta, voice, tv, handoff: handoffCopy } = paddleStack
 
@@ -94,6 +108,18 @@ export function StackPage() {
         for (const g of filled) {
           announce(callOutText(g.court, g.teamA.map(nameOf), g.teamB.map(nameOf)))
         }
+      }
+    }
+    // A player on court replaced (T9.5): with voice on, say who came in for whom.
+    if (voiceOn && speakable && state) {
+      const nameOf = (id: string) => next.session.players.find((p) => p.id === id)?.name ?? ''
+      for (const g of next.session.games) {
+        const was = state.session.games.find((x) => x.id === g.id)
+        if (!was || was.status !== 'playing' || g.status !== 'playing') continue
+        const before = [...was.teamA, ...was.teamB]
+        const after = [...g.teamA, ...g.teamB]
+        const cameIn = after.filter((id) => !before.includes(id))
+        if (cameIn.length) announce(swapText(g.court, cameIn.map(nameOf), before.filter((id) => !after.includes(id)).map(nameOf)))
       }
     }
     setState(next)
@@ -406,24 +432,73 @@ function sidesOf(session: Session, ids: string[]): Player[][] {
   return out
 }
 
+/** Up next, front first (T9.6): a waiting fixed match is one entry at its place; everyone else by side. */
+type LineEntry = { match: FixedMatch; key: string } | { side: Player[]; key: string }
+
+function lineEntries(session: Session): LineEntry[] {
+  const out: LineEntry[] = []
+  const done = new Set<FixedMatch>()
+  const free: string[] = []
+  const flush = () => {
+    for (const side of sidesOf(session, free)) out.push({ side, key: side[0].id })
+    free.length = 0
+  }
+  for (const id of session.line) {
+    const match = session.matches?.find((m) => [...m.teamA, ...m.teamB].includes(id))
+    if (!match) {
+      free.push(id)
+      continue
+    }
+    flush()
+    if (done.has(match)) continue
+    done.add(match)
+    out.push({ match, key: `match-${id}` })
+  }
+  flush()
+  return out
+}
+
 function Board({ session, act, onEnd, onRestart }: BoardProps) {
   const [confirming, setConfirming] = useState(false)
+  const [settingMatch, setSettingMatch] = useState(false)
   const [adding, setAdding] = useState('')
   const [first, setFirst] = useState('')
   const [second, setSecond] = useState('')
-  const ids = { add: useId(), first: useId(), second: useId() }
+  const ids = { add: useId(), first: useId(), second: useId(), maxHint: useId(), closingHint: useId() }
   const nameOf = (id: string) => session.players.find((p) => p.id === id)?.name ?? ''
   const playing = session.games.filter((g) => g.status === 'playing')
   const out = session.players.filter((p) => p.status === 'out')
   const roundOn = isRoundFormat(session.format) && playing.length > 0
+  /** + Court and − Court (T9.4): − removes the last court, at once if free, else once its game ends (closing). */
+  const last = session.courts
+  const closing = session.closing === true
+  const atMax = last >= MAX_COURTS
   const roundRobin = session.format === 'round-robin'
   /** Pairs can be locked and unlocked on the board (SPEC §4 "Pair locks"); Round Robin keeps the start's pairs. */
   const locks = locksOffered(session.play, session.format) && !roundRobin
   const pairedRoundRobin = roundRobin && session.players.some((p) => p.partner !== undefined)
-  /** Who a solo player can pair with: other solo players off court. */
+  /** Players waiting for a fixed match (T9.6): no Pair with… for them, and not offered as partners. */
+  const inMatch = new Set((session.matches ?? []).flatMap((m) => [...m.teamA, ...m.teamB]))
+  /** Who a solo player can pair with: other solo players off court, not in a fixed match. */
   const candidates = (id: string) =>
-    session.players.filter((p) => p.id !== id && p.partner === undefined && (p.status === 'waiting' || p.status === 'out'))
+    session.players.filter(
+      (p) => p.id !== id && p.partner === undefined && !inMatch.has(p.id) && (p.status === 'waiting' || p.status === 'out'),
+    )
   const label = (side: Player[]) => side.map((p) => p.name).join(' & ')
+  const byId = new Map(session.players.map((p) => [p.id, p]))
+  /** A fixed match's team as picked: "A & B" (one name in singles). */
+  const teamLabel = (team: Team) => team.map((id) => byId.get(id)?.name ?? '').join(' & ')
+  /** A side's Time out and Remove, named for the side. */
+  const sideButtons = (side: Player[]) => (
+    <>
+      <button type="button" className="chipbtn" aria-label={`${board.timeOut} ${label(side)}`} onClick={() => act((s) => timeOut(s, side[0].id))}>
+        {board.timeOut}
+      </button>
+      <button type="button" className="chipbtn" aria-label={`${board.remove} ${label(side)}`} onClick={() => act((s) => removePlayer(s, side[0].id))}>
+        {board.remove}
+      </button>
+    </>
+  )
 
   /** A side's buttons: Pair with… on a solo (in the line), Unlock on a pair. */
   const pairControls = (side: Player[], inLine: boolean) => {
@@ -468,9 +543,44 @@ function Board({ session, act, onEnd, onRestart }: BoardProps) {
             game={playing.find((g) => g.court === n)}
             nameOf={nameOf}
             streakOf={(t) => teamStreak(session, t)}
+            winnerOnly={scoringOf(session) === 'winner'}
+            closing={session.closing === true && n === session.courts}
+            session={session}
             act={act}
           />
         ))}
+      </div>
+      <div className="stack-court-count">
+        <button
+          type="button"
+          className="chipbtn"
+          aria-label={board.addCourtLabel}
+          aria-describedby={atMax ? ids.maxHint : undefined}
+          disabled={atMax}
+          onClick={() => act((s) => setCourts(s, s.courts + 1))}
+        >
+          {board.addCourt}
+        </button>
+        <button
+          type="button"
+          className="chipbtn"
+          aria-label={board.removeCourtLabel(last)}
+          aria-describedby={closing ? ids.closingHint : undefined}
+          disabled={last <= MIN_COURTS || closing}
+          onClick={() => act(closeLastCourt)}
+        >
+          {board.removeCourt}
+        </button>
+        {atMax && (
+          <p className="hint" id={ids.maxHint}>
+            {board.courtsMax}
+          </p>
+        )}
+        {closing && (
+          <p className="hint" id={ids.closingHint}>
+            {board.courtClosingHint(last)}
+          </p>
+        )}
       </div>
       {roundOn && <p className="hint">{board.roundWait}</p>}
 
@@ -480,29 +590,56 @@ function Board({ session, act, onEnd, onRestart }: BoardProps) {
           <p className="hint">{board.lineEmpty}</p>
         ) : (
           <ol>
-            {sidesOf(session, session.line).map((side) => (
-              <li key={side[0].id} className={side.length === 2 ? 'stack-line-pair' : undefined}>
-                <span>{label(side)}</span>
-                {pairControls(side, true)}
-                <button
-                  type="button"
-                  className="chipbtn"
-                  aria-label={`${board.timeOut} ${label(side)}`}
-                  onClick={() => act((s) => timeOut(s, side[0].id))}
-                >
-                  {board.timeOut}
-                </button>
-                <button
-                  type="button"
-                  className="chipbtn"
-                  aria-label={`${board.remove} ${label(side)}`}
-                  onClick={() => act((s) => removePlayer(s, side[0].id))}
-                >
-                  {board.remove}
-                </button>
-              </li>
-            ))}
+            {lineEntries(session).map((entry) => {
+              if ('side' in entry) {
+                const side = entry.side
+                return (
+                  <li key={entry.key} className={side.length === 2 ? 'stack-line-pair' : undefined}>
+                    <span>{label(side)}</span>
+                    {pairControls(side, true)}
+                    {sideButtons(side)}
+                  </li>
+                )
+              }
+              const { match } = entry
+              const [a, b] = [teamLabel(match.teamA), teamLabel(match.teamB)]
+              // Each team's sides (a locked pair as one), team A first, with their own Time out and Remove.
+              const sides = [match.teamA, match.teamB].flatMap((t) => sidesOf(session, [...t]))
+              return (
+                <li key={entry.key} className="stack-line-match">
+                  <span>{board.matchEntry(a, b)}</span>
+                  <button type="button" className="chipbtn" aria-label={board.matchCancelLabel(a, b)} onClick={() => act((s) => cancelMatch(s, match.teamA[0]))}>
+                    {board.matchCancel}
+                  </button>
+                  <div className="stack-match-members">
+                    {sides.map((side) => (
+                      <div className="stack-match-member" key={side[0].id}>
+                        <b>{label(side)}</b>
+                        {sideButtons(side)}
+                      </div>
+                    ))}
+                  </div>
+                </li>
+              )
+            })}
           </ol>
+        )}
+        {matchesOffered(session.format) && (
+          <div className="stack-match-open">
+            <button type="button" className="chipbtn" onClick={() => setSettingMatch(true)}>
+              {board.matchButton}
+            </button>
+          </div>
+        )}
+        {settingMatch && (
+          <FixedMatchDialog
+            session={session}
+            onCreate={(teamA, teamB) => {
+              setSettingMatch(false)
+              act((s) => addMatch(s, teamA, teamB))
+            }}
+            onClose={() => setSettingMatch(false)}
+          />
         )}
         {pairedRoundRobin ? (
           <form
@@ -612,23 +749,44 @@ interface CourtProps {
   nameOf: (id: string) => string
   /** Wins in a row for this side (T8.6); a chip shows from 2. */
   streakOf: (team: Team) => number
+  /** T9.3: a Winner only session records who won, with no score form. */
+  winnerOnly: boolean
+  /** T9.4: the last court closes once this game ends; Keep court undoes it. */
+  closing: boolean
+  /** T9.5: for the Replace dialog (who's waiting, locked pairs). */
+  session: Session
   act: (fn: (s: Session) => Session) => void
 }
 
 const SCORE = /^\d{1,2}$/
 
-function Court({ number, game, nameOf, streakOf, act }: CourtProps) {
+function Court({ number, game, nameOf, streakOf, winnerOnly, closing, session, act }: CourtProps) {
   const [editing, setEditing] = useState(false)
   const [a, setA] = useState('')
   const [b, setB] = useState('')
   const [error, setError] = useState('')
   const headingId = useId()
+  const headingRef = useRef<HTMLHeadingElement>(null)
+  /** The side being replaced (T9.5): one player, or a locked pair as one. */
+  const [replacing, setReplacing] = useState<Player[] | null>(null)
   const team = (ids: readonly string[]) => ids.map(nameOf).join(' & ')
   const side = (ids: Team) => {
     const streak = streakOf(ids)
     return (
       <span className="stack-side">
-        <span>{team(ids)}</span>
+        <span>
+          {sidesOf(session, [...ids]).map((who, i) => {
+            const names = who.map((p) => p.name).join(' & ')
+            return (
+              <Fragment key={who[0].id}>
+                {i > 0 && ' & '}
+                <button type="button" className="stack-replace-name" aria-label={board.replaceLabel(names)} onClick={() => setReplacing(who)}>
+                  {names}
+                </button>
+              </Fragment>
+            )
+          })}
+        </span>
         {streak >= 2 && <span className="stack-court-streak">{paddleStack.tv.streak(streak)}</span>}
       </span>
     )
@@ -652,13 +810,17 @@ function Court({ number, game, nameOf, streakOf, act }: CourtProps) {
       setError(board.tie)
       return
     }
+    if (Math.max(sa, sb) < MIN_WINNING_SCORE) {
+      setError(board.lowScore)
+      return
+    }
     act((s) => recordScore(s, game.id, sa, sb))
     close()
   }
 
   return (
     <section className={`stack-court tone-${courtTone(number)}${game ? '' : ' empty'}`} aria-labelledby={headingId}>
-      <h2 id={headingId}>
+      <h2 id={headingId} ref={headingRef} tabIndex={-1}>
         {board.court} {number}
       </h2>
       {!game ? (
@@ -670,6 +832,28 @@ function Court({ number, game, nameOf, streakOf, act }: CourtProps) {
             <small className="stack-vs">{board.vs}</small>
             {side(game.teamB)}
           </p>
+          {replacing && (
+            <ReplaceDialog
+              session={session}
+              gameId={game.id}
+              outId={replacing[0].id}
+              outNames={replacing.map((p) => p.name)}
+              onReplace={(inId, to) => {
+                setReplacing(null)
+                act((s) => replacePlayer(s, game.id, replacing[0].id, inId, to))
+              }}
+              onClose={() => setReplacing(null)}
+              fallbackFocus={() => headingRef.current}
+            />
+          )}
+          {closing && (
+            <div className="stack-court-closing">
+              <p className="hint">{board.courtClosing}</p>
+              <button type="button" className="chipbtn" aria-label={board.keepCourtLabel(number)} onClick={() => act(keepCourt)}>
+                {board.keepCourt}
+              </button>
+            </div>
+          )}
           {editing ? (
             <form className="stack-score" onSubmit={save} noValidate>
               {/* Each box shows its team (T8.2, the user's call), so the two scores can't be swapped. */}
@@ -712,9 +896,20 @@ function Court({ number, game, nameOf, streakOf, act }: CourtProps) {
             </form>
           ) : (
             <div className="stack-court-actions">
-              <button type="button" className="btn main" onClick={() => setEditing(true)}>
-                {board.enterScore}
-              </button>
+              {winnerOnly ? (
+                <>
+                  <button type="button" className="btn main" onClick={() => act((s) => recordWinner(s, game.id, 'A'))}>
+                    {board.teamWon(team(game.teamA))}
+                  </button>
+                  <button type="button" className="btn main" onClick={() => act((s) => recordWinner(s, game.id, 'B'))}>
+                    {board.teamWon(team(game.teamB))}
+                  </button>
+                </>
+              ) : (
+                <button type="button" className="btn main" onClick={() => setEditing(true)}>
+                  {board.enterScore}
+                </button>
+              )}
               <button type="button" className="btn ghost" onClick={() => act((s) => skipGame(s, game.id))}>
                 {board.skipScore}
               </button>
@@ -742,6 +937,8 @@ function ShareableStandings({ session, label }: { session: Session; label: strin
 
 function StandingsTable({ session, label, onCard }: { session: Session; label: string; onCard: (playerId: string) => void }) {
   const rows = standings(session)
+  // Winner only (T9.3): no points, so no +/− column.
+  const points = scoringOf(session) === 'points'
   const s = paddleStack.standings
   if (rows.every((r) => r.games === 0)) return <p className="hint">{s.empty}</p>
   return (
@@ -753,7 +950,7 @@ function StandingsTable({ session, label, onCard }: { session: Session; label: s
             <th scope="col">{s.player}</th>
             <th scope="col">{s.wins}</th>
             <th scope="col">{s.losses}</th>
-            <th scope="col">{s.diff}</th>
+            {points && <th scope="col">{s.diff}</th>}
             <th scope="col">
               <span className="sr-only">{paddleStack.share.cardButton}</span>
             </th>
@@ -768,7 +965,7 @@ function StandingsTable({ session, label, onCard }: { session: Session; label: s
                 <td>{r.name}</td>
                 <td>{r.wins}</td>
                 <td>{r.losses}</td>
-                <td>{diff > 0 ? `+${diff}` : diff}</td>
+                {points && <td>{diff > 0 ? `+${diff}` : diff}</td>}
                 <td>
                   <button
                     type="button"

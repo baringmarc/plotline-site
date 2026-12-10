@@ -36,6 +36,7 @@ SUPABASE_PROJECT_REF=<ref> npm run db:types   # types from the shared project (s
 - If a change needs a new field, function or table, it's a contract change: follow court-booking-system's `docs/PLATFORM.md` §7 (the platform repo first, then here).
 
 ## Workflow
+- `/propose <idea>` checks a new feature or adjustment against the code, SPEC and court-booking-system's PLATFORM.md, asks the open choices, then records the decisions in SPEC §6 and the tasks in TASKS.md. It never writes code; a contract change goes to court-booking-system first.
 - `/implement [T1.1 | milestone | request]` builds a task end to end (plan gate for DB/auth work, `test-writer` agent writes the failing tests, build, full verify, `reviewer` agent), then commits it (never pushes) once verify passes and the reviewer signs off. Milestone mode ends with `/retro`, which turns repeated mistakes into the **Learned rules** below (with the user's approval).
 - **Fast gate (Stop hook, `.claude/hooks/verify-gate.mjs`):** you can't finish a turn while typecheck, lint or the unit tests fail.
 - **Full gate:** `node .claude/hooks/verify-gate.mjs --full` runs `npm run verify`. **`git commit` is refused until it has passed on exactly the current changes.**

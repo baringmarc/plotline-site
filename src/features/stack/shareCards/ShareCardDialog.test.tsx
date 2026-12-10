@@ -15,16 +15,23 @@
 //   `shareOrDownload(blob, share.groupFileName)`; a failed draw or share shows `share.failed` (role alert), a cancel
 //   shows nothing; a button `share.close` calls `onClose`.
 // Every redraw calls `drawPlayerCard(playerCardData(session, playerId, { date }), { size, background, darkness })` or
-// `drawGroupCard(groupCardData(session, { date, size }), { size, background, darkness })`.
+// `drawGroupCard(page, { size, background, darkness })` for each page of `groupCardPages(session, { date, size })`.
+//
+// T9.1 (TASKS.md Milestone 9; SPEC §6 2026-12-07): the group card shows every player; past two full columns the list
+// goes on to a second image (third, …), "all shared together (the share sheet with several files where the browser
+// can, otherwise one download each)". Plan names: the preview shows every image (`img` named `share.previewAlt` for a
+// single image; `share.pageAlt(n, of)` for each image when there are several); Share calls
+// `shareOrDownloadMany(files)` with `{ blob, fileName }` per image in order, the file name `share.groupFileName` for one
+// image and `share.groupPageFileName(n)` for several. The player card is unchanged (one image, `shareOrDownload`).
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { paddleStack } from '../../../config/site'
 import { createSession, fillCourts, recordScore } from '../engine'
-import { shareOrDownload } from '../shareImage'
+import { shareOrDownload, shareOrDownloadMany } from '../shareImage'
 import type { Session } from '../types'
 import { BACKGROUNDS, DEFAULT_DARKNESS, loadPhoto } from './backgrounds'
-import { groupCardData, playerCardData } from './cardData'
+import { groupCardPages, groupPageCapacity, playerCardData, type GroupCardData } from './cardData'
 import { drawGroupCard, drawPlayerCard } from './drawCard'
 import { ShareCardDialog } from './ShareCardDialog'
 
@@ -40,7 +47,11 @@ vi.mock('./drawCard', () => ({
 
 vi.mock('../shareImage', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../shareImage')>()
-  return { ...actual, shareOrDownload: vi.fn(() => Promise.resolve('shared' as const)) }
+  return {
+    ...actual,
+    shareOrDownload: vi.fn(() => Promise.resolve('shared' as const)),
+    shareOrDownloadMany: vi.fn(() => Promise.resolve('shared' as const)),
+  }
 })
 
 vi.mock('./backgrounds', async (importOriginal) => {
@@ -88,6 +99,7 @@ beforeEach(() => {
   vi.mocked(drawPlayerCard).mockImplementation(() => Promise.resolve(mocks.blob))
   vi.mocked(drawGroupCard).mockImplementation(() => Promise.resolve(mocks.blob))
   vi.mocked(shareOrDownload).mockImplementation(() => Promise.resolve('shared'))
+  vi.mocked(shareOrDownloadMany).mockImplementation(() => Promise.resolve('shared'))
   vi.mocked(loadPhoto).mockImplementation(() => Promise.resolve(mocks.image as unknown as CanvasImageSource))
 })
 afterEach(() => {
@@ -189,6 +201,8 @@ describe('ShareCardDialog: the player card preview', () => {
     await user.click(within(dialog()).getByRole('button', { name: share.shareButton }))
     await waitFor(() => expect(shareOrDownload).toHaveBeenCalledTimes(1))
     expect(shareOrDownload).toHaveBeenCalledWith(mocks.blob, share.playerFileName('Juan'))
+    // T9.1: the player card stays one image.
+    expect(shareOrDownloadMany).not.toHaveBeenCalled()
   })
 
   it('shares the card with the size and background picked', async () => {
@@ -269,6 +283,36 @@ describe('ShareCardDialog: the player card preview', () => {
   })
 })
 
+// ---------- the group card (T9.1: every player, on one image or several) ----------
+
+/** `n` players, one scored game: everyone is in the standings (players who haven't played yet too). */
+function crowd(n: number, title = 'Sunday Open Play'): Session {
+  const names = Array.from({ length: n }, (_, i) => `Player ${i + 1}`)
+  const s = fillCourts(createSession({ format: 'fair', courts: 1, names, title }))
+  return fillCourts(recordScore(s, s.games.find((g) => g.status === 'playing')!.id, 11, 7))
+}
+
+/** A different PNG per image, so the preview and the share can be matched to their page. */
+function blobPerPage() {
+  const blobs = new Map<number, Blob>()
+  const blobFor = (page: number) => {
+    if (!blobs.has(page)) blobs.set(page, new Blob([`page-${page}`], { type: 'image/png' }))
+    return blobs.get(page)!
+  }
+  vi.mocked(drawGroupCard).mockImplementation((d: GroupCardData) => Promise.resolve(blobFor(d.page)))
+  // Each object URL names its page.
+  vi.mocked(URL.createObjectURL).mockImplementation((b: Blob | MediaSource) => {
+    const page = [...blobs.entries()].find(([, x]) => x === b)?.[0]
+    const url = page ? `blob:http://localhost/page-${page}` : `blob:http://localhost/card-${urls.length + 1}`
+    urls.push(url)
+    return url
+  })
+  return blobFor
+}
+
+/** The data of the last `n` group card draws, in call order. */
+const lastGroupDraws = (n: number) => vi.mocked(drawGroupCard).mock.calls.slice(-n).map((c) => c[0])
+
 describe('ShareCardDialog: the group card preview', () => {
   it('draws the group card when no player is given', async () => {
     const s = played()
@@ -278,18 +322,29 @@ describe('ShareCardDialog: the group card preview', () => {
     expect(drawPlayerCard).not.toHaveBeenCalled()
     const [data, opts] = lastCall(drawGroupCard)
     expect(opts.size).toBe('story')
-    expect(data).toEqual(groupCardData(s, { date: new Date(), size: 'story' }))
+    const pages = groupCardPages(s, { date: new Date(), size: 'story' })
+    expect(pages).toHaveLength(1)
+    expect(data).toEqual(pages[0])
     expect(data.title).toBe('Saturday open play')
   })
 
-  it('takes the rows that fit the post size when post is picked', async () => {
+  it('shows a single image as the one preview, named share.previewAlt', async () => {
+    const s = played()
+    render(<ShareCardDialog session={s} onClose={() => {}} />)
+    const img = await within(dialog()).findByRole('img', { name: share.previewAlt })
+    await waitFor(() => expect(img).toHaveAttribute('src', urls[urls.length - 1]))
+    expect(within(dialog()).getAllByRole('img')).toHaveLength(1)
+    expect(within(dialog()).queryByRole('img', { name: share.pageAlt(1, 1) })).not.toBeInTheDocument()
+  })
+
+  it('takes the post size’s pages when post is picked', async () => {
     const user = userEvent.setup()
     const s = played()
     render(<ShareCardDialog session={s} onClose={() => {}} />)
     await waitFor(() => expect(drawGroupCard).toHaveBeenCalled())
     await user.click(within(dialog()).getByRole('radio', { name: share.sizes.post }))
     await waitFor(() => expect(lastCall(drawGroupCard)[1].size).toBe('post'))
-    expect(lastCall(drawGroupCard)[0]).toEqual(groupCardData(s, { date: new Date(), size: 'post' }))
+    expect(lastCall(drawGroupCard)[0]).toEqual(groupCardPages(s, { date: new Date(), size: 'post' })[0])
   })
 
   it('uses the default heading when the session has no title', async () => {
@@ -299,13 +354,15 @@ describe('ShareCardDialog: the group card preview', () => {
     expect(lastCall(drawGroupCard)[0].title).toBe(share.defaultTitle)
   })
 
-  it('shares the group card by the group file name', async () => {
+  it('shares a single group image by the group file name, through shareOrDownloadMany', async () => {
     const user = userEvent.setup()
     const s = played()
     render(<ShareCardDialog session={s} onClose={() => {}} />)
     await waitFor(() => expect(drawGroupCard).toHaveBeenCalled())
     await user.click(within(dialog()).getByRole('button', { name: share.shareButton }))
-    await waitFor(() => expect(shareOrDownload).toHaveBeenCalledWith(mocks.blob, share.groupFileName))
+    await waitFor(() => expect(shareOrDownloadMany).toHaveBeenCalledTimes(1))
+    expect(shareOrDownloadMany).toHaveBeenCalledWith([{ blob: mocks.blob, fileName: share.groupFileName }])
+    expect(shareOrDownload).not.toHaveBeenCalled()
   })
 
   it('takes a photo background and darkness for the group card too', async () => {
@@ -316,6 +373,120 @@ describe('ShareCardDialog: the group card preview', () => {
     const slider = await within(dialog()).findByRole('slider', { name: share.darknessLabel })
     fireEvent.change(slider, { target: { value: '65' } })
     await waitFor(() => expect(lastCall(drawGroupCard)[1]).toEqual({ size: 'story', background: { kind: 'photo', image: mocks.image }, darkness: 65 }))
+  })
+
+  for (const size of ['story', 'post'] as const) {
+    it(`puts all 24 players of a 24-player session on one ${size} image`, async () => {
+      const user = userEvent.setup()
+      const s = crowd(24)
+      render(<ShareCardDialog session={s} onClose={() => {}} />)
+      await waitFor(() => expect(drawGroupCard).toHaveBeenCalled())
+      if (size === 'post') await user.click(within(dialog()).getByRole('radio', { name: share.sizes.post }))
+      await waitFor(() => expect(lastCall(drawGroupCard)[1].size).toBe(size))
+      const [data] = lastCall(drawGroupCard)
+      expect(data.rows).toHaveLength(24)
+      expect(data).toMatchObject({ columns: 2, page: 1, pages: 1 })
+      expect(data).not.toHaveProperty('more')
+      expect(await within(dialog()).findByRole('img', { name: share.previewAlt })).toBeInTheDocument()
+      expect(within(dialog()).getAllByRole('img')).toHaveLength(1)
+    })
+  }
+})
+
+describe('ShareCardDialog: a group card on several images (T9.1)', () => {
+  it('draws every image and shows each one, named share.pageAlt(n, of), with its own picture', async () => {
+    const blobFor = blobPerPage()
+    const s = crowd(groupPageCapacity('story') + 6) // 70: two story images
+    render(<ShareCardDialog session={s} onClose={() => {}} />)
+    const pages = groupCardPages(s, { date: new Date(), size: 'story' })
+    expect(pages).toHaveLength(2)
+    const first = await within(dialog()).findByRole('img', { name: share.pageAlt(1, 2) })
+    const second = await within(dialog()).findByRole('img', { name: share.pageAlt(2, 2) })
+    expect(lastGroupDraws(2)).toEqual(pages)
+    for (const [, opts] of vi.mocked(drawGroupCard).mock.calls.slice(-2)) expect(opts.size).toBe('story')
+    await waitFor(() => expect(first).toHaveAttribute('src', 'blob:http://localhost/page-1'))
+    expect(second).toHaveAttribute('src', 'blob:http://localhost/page-2')
+    expect(URL.createObjectURL).toHaveBeenCalledWith(blobFor(1))
+    expect(URL.createObjectURL).toHaveBeenCalledWith(blobFor(2))
+    expect(within(dialog()).getAllByRole('img')).toHaveLength(2)
+    expect(within(dialog()).queryByRole('img', { name: share.previewAlt })).not.toBeInTheDocument()
+  })
+
+  it('goes from one image to two when the size changes: 40 players on a story, then on a post', async () => {
+    const user = userEvent.setup()
+    blobPerPage()
+    const s = crowd(40)
+    render(<ShareCardDialog session={s} onClose={() => {}} />)
+    expect(await within(dialog()).findByRole('img', { name: share.previewAlt })).toBeInTheDocument()
+    expect(lastCall(drawGroupCard)[0]).toEqual(groupCardPages(s, { date: new Date(), size: 'story' })[0])
+    await user.click(within(dialog()).getByRole('radio', { name: share.sizes.post }))
+    expect(await within(dialog()).findByRole('img', { name: share.pageAlt(1, 2) })).toBeInTheDocument()
+    expect(within(dialog()).getByRole('img', { name: share.pageAlt(2, 2) })).toBeInTheDocument()
+    expect(within(dialog()).queryByRole('img', { name: share.previewAlt })).not.toBeInTheDocument()
+    expect(lastGroupDraws(2)).toEqual(groupCardPages(s, { date: new Date(), size: 'post' }))
+  })
+
+  it('shares every image together, in order, by its page file name', async () => {
+    const user = userEvent.setup()
+    const blobFor = blobPerPage()
+    const s = crowd(2 * groupPageCapacity('post') + 1) // 73: three post images
+    render(<ShareCardDialog session={s} onClose={() => {}} />)
+    await waitFor(() => expect(drawGroupCard).toHaveBeenCalled())
+    await user.click(within(dialog()).getByRole('radio', { name: share.sizes.post }))
+    expect(await within(dialog()).findByRole('img', { name: share.pageAlt(3, 3) })).toBeInTheDocument()
+    await user.click(within(dialog()).getByRole('button', { name: share.shareButton }))
+    await waitFor(() => expect(shareOrDownloadMany).toHaveBeenCalledTimes(1))
+    expect(shareOrDownloadMany).toHaveBeenCalledWith([
+      { blob: blobFor(1), fileName: share.groupPageFileName(1) },
+      { blob: blobFor(2), fileName: share.groupPageFileName(2) },
+      { blob: blobFor(3), fileName: share.groupPageFileName(3) },
+    ])
+    expect(shareOrDownload).not.toHaveBeenCalled()
+  })
+
+  it('shows the failure message and shares nothing when one of the images can’t be drawn', async () => {
+    const user = userEvent.setup()
+    vi.mocked(drawGroupCard).mockImplementation((d: GroupCardData) => (d.page === 2 ? Promise.reject(new Error('no 2d context')) : Promise.resolve(mocks.blob)))
+    const s = crowd(groupPageCapacity('story') + 1)
+    render(<ShareCardDialog session={s} onClose={() => {}} />)
+    expect(await within(dialog()).findByRole('alert')).toHaveTextContent(share.failed)
+    const btn = within(dialog()).getByRole('button', { name: share.shareButton })
+    if (!btn.hasAttribute('disabled')) await user.click(btn)
+    expect(shareOrDownloadMany).not.toHaveBeenCalled()
+    expect(shareOrDownload).not.toHaveBeenCalled()
+  })
+
+  it('shows the failure message when sharing the images throws', async () => {
+    const user = userEvent.setup()
+    blobPerPage()
+    vi.mocked(shareOrDownloadMany).mockRejectedValue(new Error('createObjectURL failed'))
+    const s = crowd(groupPageCapacity('story') + 1)
+    render(<ShareCardDialog session={s} onClose={() => {}} />)
+    await within(dialog()).findByRole('img', { name: share.pageAlt(2, 2) })
+    await user.click(within(dialog()).getByRole('button', { name: share.shareButton }))
+    expect(await within(dialog()).findByRole('alert')).toHaveTextContent(share.failed)
+  })
+
+  it('shows no failure when the user cancels the share sheet for several images', async () => {
+    const user = userEvent.setup()
+    blobPerPage()
+    vi.mocked(shareOrDownloadMany).mockResolvedValue('cancelled')
+    const s = crowd(groupPageCapacity('story') + 1)
+    render(<ShareCardDialog session={s} onClose={() => {}} />)
+    await within(dialog()).findByRole('img', { name: share.pageAlt(2, 2) })
+    await user.click(within(dialog()).getByRole('button', { name: share.shareButton }))
+    await waitFor(() => expect(shareOrDownloadMany).toHaveBeenCalledTimes(1))
+    expect(within(dialog()).queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('revokes every image’s object URL when the dialog closes', async () => {
+    blobPerPage()
+    const s = crowd(groupPageCapacity('story') + 1)
+    const { unmount } = render(<ShareCardDialog session={s} onClose={() => {}} />)
+    await within(dialog()).findByRole('img', { name: share.pageAlt(2, 2) })
+    unmount()
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:http://localhost/page-1')
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:http://localhost/page-2')
   })
 })
 
@@ -333,8 +504,33 @@ describe('share copy (config)', () => {
     expect(name).not.toMatch(/[\s/\\:*?"<>|]/)
   })
 
-  it('counts the players left off the group card', () => {
-    expect(share.more(5)).toContain('5')
-    expect(share.more(12)).toContain('12')
+  it('has no "+N more" copy any more (T9.1)', () => {
+    expect(share).not.toHaveProperty('more')
+  })
+
+  it('labels a page of several with both numbers (T9.1)', () => {
+    expect(share.pageOf(2, 3)).toContain('2')
+    expect(share.pageOf(2, 3)).toContain('3')
+    expect(share.pageOf(1, 2)).not.toBe(share.pageOf(2, 2))
+    expect(share.pageOf(1, 2)).not.toBe(share.pageOf(1, 3))
+  })
+
+  it('names each preview image by its page, apart from the single preview (T9.1)', () => {
+    expect(share.pageAlt(1, 2)).toContain('1')
+    expect(share.pageAlt(1, 2)).toContain('2')
+    expect(share.pageAlt(1, 2)).not.toBe(share.pageAlt(2, 2))
+    expect(share.pageAlt(1, 2)).not.toBe(share.previewAlt)
+  })
+
+  it('names each page’s file as a safe, numbered PNG, apart from the single group file (T9.1)', () => {
+    for (const n of [1, 2, 3, 10]) {
+      const name = share.groupPageFileName(n)
+      expect(name, `page ${n}`).toMatch(/\.png$/)
+      expect(name, `page ${n}`).toMatch(/^[a-z0-9-]+\.png$/)
+      expect(name, `page ${n}`).toContain(String(n))
+      expect(name, `page ${n}`).not.toBe(share.groupFileName)
+    }
+    expect(new Set([1, 2, 3, 10].map((n) => share.groupPageFileName(n))).size).toBe(4)
   })
 })
+

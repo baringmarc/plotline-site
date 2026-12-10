@@ -489,7 +489,11 @@ describe('the group card’s logo and link', () => {
       { place: 1, name: 'Andrew', record: '2–0', diff: '+8' },
       { place: 2, name: 'Maria', record: '1–1', diff: '0' },
     ],
-    more: 0,
+    // T9.1: no "+N more"; one column at the story row height, one image.
+    columns: 1 as const,
+    rowHeight: 68,
+    page: 1,
+    pages: 1,
     footer: share.footer,
   }
   const drawGroup = async (size: CardSize) => {

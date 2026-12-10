@@ -8,7 +8,7 @@
 import { paddleStack } from '../../../config/paddleStack'
 import { loadStackFonts, STACK_DISPLAY } from '../fonts'
 import { overlayAlpha, type CardBackground } from './backgrounds'
-import { CARD_SIZES, type CardSize, type GroupCardData, type PlayerCardData } from './cardData'
+import { CARD_SIZES, GROUP_ROW_HEIGHT, GROUP_ROWS_TOP, type CardSize, type GroupCardData, type PlayerCardData } from './cardData'
 import {
   defaultLayout,
   fitLayout,
@@ -81,6 +81,8 @@ export interface DrawOptions {
 }
 
 const LEFT = 80
+/** The smallest text scale on a two-column group card (T9.1 review: readable on a phone at 64 or 36 players). */
+const GROUP_MIN_TEXT_SCALE = 0.72
 
 async function loadFonts() {
   const fonts = (document as Document & { fonts?: FontFaceSet }).fonts
@@ -449,7 +451,6 @@ function statTiles(
 
 export async function drawGroupCard(data: GroupCardData, opts: DrawOptions): Promise<Blob> {
   const { canvas, ctx, theme, width: W, height: H } = await start(opts)
-  const story = opts.size === 'story'
   const right = W - LEFT
   header(ctx)
 
@@ -461,43 +462,63 @@ export async function drawGroupCard(data: GroupCardData, opts: DrawOptions): Pro
   ctx.font = `500 32px ${SANS}`
   ctx.fillText(data.date, LEFT, 352)
 
-  const cols = { place: LEFT, name: LEFT + 80, record: right - 170, diff: right }
-  const head = 440
-  ctx.font = `700 26px ${SANS}`
-  ctx.fillText('#', cols.place, head)
-  ctx.textAlign = 'right'
-  ctx.fillText(share.record, cols.record, head)
-  ctx.fillText(share.diff, cols.diff, head)
-  ctx.fillStyle = theme.soft
-  ctx.fillRect(LEFT, head + 20, right - LEFT, 2)
+  if (data.pages > 1) {
+    ctx.textAlign = 'right'
+    ctx.font = `700 32px ${SANS}`
+    ctx.fillText(share.pageOf(data.page, data.pages), right, 352)
+  }
 
-  const step = story ? 68 : 62
-  const first = head + 20 + step
-  data.rows.forEach((row, i) => {
-    const y = first + i * step
-    if (i % 2 === 0) {
-      ctx.fillStyle = theme.panel
-      roundedRect(ctx, LEFT - 20, y - step + 16, right - LEFT + 40, step - 6, 14)
-      ctx.fill()
-    }
+  // One or two columns (T9.1): text scales with the row height, a little smaller in two columns, but never under
+  // GROUP_MIN_TEXT_SCALE there, so a full image (40 px rows) keeps names about 24 px on a 1080-wide card.
+  const two = data.columns === 2
+  const gap = 40
+  const colW = two ? (right - LEFT - gap) / 2 : right - LEFT
+  const step = data.rowHeight
+  const k = two ? Math.min(0.85, Math.max(GROUP_MIN_TEXT_SCALE, step / GROUP_ROW_HEIGHT[opts.size])) : 1
+  const perColumn = two ? Math.ceil(data.rows.length / 2) : data.rows.length
+  const colsAt = (x: number) => ({
+    place: x,
+    name: x + (two ? 76 : 80) * Math.max(k, 0.7),
+    // Winner only (T9.3): no +/− column, so W–L sits at the right edge.
+    record: data.points !== false ? x + colW - (two ? 120 : 170) * Math.max(k, 0.7) : x + colW,
+    diff: x + colW,
+  })
+  const columns = two ? [colsAt(LEFT), colsAt(LEFT + colW + gap)] : [colsAt(LEFT)]
+  const head = GROUP_ROWS_TOP - 20
+  ctx.fillStyle = theme.soft
+  ctx.font = `700 ${px(26 * Math.max(k, 0.8))}px ${SANS}`
+  for (const cols of columns) {
+    ctx.textAlign = 'left'
+    ctx.fillText('#', cols.place, head)
+    ctx.textAlign = 'right'
+    ctx.fillText(share.record, cols.record, head)
+    if (data.points !== false) ctx.fillText(share.diff, cols.diff, head)
+  }
+  ctx.fillRect(LEFT, GROUP_ROWS_TOP, right - LEFT, 2)
+
+  const first = GROUP_ROWS_TOP + step
+  // Every other line is striped across the card, so the two columns' rows line up.
+  for (let i = 0; i < perColumn; i += 2) {
+    ctx.fillStyle = theme.panel
+    roundedRect(ctx, LEFT - 20, first + i * step - step + 16 * (step / 68), right - LEFT + 40, step - 6, 14 * Math.min(1, step / 68))
+    ctx.fill()
+  }
+  data.rows.forEach((row, n) => {
+    const cols = columns[two && n >= perColumn ? 1 : 0]
+    const y = first + (n % perColumn) * step
     ctx.textAlign = 'left'
     ctx.fillStyle = row.place === 1 ? theme.accent : theme.soft
-    ctx.font = `800 32px ${DISPLAY}`
+    ctx.font = `800 ${px(32 * k)}px ${DISPLAY}`
     ctx.fillText(String(row.place), cols.place, y)
     ctx.fillStyle = theme.text
-    fitFont(ctx, row.name, 700, 34, DISPLAY, cols.record - cols.name - 110)
-    ctx.fillText(row.name, cols.name, y)
+    const name = fitText(ctx, row.name, 700, px(34 * k), DISPLAY, cols.record - cols.name - (two ? 80 : 110) * Math.max(k, 0.7), Math.min(1, k))
+    ctx.fillText(name, cols.name, y)
     ctx.textAlign = 'right'
-    ctx.font = `500 32px ${SANS}`
+    ctx.font = `500 ${px(32 * k)}px ${SANS}`
     ctx.fillText(row.record, cols.record, y)
-    ctx.fillText(row.diff, cols.diff, y)
+    if (data.points !== false) ctx.fillText(row.diff, cols.diff, y)
   })
-  if (data.more > 0) {
-    ctx.textAlign = 'left'
-    ctx.fillStyle = theme.soft
-    ctx.font = `700 30px ${SANS}`
-    ctx.fillText(share.more(data.more), cols.name, first + data.rows.length * step)
-  }
+  ctx.textAlign = 'left'
 
   footer(ctx, theme, data.footer, W, H)
   return toPng(canvas)

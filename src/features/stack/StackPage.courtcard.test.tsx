@@ -25,6 +25,10 @@ import { saveStack } from './storage'
 import { TvBoard } from './TvBoard'
 import type { Session } from './types'
 
+/** A team's names as one text, also when each name is its own Replace button (T9.5): the innermost element holding it. */
+const teamText = (text: string) => (_: string, el: Element | null) =>
+  !!el && el.textContent === text && ![...el.children].some((c) => c.textContent === text)
+
 vi.mock('./voice', async (importOriginal) => {
   const actual = await importOriginal<typeof import('./voice')>()
   return { ...actual, canSpeak: vi.fn(() => false), announce: vi.fn(() => false), requestWakeLock: vi.fn(() => Promise.resolve(() => {})) }
@@ -157,8 +161,8 @@ function expectVsBetween(teams: Element, vs: string, teamA: string, teamB: strin
   const divider = dividers[0]
   expect(divider.textContent?.trim(), 'the divider’s text is only the vs copy').toBe(vs)
 
-  const a = within(teams as HTMLElement).getByText(teamA)
-  const b = within(teams as HTMLElement).getByText(teamB)
+  const a = within(teams as HTMLElement).getByText(teamText(teamA))
+  const b = within(teams as HTMLElement).getByText(teamText(teamB))
   expect(a.compareDocumentPosition(divider) & Node.DOCUMENT_POSITION_FOLLOWING, 'vs after team A').toBeTruthy()
   expect(divider.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING, 'team B after vs').toBeTruthy()
 

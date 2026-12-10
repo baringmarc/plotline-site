@@ -656,6 +656,9 @@ form.formcard > .btn { align-self: flex-start; }
 .stack-format small { color: var(--text-soft); font-size: 14px; }
 .stack-start fieldset.stack-play { grid-template-columns: 1fr 1fr; }
 .stack-start fieldset.stack-play legend { margin-bottom: 8px; }
+/* T9.3: the Scoring choice, laid out like Play. */
+.stack-start fieldset.stack-scoring { grid-template-columns: 1fr 1fr; }
+.stack-start fieldset.stack-scoring legend { margin-bottom: 8px; }
 .stack-start .hint { margin: 0; }
 .stack-start > .btn { align-self: flex-start; margin-top: 6px; }
 
@@ -682,6 +685,32 @@ form.formcard > .btn { align-self: flex-start; }
   background: var(--tone, var(--sage)); color: var(--brown); padding: 2px 10px; border-radius: 999px;
 }
 .stack-court .hint { margin: 0; }
+/* T9.4: + Court and − Court under the courts, with the hint for a disabled button. */
+.stack-court-count { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 14px; }
+.stack-court-count .hint { margin: 0; flex-basis: 100%; }
+/* T9.5: each name on a court card opens Replace; it reads as the name, with a dotted underline as the tap cue. */
+.stack-replace-name {
+  font: inherit; color: inherit; background: none; border: 0; padding: 2px 0; margin: 0; cursor: pointer; text-align: left;
+  text-decoration: underline dotted; text-decoration-thickness: 1.5px; text-underline-offset: 4px; overflow-wrap: anywhere;
+}
+.stack-replace-name:hover { text-decoration-style: solid; }
+.stack-replace-backdrop {
+  position: fixed; inset: 0; z-index: 60; background: rgba(20, 14, 12, 0.6);
+  display: flex; align-items: center; justify-content: center; padding: 16px;
+}
+.stack-replace-dialog {
+  background: var(--surface); color: var(--text); border-radius: 18px; padding: 20px 18px; width: 100%; max-width: 420px;
+  display: grid; gap: 10px; box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3); font-size: 16px; font-weight: 500;
+}
+.stack-replace-dialog h2 { margin: 0 0 4px; font-size: 22px; font-family: 'Bricolage Grotesque', 'DM Sans', -apple-system, 'Segoe UI', Roboto, sans-serif; font-weight: 800; letter-spacing: -0.01em; } /* on the body, outside .paddle-stack */
+.stack-replace-dialog label { font-weight: 700; }
+.stack-replace-dialog select { width: 100%; }
+.stack-replace-where { margin: 8px 0 0; font-weight: 700; }
+.stack-replace-dialog .hint { margin: 0; }
+.stack-replace-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+.stack-replace-actions .btn { padding: 10px 18px; font-size: 15px; }
+/* T9.4: a closing court's note and Keep court. */
+.stack-court-closing { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 .stack-teams { margin: 0; display: flex; flex-direction: column; gap: 4px; font-weight: 700; font-size: 18px; overflow-wrap: anywhere; }
 .stack-teams small { font-weight: 500; color: var(--text-soft); font-size: 14px; }
 .stack-court-actions, .stack-actions, .stack-confirm { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
@@ -710,6 +739,30 @@ form.formcard > .btn { align-self: flex-start; }
 .stack-line .stack-pair-pick, .stack-out .stack-pair-pick { width: auto; max-width: 100%; min-height: 40px; padding: 4px 12px; border-radius: 999px; font-size: 16px; }
 .stack-line li.stack-line-pair, .stack-out li.stack-line-pair { box-shadow: inset 0 0 0 1.5px var(--highlight); }
 .stack-add-pair-title { margin: 0; font-weight: 700; font-size: 14px; }
+/* T9.6: a fixed match in Up next (one entry, its members' buttons underneath), the button that sets one up, and its dialog. */
+.stack-line li.stack-line-match { outline: 1.5px dashed var(--text-soft); outline-offset: -1.5px; }
+.stack-match-members { flex-basis: 100%; display: grid; gap: 6px; padding-left: 1.6em; }
+.stack-match-member { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.stack-match-member b { flex: 1 1 auto; overflow-wrap: anywhere; }
+.stack-match-open { margin-top: 10px; }
+.stack-match-backdrop {
+  position: fixed; inset: 0; z-index: 60; background: rgba(20, 14, 12, 0.6);
+  display: flex; align-items: center; justify-content: center; padding: 16px; overflow-y: auto;
+}
+.stack-match-dialog {
+  background: var(--surface); color: var(--text); border-radius: 18px; padding: 20px 18px; width: 100%; max-width: 420px;
+  display: grid; gap: 10px; box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3); font-size: 16px; font-weight: 500;
+  max-height: calc(100dvh - 32px); overflow-y: auto;
+}
+.stack-match-dialog h2 { margin: 0 0 4px; font-size: 22px; font-family: 'Bricolage Grotesque', 'DM Sans', -apple-system, 'Segoe UI', Roboto, sans-serif; font-weight: 800; letter-spacing: -0.01em; } /* on the body, outside .paddle-stack */
+.stack-match-dialog .hint { margin: 0; }
+.stack-match-team { border: 0; margin: 0; padding: 0; display: grid; gap: 8px; min-width: 0; }
+.stack-match-team legend { font-weight: 800; padding: 0; margin-bottom: 4px; }
+.stack-match-pick { display: grid; gap: 4px; }
+.stack-match-pick label { font-weight: 700; font-size: 14px; }
+.stack-match-pick select { width: 100%; }
+.stack-match-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+.stack-match-actions .btn { padding: 10px 18px; font-size: 15px; }
 .stack-out > p { margin: 0 0 6px; font-weight: 700; font-size: 14px; color: var(--text-soft); }
 .chipbtn { font: inherit; font-size: 14px; font-weight: 700; min-height: 40px; padding: 8px 14px; border-radius: 999px; border: 1.5px solid var(--line); background: transparent; color: var(--text); cursor: pointer; }
 .chipbtn:hover { border-color: var(--text); }
@@ -877,6 +930,11 @@ form.formcard > .btn { align-self: flex-start; }
 .stack-card-preview.story .stack-card-frame { width: min(100%, calc(var(--ph) * 1080 / 1920)); aspect-ratio: 1080 / 1920; }
 .stack-card-preview.post .stack-card-frame { width: min(100%, calc(var(--ph) * 1080 / 1350)); aspect-ratio: 1080 / 1350; }
 .stack-card-preview img { display: block; width: 100%; height: 100%; border-radius: 12px; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.18); }
+/* T9.1: standings that take more than one image show them side by side; swipe or scroll to see the rest. */
+.stack-card-pages { display: flex; gap: 12px; height: 100%; max-width: 100%; overflow-x: auto; padding: 0 4px 8px; scroll-snap-type: x mandatory; }
+.stack-card-page { flex: 0 0 auto; scroll-snap-align: center; }
+/* Inside the strip a page is sized by its height, leaving room for the padding and a classic scrollbar (no vertical scroll). */
+.stack-card-preview .stack-card-pages .stack-card-page { height: calc(100% - 16px); width: auto; }
 /* T8.7b: the items over the preview; drag them with a mouse or a finger (no page scroll while dragging). */
 .stack-card-overlay { position: absolute; inset: 0; }
 .stack-card-item {

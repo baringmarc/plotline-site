@@ -792,7 +792,7 @@ describe('saving the new formats (T8.4: JSON round trip; version 3 since T8.9)',
     }
     s = fillCourts(s)
     const json = serialize(s)
-    expect(JSON.parse(json).version).toBe(3)
+    expect(JSON.parse(json).version).toBe(5)
     const loaded = deserialize(json)
     expect(loaded).toEqual(s)
     let a = loaded!

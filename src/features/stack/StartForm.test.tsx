@@ -354,14 +354,16 @@ describe('StartForm: the title reaches the session (T8.5)', () => {
 })
 
 describe('StartForm: no Teams option (T8.9)', () => {
-  it('doubles and singles show no Teams fieldset: the only radios are the play and the format', async () => {
+  it('doubles and singles show no Teams fieldset: the only radios are the play, the format and (T9.3) the scoring', async () => {
     const user = userEvent.setup()
     const { container } = renderForm()
     for (const play of ['doubles', 'singles'] as const) {
       await user.click(playRadio(play))
       const radios = [...container.querySelectorAll<HTMLInputElement>('input[type="radio"]')]
       const playRadios = within(screen.getByRole('group', { name: start.playLabel })).getAllByRole('radio')
-      expect(radios.length, play).toBe(playRadios.length + formatRadios().length)
+      // T9.3 adds the Scoring radios (group `start.scoringLabel`).
+      const scoringRadios = within(screen.getByRole('group', { name: start.scoringLabel })).getAllByRole('radio')
+      expect(radios.length, play).toBe(playRadios.length + formatRadios().length + scoringRadios.length)
       expect(container.querySelector('input[type="radio"][value="fixed"]'), play).toBeNull()
       expect(container.querySelector('input[type="radio"][value="open"]'), play).toBeNull()
       expect(container.querySelector('fieldset.stack-teams'), play).toBeNull()

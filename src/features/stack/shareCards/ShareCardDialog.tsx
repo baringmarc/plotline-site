@@ -6,11 +6,12 @@
  */
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react'
 import { paddleStack } from '../../../config/paddleStack'
-import { shareOrDownload } from '../shareImage'
+import { scoringOf } from '../engine'
+import { shareOrDownload, shareOrDownloadMany } from '../shareImage'
 import type { Session } from '../types'
 import { BACKGROUNDS, DEFAULT_DARKNESS, loadPhoto, releasePhoto, type CardBackground } from './backgrounds'
 import { isInAppBrowser } from './inApp'
-import { CARD_SIZES, groupCardData, playerCardData, type CardSize } from './cardData'
+import { CARD_SIZES, groupCardPages, playerCardData, type CardSize } from './cardData'
 import { drawGroupCard, drawPlayerCard } from './drawCard'
 import {
   CARD_ITEMS,
@@ -64,16 +65,16 @@ const sameChoices = (a: Choices, b: Choices) =>
   a.darkness === b.darkness &&
   a.layout === b.layout
 
-/** Draws the player's card (with `playerId`) or the group card, dated now. */
-function drawFor({ session, playerId, size, choice, photo, darkness, layout }: Choices): Promise<Blob> {
+/** Draws the player's card (with `playerId`), or the group card's images (T9.1: more than one for long standings), dated now. */
+function drawFor({ session, playerId, size, choice, photo, darkness, layout }: Choices): Promise<Blob[]> {
   const background: CardBackground = choice === PHOTO && photo ? { kind: 'photo', image: photo } : { kind: 'builtin', id: choice }
   const date = new Date()
   if (playerId) {
     const data = playerCardData(session, playerId, { date })
     if (!data) return Promise.reject(new Error('No such player'))
-    return drawPlayerCard(data, { size, background, darkness, layout: layout ?? defaultLayout(size) })
+    return drawPlayerCard(data, { size, background, darkness, layout: layout ?? defaultLayout(size) }).then((blob) => [blob])
   }
-  return drawGroupCard(groupCardData(session, { date, size }), { size, background, darkness })
+  return Promise.all(groupCardPages(session, { date, size }).map((page) => drawGroupCard(page, { size, background, darkness })))
 }
 
 export function ShareCardDialog({ session, playerId, onClose }: { session: Session; playerId?: string; onClose: () => void }) {
@@ -82,8 +83,8 @@ export function ShareCardDialog({ session, playerId, onClose }: { session: Sessi
   const [choice, setChoice] = useState<string>(BACKGROUNDS[0].id)
   const [photo, setPhoto] = useState<CanvasImageSource | null>(null)
   const [darkness, setDarkness] = useState(DEFAULT_DARKNESS)
-  // The preview's PNG and the choices it was drawn with.
-  const [drawn, setDrawn] = useState<{ blob: Blob; key: Choices } | null>(null)
+  // The preview's PNGs (one, or the group card's images) and the choices they were drawn with.
+  const [drawn, setDrawn] = useState<{ blobs: Blob[]; key: Choices } | null>(null)
   const [failed, setFailed] = useState(false)
   const [busy, setBusy] = useState(false)
   // The player card's layout for the picked size, and the item picked in the preview.
@@ -99,10 +100,16 @@ export function ShareCardDialog({ session, playerId, onClose }: { session: Sessi
   const [touch] = useState(() => typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches)
   const player = playerId ? session.players.find((p) => p.id === playerId) : undefined
   const arranging = Boolean(player)
-  const cardLayout = arranging ? layout : undefined
+  // Winner only (T9.3): no points, so the player card has no +/− tile; the stored layout isn't changed.
+  const winnerOnly = scoringOf(session) === 'winner'
+  const shownLayout = useMemo<CardLayout>(
+    () => (winnerOnly && !layout.removedParts.includes('diff') ? { ...layout, removedParts: [...layout.removedParts, 'diff'] } : layout),
+    [layout, winnerOnly],
+  )
+  const cardLayout = arranging ? shownLayout : undefined
   const choices: Choices = { session, playerId, size, choice, photo, darkness, layout: cardLayout }
   const hasTitle = session.title.trim() !== ''
-  const rects: Partial<ReturnType<typeof itemRects>> = arranging ? itemRects(layout, size, { hasTitle }) : {}
+  const rects: Partial<ReturnType<typeof itemRects>> = arranging ? itemRects(shownLayout, size, { hasTitle }) : {}
   const sel = picked && rects[picked] ? picked : null
 
   // Redraw the preview whenever the card, size, background, darkness or layout changes; a stale draw is dropped.
@@ -112,9 +119,9 @@ export function ShareCardDialog({ session, playerId, onClose }: { session: Sessi
     // A short wait first: dragging the slider then draws once, not once per step (a PNG this size takes a moment).
     const timer = setTimeout(() => {
       drawFor(key).then(
-        (blob) => {
+        (blobs) => {
           if (!live) return
-          setDrawn({ blob, key })
+          setDrawn({ blobs, key })
           setFailed(false)
         },
         () => {
@@ -130,18 +137,19 @@ export function ShareCardDialog({ session, playerId, onClose }: { session: Sessi
     }
   }, [session, playerId, size, choice, photo, darkness, cardLayout])
 
-  const blob = drawn?.blob ?? null
+  const blobs = drawn?.blobs ?? null
 
   // Free the decoded photo when another one replaces it or the dialog closes.
   useEffect(() => () => {
     if (photo) releasePhoto(photo)
   }, [photo])
 
-  // One object URL per drawn card, revoked when it's replaced or the dialog closes.
-  const url = useMemo(() => (blob ? URL.createObjectURL(blob) : null), [blob])
+  // One object URL per drawn image, revoked when they're replaced or the dialog closes.
+  const urls = useMemo(() => (blobs ? blobs.map((b) => URL.createObjectURL(b)) : []), [blobs])
   useEffect(() => () => {
-    if (url) URL.revokeObjectURL(url)
-  }, [url])
+    for (const u of urls) URL.revokeObjectURL(u)
+  }, [urls])
+  const url = urls.length === 1 ? urls[0] : null
 
   // Focus moves into the dialog and returns to the button that opened it; Escape closes; Tab stays inside.
   useEffect(() => {
@@ -241,8 +249,8 @@ export function ShareCardDialog({ session, playerId, onClose }: { session: Sessi
 
   const pct = (n: number, of: number) => `${(n / of) * 100}%`
   const { width: CW, height: CH } = CARD_SIZES[size]
-  // A session without a title has no title line to remove or bring back.
-  const parts = CARD_PARTS.filter((p) => p !== 'title' || hasTitle)
+  // A session without a title has no title line, and a Winner only one no +/− tile, to remove or bring back.
+  const parts = CARD_PARTS.filter((p) => (p !== 'title' || hasTitle) && (p !== 'diff' || !winnerOnly))
   const removedParts = parts.filter((p) => layout.removedParts.includes(p))
   const partsLeft = parts.filter((p) => !layout.removedParts.includes(p))
 
@@ -252,8 +260,12 @@ export function ShareCardDialog({ session, playerId, onClose }: { session: Sessi
     setBusy(true)
     try {
       // The preview's PNG when it matches what's picked (the usual case, so the share sheet opens at once); otherwise draw it now.
-      const card = sameChoices(drawn.key, choices) ? drawn.blob : await drawFor(choices)
-      await shareOrDownload(card, player ? share.playerFileName(player.name) : share.groupFileName)
+      const cards = sameChoices(drawn.key, choices) ? drawn.blobs : await drawFor(choices)
+      if (player) await shareOrDownload(cards[0], share.playerFileName(player.name))
+      else
+        await shareOrDownloadMany(
+          cards.map((blob, i) => ({ blob, fileName: cards.length > 1 ? share.groupPageFileName(i + 1) : share.groupFileName })),
+        )
     } catch {
       setFailed(true)
     } finally {
@@ -294,11 +306,19 @@ export function ShareCardDialog({ session, playerId, onClose }: { session: Sessi
                 </div>
               )}
             </div>
+          ) : urls.length > 1 ? (
+            <div className="stack-card-pages">
+              {urls.map((u, i) => (
+                <div key={u} className="stack-card-frame stack-card-page">
+                  <img src={u} alt={share.pageAlt(i + 1, urls.length)} />
+                </div>
+              ))}
+            </div>
           ) : (
             <p className="hint">{failed ? null : share.drawing}</p>
           )}
         </div>
-        {!inApp && touch && url && <p className="hint stack-card-hint">{share.holdHint}</p>}
+        {!inApp && touch && urls.length > 0 && <p className="hint stack-card-hint">{share.holdHint}</p>}
 
         <div className="stack-card-options">
           {arranging && (
@@ -416,7 +436,7 @@ export function ShareCardDialog({ session, playerId, onClose }: { session: Sessi
         {inApp && <p className="stack-card-inapp">{share.inAppNote}</p>}
 
         <div className="stack-card-actions">
-          <button type="button" className="btn main" disabled={!blob || busy} onClick={() => void onShare()}>
+          <button type="button" className="btn main" disabled={!blobs || busy} onClick={() => void onShare()}>
             {share.shareButton}
           </button>
           <button ref={closeRef} type="button" className="btn ghost" onClick={onClose}>

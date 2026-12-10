@@ -8,6 +8,9 @@ export type Play = 'singles' | 'doubles'
 /** Optional skill level; a player with none fits any group. */
 export type Level = 1 | 2 | 3
 
+/** How results are kept (T9.3): points, or just who won. Set for the whole session. */
+export type Scoring = 'points' | 'winner'
+
 /** One player a side in singles, two in doubles. */
 export type Team = [string] | [string, string]
 
@@ -33,6 +36,16 @@ export interface Game {
   status: GameStatus
   scoreA?: number
   scoreB?: number
+  /** A Winner only session's result (T9.3): the winning team, with no scores. */
+  winner?: 'A' | 'B'
+  /** T9.5: the players who left this game mid-play, in the order they left; absent when nobody did. */
+  replaced?: string[]
+}
+
+/** T9.6: a fixed match waiting its turn: the teams as the organizer picked them (a locked pair is one team). */
+export interface FixedMatch {
+  teamA: Team
+  teamB: Team
 }
 
 export interface Session {
@@ -46,6 +59,12 @@ export interface Session {
   line: string[]
   /** Every game in the order it went on court. */
   games: Game[]
+  /** T9.3: 'winner' for a Winner only session; absent means Points (older saves and sessions). */
+  scoring?: Scoring
+  /** T9.4: the last court closes once its game ends; set only while a game is on it. */
+  closing?: true
+  /** T9.6: fixed matches waiting their turn, each standing together in the line; absent when there are none. */
+  matches?: FixedMatch[]
 }
 
 export interface StandingRow {

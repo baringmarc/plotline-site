@@ -22,9 +22,10 @@ async function open(page: Page, theme: (typeof themes)[number], path = '/paddle-
   await page.goto(path)
 }
 
-async function startStack(page: Page, opts: { singles?: boolean; title?: string } = {}) {
+async function startStack(page: Page, opts: { singles?: boolean; title?: string; winnerOnly?: boolean } = {}) {
   if (opts.title) await page.getByRole('textbox', { name: 'Game title (optional)' }).fill(opts.title)
   if (opts.singles) await page.getByRole('radio', { name: 'Singles' }).check()
+  if (opts.winnerOnly) await page.getByRole('radio', { name: 'Winner only' }).check()
   await page.getByRole('textbox', { name: 'Players' }).fill(NAMES)
   await page.getByRole('button', { name: 'Start the stack' }).click()
   await page.getByRole('button', { name: 'TV mode' }).waitFor()
@@ -105,6 +106,119 @@ for (const theme of themes) {
       await page.getByRole('button', { name: 'TV mode' }).click()
       await page.getByRole('button', { name: 'Exit TV mode' }).waitFor()
       await checkPage(page, testInfo, { name: `stack-tv-${theme}`, cards: tvCards })
+    })
+
+    test('a Winner only session records who won, with no points (T9.3)', async ({ page }, testInfo) => {
+      await open(page, theme)
+      await startStack(page, { winnerOnly: true })
+      const court1 = page.getByRole('region', { name: 'Court 1' })
+      await expect(court1.getByRole('button', { name: 'Enter score' })).toHaveCount(0)
+      await court1.getByRole('button', { name: / won$/ }).first().click()
+      const table = page.getByRole('table').first()
+      await expect(table.getByRole('columnheader', { name: 'W' })).toBeVisible()
+      await expect(table.getByRole('columnheader', { name: '+/−' })).toHaveCount(0)
+      await checkPage(page, testInfo, { name: `stack-winner-only-${theme}`, cards: boardCards })
+    })
+
+    test('adding and removing a court during a session (T9.4)', async ({ page }, testInfo) => {
+      await open(page, theme)
+      await startStack(page)
+      // Ten players on two courts: both courts busy, two waiting.
+      await page.getByRole('button', { name: 'Add a court' }).click()
+      const court3 = page.getByRole('region', { name: 'Court 3' })
+      await expect(court3.getByText('Waiting for 4 players')).toBeVisible()
+      await page.getByRole('button', { name: 'Remove court 3' }).click()
+      await expect(page.getByRole('region', { name: 'Court 3' })).toHaveCount(0)
+      // A busy last court closes after its game (the user's call, 2026-12-08).
+      const court2 = page.getByRole('region', { name: 'Court 2' })
+      await page.getByRole('button', { name: 'Remove court 2' }).click()
+      await expect(court2.getByText('Closing after this game')).toBeVisible()
+      await expect(page.getByRole('button', { name: 'Remove court 2' })).toBeDisabled()
+      await expect(page.getByText('Court 2 closes after this game.')).toBeVisible()
+      await checkPage(page, testInfo, { name: `stack-courts-closing-${theme}`, cards: boardCards })
+      await court2.getByRole('button', { name: 'Skip score' }).click()
+      await expect(page.getByRole('region', { name: 'Court 2' })).toHaveCount(0)
+      await expect(page.getByRole('region', { name: 'Court 1' })).toBeVisible()
+    })
+
+    test('replacing a player on court (T9.5)', async ({ page }, testInfo) => {
+      await open(page, theme)
+      await startStack(page)
+      // Ten players on two courts: Ana & Carla vs Ben & Dante on court 1; Ines and Jun wait.
+      const court1 = page.getByRole('region', { name: 'Court 1' })
+      await court1.getByRole('button', { name: 'Replace Ana' }).click()
+      const dialog = page.getByRole('dialog', { name: 'Replace Ana' })
+      await expect(dialog.getByRole('combobox', { name: 'Who comes in' })).toHaveValue('')
+      await expect(dialog.getByText('Where does Ana go?')).toBeVisible()
+      await checkPage(page, testInfo, { name: `stack-replace-dialog-${theme}`, cards: '.stack-replace-dialog' })
+      await dialog.getByRole('button', { name: 'Time out' }).click()
+      await expect(page.getByRole('dialog')).toHaveCount(0)
+      await expect(court1.getByRole('button', { name: 'Replace Ines' })).toBeVisible()
+      await expect(page.getByRole('button', { name: 'Back in line Ana' })).toBeVisible()
+    })
+
+    test('a fixed match in Up next (T9.6)', async ({ page }, testInfo) => {
+      await open(page, theme)
+      await startStack(page)
+      // Ten players on two courts, Ines and Jun waiting; two more join: Kim and Leo.
+      await page.getByRole('textbox', { name: 'Add players' }).fill('Kim, Leo')
+      await page.getByRole('button', { name: 'Add', exact: true }).click()
+      const upNext = page.getByRole('region', { name: 'Up next' })
+      await upNext.getByRole('button', { name: 'Fixed match' }).click()
+      const dialog = page.getByRole('dialog', { name: 'Set up a fixed match' })
+      await dialog.getByRole('combobox', { name: 'Team A, player 1' }).selectOption({ label: 'Ines' })
+      await dialog.getByRole('combobox', { name: 'Team A, player 2' }).selectOption({ label: 'Leo' })
+      await dialog.getByRole('combobox', { name: 'Team B, player 1' }).selectOption({ label: 'Jun' })
+      await dialog.getByRole('combobox', { name: 'Team B, player 2' }).selectOption({ label: 'Kim' })
+      await checkPage(page, testInfo, { name: `stack-match-dialog-${theme}`, cards: '.stack-match-dialog' })
+      await dialog.getByRole('button', { name: 'Set up match' }).click()
+      await expect(page.getByRole('dialog')).toHaveCount(0)
+      const entry = upNext.locator('li.stack-line-match')
+      await expect(entry).toContainText('Fixed match: Ines & Leo vs Jun & Kim')
+      await expect(entry.getByRole('button', { name: 'Cancel the fixed match Ines & Leo vs Jun & Kim' })).toBeVisible()
+      await checkPage(page, testInfo, { name: `stack-match-upnext-${theme}`, cards: boardCards })
+      // Its turn: court 1 frees up and the match goes on as picked.
+      const court1 = page.getByRole('region', { name: 'Court 1' })
+      await court1.getByRole('button', { name: 'Skip score' }).click()
+      await expect(court1.getByRole('button', { name: 'Replace Ines' })).toBeVisible()
+      await expect(court1.getByRole('button', { name: 'Replace Kim' })).toBeVisible()
+      await expect(entry).toHaveCount(0)
+    })
+
+    test('12 courts on the board (T9.4)', async ({ page }, testInfo) => {
+      await open(page, theme)
+      await page.getByRole('combobox', { name: 'Courts' }).selectOption('11')
+      await startStack(page)
+      await page.getByRole('button', { name: 'Add a court' }).click()
+      await page.getByRole('region', { name: 'Court 12' }).waitFor()
+      await expect(page.getByRole('button', { name: 'Add a court' })).toBeDisabled()
+      await expect(page.getByText('12 courts is the most.')).toBeVisible()
+      await checkPage(page, testInfo, { name: `stack-courts-12-${theme}`, cards: boardCards })
+    })
+
+    test('12 courts on the TV (T9.4)', async ({ page }, testInfo) => {
+      test.skip(!isTvProject(testInfo.project.name), 'the TV board runs only at 1920×1080')
+      await open(page, theme)
+      await page.getByRole('combobox', { name: 'Courts' }).selectOption('11')
+      await startStack(page)
+      await page.getByRole('button', { name: 'Add a court' }).click()
+      await page.getByRole('button', { name: 'TV mode' }).click()
+      await page.getByRole('region', { name: 'Court 12' }).waitFor()
+      await checkPage(page, testInfo, { name: `stack-tv-courts-12-${theme}`, cards: tvCards })
+    })
+
+    test('a winning score under 11 is refused (T9.2)', async ({ page }, testInfo) => {
+      await open(page, theme)
+      await startStack(page)
+      const court1 = page.getByRole('region', { name: 'Court 1' })
+      await court1.getByRole('button', { name: 'Enter score' }).click()
+      const boxes = court1.getByRole('textbox')
+      await boxes.nth(0).fill('10')
+      await boxes.nth(1).fill('8')
+      await court1.getByRole('button', { name: 'Save score' }).click()
+      await expect(court1.getByText('The winning score must be 11 or more.')).toBeVisible()
+      await expect(boxes.nth(0)).toHaveValue('10')
+      await checkPage(page, testInfo, { name: `stack-low-score-${theme}`, cards: boardCards })
     })
 
     test('TV mode with a last result and a break', async ({ page }, testInfo) => {

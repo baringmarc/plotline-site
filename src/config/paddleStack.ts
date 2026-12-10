@@ -16,6 +16,12 @@ export const paddleStack = {
       { id: "singles", label: "Singles" },
       { id: "doubles", label: "Doubles" },
     ] as { id: "singles" | "doubles"; label: string }[],
+    /** T9.3: how results are kept, for the whole session. */
+    scoringLabel: "Scoring",
+    scorings: [
+      { id: "points", label: "Points" },
+      { id: "winner", label: "Winner only" },
+    ] as { id: "points" | "winner"; label: string }[],
     courtsLabel: "Courts",
     /** The format radio group's legend. */
     formatLabel: "Rotation",
@@ -113,12 +119,16 @@ export const paddleStack = {
     waiting: "Waiting for 4 players",
     vs: "vs",
     enterScore: "Enter score",
+    /** T9.3: a Winner only court's result button, one per team. */
+    teamWon: (team: string) => `${team} won`,
     skipScore: "Skip score",
     saveScore: "Save score",
     cancel: "Cancel",
     scoreFor: "Score for",
     tie: "A game can’t end in a tie.",
     badScore: "Scores are whole numbers from 0 to 99.",
+    /** T9.2: the winning side needs 11 or more. */
+    lowScore: "The winning score must be 11 or more.",
     upNext: "Up next",
     lineEmpty: "Nobody is waiting.",
     timeOut: "Time out",
@@ -137,6 +147,39 @@ export const paddleStack = {
     addPairSecond: "Second player",
     addPairSubmit: "Add pair",
     roundWait: "The next round starts when every court is done.",
+    /** T9.4: add or remove a court during a session. */
+    addCourt: "+ Court",
+    addCourtLabel: "Add a court",
+    removeCourt: "− Court",
+    removeCourtLabel: (n: number) => `Remove court ${n}`,
+    /** T9.4 (the user's call, 2026-12-08): a busy last court closes after its game. */
+    courtClosing: "Closing after this game",
+    courtClosingHint: (n: number) => `Court ${n} closes after this game.`,
+    keepCourt: "Keep court",
+    keepCourtLabel: (n: number) => `Keep court ${n}`,
+    courtsMax: "12 courts is the most.",
+    /** T9.5: replace a player on court. Each name on a court card opens the dialog. */
+    replaceLabel: (name: string) => `Replace ${name}`,
+    replaceTitle: (names: string[]) => `Replace ${names.join(" & ")}`,
+    replaceIn: "Who comes in",
+    replaceNext: (names: string[]) => `Next in line: ${names.join(" & ")}`,
+    replaceWhere: (names: string[]) => `Where ${names.length > 1 ? "do" : "does"} ${names.join(" & ")} go?`,
+    replaceFront: "Front of the line",
+    replaceTimeOut: "Time out",
+    replaceNobody: "Nobody is waiting to come in.",
+    /** T9.6: fixed matches, set up from Up next; a match waits at its furthest-back player's place. */
+    matchButton: "Fixed match",
+    matchTitle: "Set up a fixed match",
+    matchTeamA: "Team A",
+    matchTeamB: "Team B",
+    matchPickLabel: (team: string, n: number) => `${team}, player ${n}`,
+    matchPick: "Pick a player",
+    matchCreate: "Set up match",
+    matchWaits: "The match waits at the place in line of its furthest-back player, and plays on the first free court once that turn comes.",
+    matchShort: (n: number) => `A fixed match needs ${n} players waiting who aren’t in one already.`,
+    matchEntry: (a: string, b: string) => `Fixed match: ${a} vs ${b}`,
+    matchCancel: "Cancel match",
+    matchCancelLabel: (a: string, b: string) => `Cancel the fixed match ${a} vs ${b}`,
   },
   standings: {
     title: "Standings",
@@ -195,6 +238,9 @@ export const paddleStack = {
     /** What is said when a court fills (English only, the user's call 2026-11-12). */
     callOut: (court: number, a: string[], b: string[]) =>
       `Court ${court}: ${a.join(" and ")}, versus ${b.join(" and ")}.`,
+    /** T9.5: what is said when a player on court is replaced. */
+    swap: (court: number, inNames: string[], outNames: string[]) =>
+      `Court ${court}: ${inNames.join(" and ")} in for ${outNames.join(" and ")}.`,
     sample: {
       court: 1,
       a: ["Andrew", "Juan"] as [string, string],
@@ -215,6 +261,8 @@ export const paddleStack = {
     cardButtonFor: (name: string) => `Share card for ${name}`,
     dialogTitle: "Share a card",
     previewAlt: "Preview of the card",
+    /** Each image's preview when the standings take more than one (T9.1). */
+    pageAlt: (n: number, of: number) => `Preview of image ${n} of ${of}`,
     sizeLabel: "Size",
     sizes: { story: "Story", post: "Post" },
     backgroundLabel: "Background",
@@ -240,8 +288,8 @@ export const paddleStack = {
     /** The player card's stat labels (with `record` and `diff` above). */
     winRateLabel: "Win %",
     streakLabel: "Best streak",
-    /** Under the group card's rows when not everyone fits. */
-    more: (n: number) => `+${n} more`,
+    /** On the group card when the standings take more than one image (T9.1). */
+    pageOf: (n: number, of: number) => `${n} of ${of}`,
     /** Arranging the player card in the preview (T8.7b). */
     layout: {
       hint: "Tap the card to pick it, then drag it to move it.",
@@ -267,6 +315,8 @@ export const paddleStack = {
       reset: "Reset layout",
     },
     groupFileName: "paddle-stack-standings.png",
+    /** Each image's file name when the standings take more than one (T9.1). */
+    groupPageFileName: (n: number) => `paddle-stack-standings-${n}.png`,
     /** A file name safe on every phone: lowercase letters, digits and dashes. */
     playerFileName: (name: string) => {
       const slug = name
@@ -398,6 +448,10 @@ export const paddleStack = {
         body: "Skill groups puts players of the same level on court together; players with no level fit any group, and nobody waits forever. Winners vs Losers sends winners to play winners and losers to play losers.",
       },
       {
+        title: "Keeping score, and changes on the night",
+        body: "Pick Points to enter each game’s score (the winner needs 11 or more), or Winner only for short or timed games: just tap who won. Open another court with + Court, or close the last one with − Court; a court with a game on closes when that game ends. Tap a name on a court and Replace swaps in someone from the line if a player has to stop. In Fair rotation, Skill groups and Winners vs Losers, Fixed match sets up a game you choose; it waits for its turn in the line.",
+      },
+      {
         title: "Put the courts on a TV",
         body: "Connect a laptop or tablet to a TV facing the courts and use TV mode, or open the TV board in a new window and keep scoring in this one. Turn on call-outs and the device announces each court and its names.",
       },
@@ -420,7 +474,7 @@ export const paddleStack = {
       },
       {
         q: "What if someone takes a break or leaves early?",
-        a: "Tap Time out and they skip their turns until you put them back in line. Remove takes them off the list and out of the standings.",
+        a: "Tap Time out and they skip their turns until you put them back in line. Remove takes them off the list and out of the standings. If they stop in the middle of a game, tap their name on the court and Replace them with someone from the line.",
       },
     ],
   },

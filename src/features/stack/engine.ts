@@ -4,7 +4,7 @@
  * `StackError` and changes nothing.
  */
 import { roundRobinOrder } from './schedule'
-import type { Format, Game, Level, Play, Player, Session, StandingRow, Team } from './types'
+import type { FixedMatch, Format, Game, Level, Play, Player, Scoring, Session, StandingRow, Team } from './types'
 
 export type StackErrorCode =
   | 'bad-format'
@@ -15,11 +15,17 @@ export type StackErrorCode =
   | 'needs-pair'
   | 'tie'
   | 'bad-score'
+  | 'low-score'
+  | 'bad-scoring'
   | 'not-found'
   | 'not-waiting'
   | 'game-over'
   | 'on-court'
   | 'bad-pair'
+  | 'court-busy'
+  | 'nobody-waiting'
+  | 'bad-match'
+  | 'in-match'
 
 export class StackError extends Error {
   readonly code: StackErrorCode
@@ -33,6 +39,8 @@ export class StackError extends Error {
 export const MIN_COURTS = 1
 export const MAX_COURTS = 12
 export const MAX_SCORE = 99
+/** The winning side's lowest score (T9.2: a typed "1" for "11" went through once). Stored games below it still load. */
+export const MIN_WINNING_SCORE = 11
 export const MAX_TITLE = 60
 export const LEVELS: readonly Level[] = [1, 2, 3]
 /** Winners stay, split up: a player goes off after this many wins in a row on one court. */
@@ -52,9 +60,12 @@ const FORMATS: readonly Format[] = [
   'winners-losers',
 ]
 const PLAYS: readonly Play[] = ['singles', 'doubles']
+export const SCORINGS: readonly Scoring[] = ['points', 'winner']
 /** Version 2's session-wide teams choice (T8.3–T8.8), read only to load old saves. */
 const V2_TEAMS = ['open', 'fixed']
-const SESSION_VERSION = 3
+const SESSION_VERSION = 5
+/** Version 4 (T9.3–T9.5): today's fields without fixed matches. */
+const V4 = 4
 
 /** A player to add: a name, or a name with a skill level. */
 export type NewPlayer = string | { name: string; level?: Level }
@@ -68,8 +79,47 @@ const clone = (s: Session): Session => ({
   courts: s.courts,
   players: s.players.map((p) => ({ ...p })),
   line: [...s.line],
-  games: s.games.map((g) => ({ ...g, teamA: [...g.teamA] as Team, teamB: [...g.teamB] as Team })),
+  games: s.games.map((g) => ({
+    ...g,
+    teamA: [...g.teamA] as Team,
+    teamB: [...g.teamB] as Team,
+    ...(g.replaced ? { replaced: [...g.replaced] } : {}),
+  })),
+  ...(s.scoring === 'winner' ? { scoring: 'winner' as const } : {}),
+  ...(s.closing === true ? { closing: true as const } : {}),
+  ...(s.matches?.length ? { matches: s.matches.map((m) => ({ teamA: [...m.teamA] as Team, teamB: [...m.teamB] as Team })) } : {}),
 })
+
+/** Fixed matches (T9.6; SPEC §4 "Fixed matches"): offered where the line decides who plays. */
+export const matchesOffered = (format: Format): boolean => format === 'fair' || format === 'skill-groups' || format === 'winners-losers'
+
+const membersOf = (m: FixedMatch) => [...m.teamA, ...m.teamB]
+
+/** The waiting fixed match holding this player, if any. */
+const matchOf = (s: Session, id: string): FixedMatch | undefined => s.matches?.find((m) => membersOf(m).includes(id))
+
+/** Drops these matches (in place); the field goes when none is left. */
+const dropMatches = (s: Session, gone: FixedMatch[]) => {
+  if (!s.matches || gone.length === 0) return
+  const left = s.matches.filter((m) => !gone.includes(m))
+  if (left.length) s.matches = left
+  else delete s.matches
+}
+
+/** Cancels every match holding one of these players; everyone stays where they stand. */
+const cancelMatchesOf = (s: Session, ids: string[]) =>
+  dropMatches(s, (s.matches ?? []).filter((m) => membersOf(m).some((id) => ids.includes(id))))
+
+/** How the session keeps results (T9.3): absent means Points. */
+export const scoringOf = (s: Session): Scoring => s.scoring ?? 'points'
+
+/** The winning team of a scored game, from its `winner` (Winner only) or its scores; null for any other game. */
+export function gameWinner(g: Game): 'A' | 'B' | null {
+  if (g.status !== 'scored') return null
+  if (g.winner === 'A' || g.winner === 'B') return g.winner
+  if (g.scoreA === undefined || g.scoreB === undefined || g.scoreA === g.scoreB) return null
+  return g.scoreA > g.scoreB ? 'A' : 'B'
+}
 
 const nameKey = (name: string) => name.trim().toLocaleLowerCase()
 
@@ -180,11 +230,13 @@ const winStreaks = (s: Session, court: number): Map<string, number> => {
   let staying = new Map<string, number>()
   for (const g of s.games) {
     if (g.court !== court || g.status === 'playing') continue
-    if (g.status !== 'scored') {
+    // A run lasts only while every winner stays on: a game without one of them starts afresh (T9.4 review).
+    // A winner replaced mid-game (T9.5) left on purpose; the others' runs carry on.
+    if (g.status !== 'scored' || ![...staying.keys()].every((id) => inGame(g).includes(id) || g.replaced?.includes(id))) {
       staying = new Map()
-      continue
+      if (g.status !== 'scored') continue
     }
-    const winners = (g.scoreA ?? 0) > (g.scoreB ?? 0) ? g.teamA : g.teamB
+    const winners = gameWinner(g) === 'A' ? g.teamA : g.teamB
     const next = new Map<string, number>()
     for (const w of winners) next.set(w, (staying.get(w) ?? 0) + 1)
     staying = [...next.values()].some((n) => n >= WIN_CAP) ? new Map() : next
@@ -235,8 +287,12 @@ export function createSession(opts: {
   pairs?: [NewPlayer, NewPlayer][]
   /** Names from `names` to lock as pairs, each standing at its further-back partner's spot (the start screen). */
   locks?: [string, string][]
+  /** T9.3: Points (the default) or Winner only. */
+  scoring?: Scoring
 }): Session {
   const play = opts.play ?? 'doubles'
+  const scoring = opts.scoring ?? 'points'
+  if (!SCORINGS.includes(scoring)) throw new StackError('bad-scoring', `Unknown scoring ${String(opts.scoring)}`)
   if (!FORMATS.includes(opts.format)) throw new StackError('bad-format', `Unknown format ${String(opts.format)}`)
   if (!PLAYS.includes(play)) throw new StackError('bad-combo', 'Unknown play')
   if (!comboOk(opts.format, play)) throw new StackError('bad-combo', `${opts.format} isn't offered in ${play}`)
@@ -250,7 +306,7 @@ export function createSession(opts: {
   if (pairs.length && !locksOffered(play, opts.format)) throw new StackError('bad-combo', `No pairs in ${opts.format} ${play}`)
   const locks = opts.locks ?? []
   if (locks.length && !locksOffered(play, opts.format)) throw new StackError('bad-combo', `No pairs in ${opts.format} ${play}`)
-  const empty: Session = { title, play, format: opts.format, courts: opts.courts, players: [], line: [], games: [] }
+  const empty: Session = { title, play, format: opts.format, courts: opts.courts, players: [], line: [], games: [], ...(scoring === 'winner' ? { scoring } : {}) }
   const s = pushPairs(pushPlayers(empty, names), pairs)
   for (const [a, b] of locks) {
     const ids = [a, b].map((n) => s.players.find((p) => nameKey(p.name) === nameKey(n))?.id)
@@ -323,6 +379,7 @@ export function lockPair(session: Session, aId: string, bId: string): Session {
   const s = clone(session)
   const a = findPlayer(s, aId)
   const b = findPlayer(s, bId)
+  if (matchOf(s, a.id) || matchOf(s, b.id)) throw new StackError('in-match', 'A player in a fixed match can’t be locked')
   if (a.id === b.id || a.partner !== undefined || b.partner !== undefined) throw new StackError('bad-pair', 'Pick two players not in a pair')
   if (a.status === 'playing' || b.status === 'playing') throw new StackError('on-court', 'Both players must be off court')
   lockAt(s, a, b)
@@ -371,6 +428,7 @@ export function timeOut(session: Session, playerId: string): Session {
   const p = findPlayer(s, playerId)
   if (p.status !== 'waiting') throw new StackError('not-waiting', `${p.name} is not in the line`)
   const unit = unitOf(s, p)
+  cancelMatchesOf(s, unit)
   setStatus(s, unit, 'out')
   s.line = s.line.filter((id) => !unit.includes(id))
   return s
@@ -388,6 +446,7 @@ export function removePlayer(session: Session, playerId: string): Session {
   const s = clone(session)
   const p = findPlayer(s, playerId)
   const unit = unitOf(s, p)
+  cancelMatchesOf(s, unit)
   const game = playingGames(s).find((g) => inGame(g).includes(playerId))
   if (game) {
     game.status = 'cancelled'
@@ -398,10 +457,187 @@ export function removePlayer(session: Session, playerId: string): Session {
   }
   s.line = s.line.filter((id) => !unit.includes(id))
   setStatus(s, unit, 'removed')
+  closeIfDone(s)
+  return s
+}
+
+// ---------- replacing a player on court ----------
+
+/** The side going off for a replacement: a locked pair together (both on the same team), else the player alone. */
+const outSide = (s: Session, g: Game, outId: string): string[] => {
+  const team = g.teamA.includes(outId) ? g.teamA : g.teamB
+  return teamSides(s, team).find((side) => side.includes(outId))!
+}
+
+/**
+ * Who may come in for this player (T9.5), in line order: waiting solos for a solo; for a locked pair, waiting pairs,
+ * and solos when two or more are waiting (a solo comes in with the next waiting solo).
+ */
+export function replaceCandidates(session: Session, gameId: string, outId: string): string[][] {
+  const g = session.games.find((x) => x.id === gameId)
+  if (!g || g.status !== 'playing' || !inGame(g).includes(outId)) return []
+  const sides = freeSides(session)
+  const solos = sides.filter((x) => x.length === 1)
+  if (outSide(session, g, outId).length === 1) return solos
+  return sides.filter((x) => x.length === 2 || solos.length >= 2)
+}
+
+/** The side that comes in for `inId` (or by default) for this outgoing side; null when nobody eligible waits. */
+function incoming(s: Session, out: string[], inId: string | undefined): string[] | null {
+  const sides = freeSides(s)
+  const solos = sides.filter((x) => x.length === 1).map((x) => x[0])
+  if (inId === undefined) {
+    if (out.length === 1) return solos.length ? [solos[0]] : null
+    // As a court fills (SPEC §4 "Sides"): the front pair, or two solos; a lone solo that can't make two keeps its place.
+    return pickSides(sides, 2)?.flat() ?? null
+  }
+  const pick = sides.find((x) => x.includes(inId))!
+  if (out.length === 1) return pick.length === 1 ? pick : null
+  if (pick.length === 2) return pick
+  const partner = solos.find((id) => id !== inId)
+  return partner ? [inId, partner] : null
+}
+
+/** Who comes in by default for this player (T9.5); null when nobody eligible waits. */
+export function nextIn(session: Session, gameId: string, outId: string): string[] | null {
+  const g = session.games.find((x) => x.id === gameId)
+  if (!g || g.status !== 'playing' || !inGame(g).includes(outId)) return null
+  return incoming(session, outSide(session, g, outId), undefined)
+}
+
+/**
+ * Replaces a player on court (T9.5; SPEC §4 "Players"): the incoming side takes the same team spot, the game keeps
+ * its id and stays on, and the player (a locked pair together) goes to the front of the line or on a time out.
+ */
+export function replacePlayer(session: Session, gameId: string, outId: string, inId: string | undefined, to: 'front' | 'out'): Session {
+  if (to !== 'front' && to !== 'out') throw new StackError('bad-combo', 'A replaced player goes to the front or on a time out')
+  const s = clone(session)
+  const g = findPlaying(s, gameId)
+  if (!inGame(g).includes(outId)) throw new StackError('not-found', `${outId} is not in game ${gameId}`)
+  const out = outSide(s, g, outId)
+  if (inId !== undefined) {
+    const p = s.players.find((x) => x.id === inId)
+    if (!p || p.status !== 'waiting' || !s.line.includes(inId)) throw new StackError('not-waiting', `${inId} is not in the line`)
+    if (matchOf(s, inId)) throw new StackError('in-match', `${p.name} is waiting for a fixed match`)
+    if (out.length === 1 && lineSides(s).find((x) => x.includes(inId))!.length === 2) {
+      throw new StackError('bad-pair', 'A waiting pair is not split')
+    }
+  }
+  const coming = incoming(s, out, inId)
+  if (!coming) throw new StackError('nobody-waiting', 'Nobody is waiting to come in')
+  const team = g.teamA.includes(outId) ? 'teamA' : 'teamB'
+  const spots = out.map((id) => g[team].indexOf(id))
+  const next = [...g[team]] as string[]
+  spots.forEach((spot, i) => (next[spot] = coming[i]))
+  g[team] = next as Team
+  s.line = s.line.filter((id) => !coming.includes(id))
+  setStatus(s, coming, 'playing')
+  if (to === 'front') toFront(s, out)
+  else setStatus(s, out, 'out')
+  const left = [...(g.replaced ?? []).filter((id) => !coming.includes(id)), ...out]
+  g.replaced = left
+  return s
+}
+
+// ---------- fixed matches ----------
+
+/** Who can be picked for a fixed match (T9.6): waiting sides, a solo or a locked pair, not in one already; line order. */
+export function matchCandidates(session: Session): string[][] {
+  return freeSides(session)
+}
+
+/**
+ * Sets up a fixed match (T9.6; SPEC §4 "Fixed matches"): the organizer's teams, from waiting players (a locked pair is
+ * one team). The members stand together at the spot of the one furthest back, so nobody jumps the line, and the match
+ * goes on the first free court once that turn comes.
+ */
+export function addMatch(session: Session, teamA: Team, teamB: Team): Session {
+  if (!matchesOffered(session.format)) throw new StackError('bad-combo', 'Fixed matches aren’t offered in this format')
+  const perSide = perCourt(session) / 2
+  const members = [...(teamA ?? []), ...(teamB ?? [])]
+  if (teamA?.length !== perSide || teamB?.length !== perSide || new Set(members).size !== members.length) {
+    throw new StackError('bad-match', `A fixed match is ${perSide} a side, each player once`)
+  }
+  const s = clone(session)
+  const players = members.map((id) => findPlayer(s, id))
+  for (const p of players) {
+    if (p.status === 'playing') throw new StackError('on-court', `${p.name} is on court`)
+  }
+  for (const p of players) {
+    if (p.status !== 'waiting') throw new StackError('not-waiting', `${p.name} is not in the line`)
+  }
+  for (const p of players) {
+    if (matchOf(s, p.id)) throw new StackError('in-match', `${p.name} is in a fixed match already`)
+  }
+  // A locked pair is one team: its partner must be the teammate.
+  for (const t of [teamA, teamB]) {
+    for (const id of t) {
+      const partner = s.players.find((p) => p.id === id)!.partner
+      if (partner !== undefined && !t.includes(partner)) throw new StackError('bad-match', 'A locked pair plays as one team')
+    }
+  }
+  const spot = Math.max(...members.map((id) => s.line.indexOf(id)))
+  const block = s.line.filter((id) => members.includes(id))
+  s.line = [...s.line.slice(0, spot + 1).filter((id) => !members.includes(id)), ...block, ...s.line.slice(spot + 1)]
+  s.matches = [...(s.matches ?? []), { teamA: [...teamA] as Team, teamB: [...teamB] as Team }]
+  return s
+}
+
+/** Cancels the fixed match holding this player (any member's id); everyone keeps their place. */
+export function cancelMatch(session: Session, playerId: string): Session {
+  const s = clone(session)
+  const m = matchOf(s, playerId)
+  if (!m) throw new StackError('not-found', `${playerId} is not in a fixed match`)
+  dropMatches(s, [m])
   return s
 }
 
 // ---------- courts ----------
+
+/**
+ * Sets the number of courts during a session (T9.4; SPEC §4 "Courts during a session"). It doesn't fill a new
+ * court: the board runs `fillCourts` after every action. A court with a game on it can't be removed.
+ */
+export function setCourts(session: Session, n: number): Session {
+  if (!Number.isInteger(n) || n < MIN_COURTS || n > MAX_COURTS) {
+    throw new StackError('bad-courts', `Courts must be ${MIN_COURTS}–${MAX_COURTS}`)
+  }
+  if (playingGames(session).some((g) => g.court > n)) throw new StackError('court-busy', 'A game is on a court being removed')
+  const s = clone(session)
+  s.courts = n
+  delete s.closing
+  return s
+}
+
+/**
+ * − Court (T9.4, the user's call 2026-12-08): a free last court goes at once; a busy one is marked closing and goes
+ * as soon as its game ends, instead of refilling.
+ */
+export function closeLastCourt(session: Session): Session {
+  if (session.courts <= MIN_COURTS) throw new StackError('bad-courts', `Courts must be ${MIN_COURTS}–${MAX_COURTS}`)
+  const s = clone(session)
+  if (playingGames(s).some((g) => g.court === s.courts)) s.closing = true
+  else {
+    s.courts -= 1
+    delete s.closing
+  }
+  return s
+}
+
+/** Keep court: undoes a closing mark. */
+export function keepCourt(session: Session): Session {
+  const s = clone(session)
+  delete s.closing
+  return s
+}
+
+/** Removes the closing court once no game is on it. */
+function closeIfDone(s: Session) {
+  if (s.closing && !playingGames(s).some((g) => g.court === s.courts)) {
+    s.courts -= 1
+    delete s.closing
+  }
+}
 
 export function fillCourts(session: Session): Session {
   const s = clone(session)
@@ -428,7 +664,12 @@ export function fillCourts(session: Session): Session {
           ? (pickSides(sides, n, sidePool(s)) ?? pickSides(sides, n))
           : pickSides(sides, n)
     if (!picked) break
-    startTeams(s, court, ...teamUp(picked))
+    // A fixed match fills a court alone and plays with its teams as picked (T9.6).
+    const match = picked.length === 1 ? matchOf(s, picked[0][0]) : undefined
+    if (match) {
+      dropMatches(s, [match])
+      startTeams(s, court, [...match.teamA] as Team, [...match.teamB] as Team)
+    } else startTeams(s, court, ...teamUp(picked))
   }
   return s
 }
@@ -445,11 +686,25 @@ const validScore = (n: number) => Number.isInteger(n) && n >= 0 && n <= MAX_SCOR
 export function recordScore(session: Session, gameId: string, scoreA: number, scoreB: number): Session {
   const s = clone(session)
   const g = findPlaying(s, gameId)
+  if (scoringOf(s) !== 'points') throw new StackError('bad-scoring', 'This session records the winner only')
   if (!validScore(scoreA) || !validScore(scoreB)) throw new StackError('bad-score', `Scores are whole numbers 0–${MAX_SCORE}`)
   if (scoreA === scoreB) throw new StackError('tie', 'A game cannot end in a tie')
+  if (Math.max(scoreA, scoreB) < MIN_WINNING_SCORE) throw new StackError('low-score', `The winner needs at least ${MIN_WINNING_SCORE}`)
   g.status = 'scored'
   g.scoreA = scoreA
   g.scoreB = scoreB
+  afterGame(s, g)
+  return s
+}
+
+/** A Winner only session's result (T9.3): team A or B won; then the same moves as a scored game. */
+export function recordWinner(session: Session, gameId: string, winner: 'A' | 'B'): Session {
+  const s = clone(session)
+  const g = findPlaying(s, gameId)
+  if (scoringOf(s) !== 'winner') throw new StackError('bad-scoring', 'This session records scores')
+  if (winner !== 'A' && winner !== 'B') throw new StackError('bad-score', 'The winner is team A or team B')
+  g.status = 'scored'
+  g.winner = winner
   afterGame(s, g)
   return s
 }
@@ -464,18 +719,24 @@ export function skipGame(session: Session, gameId: string): Session {
 
 /** Sends a finished game's players where its format says. */
 function afterGame(s: Session, g: Game) {
+  afterGameMoves(s, g)
+  closeIfDone(s)
+}
+
+function afterGameMoves(s: Session, g: Game) {
   const order = cameOn(s, g)
   if (s.format !== 'winners-split' || g.status !== 'scored') {
     toBack(s, order)
     return
   }
-  const aWon = (g.scoreA ?? 0) > (g.scoreB ?? 0)
+  const aWon = gameWinner(g) === 'A'
   const winners = order.filter((id) => (aWon ? g.teamA : g.teamB).includes(id))
   const losers = order.filter((id) => !winners.includes(id))
   toBack(s, losers)
   const streaks = winStreaks(s, g.court)
-  if (!winners.every((w) => streaks.has(w))) {
-    // Someone reached the cap: all four go off, losers first.
+  const closing = s.closing === true && g.court === s.courts
+  if (closing || !winners.every((w) => streaks.has(w))) {
+    // Someone reached the cap, or the court is closing (T9.4): all four go off, losers first.
     toBack(s, winners)
     return
   }
@@ -701,7 +962,10 @@ function startRoundRobin(s: Session, court: number): boolean {
 
 type SideKey = (side: string[]) => number | string | undefined
 
-/** The line as sides, front first: one player, or a locked pair (partners stand next to each other). */
+/**
+ * The line as sides, front first: one player, a locked pair (partners stand next to each other), or a waiting fixed
+ * match (T9.6: its members stand together and fill a court alone).
+ */
 function lineSides(s: Session): string[][] {
   const byId = playerById(s)
   const out: string[][] = []
@@ -709,12 +973,20 @@ function lineSides(s: Session): string[][] {
   for (const id of s.line) {
     if (seen.has(id)) continue
     const p = byId.get(id)!
-    const side = p.partner !== undefined && s.line.includes(p.partner) ? unitOf(s, p) : [id]
+    const match = matchOf(s, id)
+    const side = match
+      ? s.line.filter((x) => membersOf(match).includes(x))
+      : p.partner !== undefined && s.line.includes(p.partner)
+        ? unitOf(s, p)
+        : [id]
     for (const x of side) seen.add(x)
     out.push(side)
   }
   return out
 }
+
+/** The line's sides outside any fixed match: solos and locked pairs, front first. */
+const freeSides = (s: Session): string[][] => lineSides(s).filter((side) => !matchOf(s, side[0]))
 
 /** Whether `need` places can be filled exactly from this many solos and pairs. */
 const canFill = (need: number, solos: number, pairs: number) => need - 2 * Math.min(pairs, Math.floor(need / 2)) <= solos
@@ -761,7 +1033,7 @@ const sidePool = (s: Session): SideKey => {
   const pool = new Map<string, 'winners' | 'losers'>()
   for (const g of s.games) {
     if (g.status !== 'scored') continue
-    const aWon = (g.scoreA ?? 0) > (g.scoreB ?? 0)
+    const aWon = gameWinner(g) === 'A'
     for (const id of g.teamA) pool.set(id, aWon ? 'winners' : 'losers')
     for (const id of g.teamB) pool.set(id, aWon ? 'losers' : 'winners')
   }
@@ -783,12 +1055,13 @@ export function standings(session: Session): StandingRow[] {
     rows.set(p.id, { playerId: p.id, name: p.name, place: 0, wins: 0, losses: 0, games: 0, pointsFor: 0, pointsAgainst: 0 })
   })
   for (const g of session.games) {
-    if (g.status !== 'scored') continue
+    const winner = gameWinner(g)
+    if (!winner) continue
     const a = g.scoreA ?? 0
     const b = g.scoreB ?? 0
-    for (const [team, pf, pa] of [
-      [g.teamA, a, b],
-      [g.teamB, b, a],
+    for (const [team, pf, pa, won] of [
+      [g.teamA, a, b, winner === 'A'],
+      [g.teamB, b, a, winner === 'B'],
     ] as const) {
       for (const id of team) {
         const r = rows.get(id)
@@ -796,7 +1069,7 @@ export function standings(session: Session): StandingRow[] {
         r.games++
         r.pointsFor += pf
         r.pointsAgainst += pa
-        if (pf > pa) r.wins++
+        if (won) r.wins++
         else r.losses++
       }
     }
@@ -830,6 +1103,31 @@ const hasPartner = (session: Record<string, unknown>) =>
   Array.isArray(session.players) && session.players.some((p) => isObj(p) && 'partner' in p)
 
 /**
+ * T9.6: saved fixed matches: a non-empty list, only where they're offered; each team the right size; every member a
+ * known waiting player in no other match, a locked partner on the same team, and each match standing together in the line.
+ */
+function matchesOk(v: unknown, format: Format, perSide: number, byId: Map<string, Player>, line: string[]): boolean {
+  if (!Array.isArray(v) || v.length === 0 || !matchesOffered(format)) return false
+  const seen = new Set<string>()
+  for (const m of v) {
+    if (!isObj(m)) return false
+    const teams = [m.teamA, m.teamB]
+    if (!teams.every((t) => Array.isArray(t) && t.length === perSide && t.every(isStr))) return false
+    for (const t of teams as string[][]) {
+      for (const id of t) {
+        const p = byId.get(id)
+        if (!p || p.status !== 'waiting' || !line.includes(id) || seen.has(id)) return false
+        if (p.partner !== undefined && !t.includes(p.partner)) return false
+        seen.add(id)
+      }
+    }
+    const at = (teams as string[][]).flat().map((id) => line.indexOf(id)).sort((a, b) => a - b)
+    if (at[at.length - 1] - at[0] !== at.length - 1) return false
+  }
+  return true
+}
+
+/**
  * Loads a saved session (SPEC §4 "Saving"). Version 2 (T8.3–T8.8) loads its fixed pairs as locked pairs and an open
  * queue as no locks; version 1 (before T8.3) loads as doubles with no locks and no title. Anything malformed, with an
  * unknown version, or that the engine could never make, gives null.
@@ -842,23 +1140,31 @@ export function deserialize(json: string): Session | null {
     return null
   }
   if (!isObj(data) || !isObj(data.session)) return null
+  // Fixed matches came with version 5 (T9.6): an older save never holds them.
+  if (data.version !== SESSION_VERSION && 'matches' in data.session) return null
   let s: Record<string, unknown>
   /** Version 2 with fixed pairs: every player is paired and every team is a pair. */
   let v2Fixed = false
   if (data.version === 1) {
-    if ('title' in data.session || 'play' in data.session || 'teams' in data.session || hasPartner(data.session)) return null
+    if ('title' in data.session || 'play' in data.session || 'teams' in data.session || 'scoring' in data.session || hasPartner(data.session)) return null
     s = { ...data.session, title: '', play: 'doubles' }
   } else if (data.version === 2) {
     const { teams, ...rest } = data.session
-    if (!V2_TEAMS.includes(teams as string)) return null
+    if (!V2_TEAMS.includes(teams as string) || 'scoring' in rest) return null
     v2Fixed = teams === 'fixed'
     if (v2Fixed && (rest.play !== 'doubles' || rest.format === 'americano' || rest.format === 'mexicano')) return null
     if (!v2Fixed && hasPartner(rest)) return null
     s = rest
-  } else if (data.version === SESSION_VERSION) {
-    if ('teams' in data.session) return null
+  } else if (data.version === 3) {
+    if ('teams' in data.session || 'scoring' in data.session) return null
     s = data.session
+  } else if (data.version === V4 || data.version === SESSION_VERSION) {
+    if ('teams' in data.session) return null
+    const { scoring, ...rest } = data.session
+    if (scoring !== undefined && !SCORINGS.includes(scoring as Scoring)) return null
+    s = scoring === 'winner' ? { ...rest, scoring } : rest
   } else return null
+  const winnerOnly = s.scoring === 'winner'
 
   if (!FORMATS.includes(s.format as Format) || !PLAYS.includes(s.play as Play)) return null
   if (!comboOk(s.format as Format, s.play as Play)) return null
@@ -905,10 +1211,18 @@ export function deserialize(json: string): Session | null {
     v.length === perSide &&
     v.every((id) => isStr(id) && byId.has(id)) &&
     (!v2Fixed || byId.get(v[0] as string)!.partner === v[1])
+  // Points: a scored game has two valid, different scores; Winner only (T9.3): its `winner` and no scores.
   const scoresOk = (g: Record<string, unknown>) =>
     g.status === 'scored'
-      ? typeof g.scoreA === 'number' && typeof g.scoreB === 'number' && validScore(g.scoreA) && validScore(g.scoreB) && g.scoreA !== g.scoreB
-      : g.scoreA === undefined && g.scoreB === undefined
+      ? winnerOnly
+        ? (g.winner === 'A' || g.winner === 'B') && g.scoreA === undefined && g.scoreB === undefined
+        : g.winner === undefined &&
+          typeof g.scoreA === 'number' &&
+          typeof g.scoreB === 'number' &&
+          validScore(g.scoreA) &&
+          validScore(g.scoreB) &&
+          g.scoreA !== g.scoreB
+      : g.scoreA === undefined && g.scoreB === undefined && g.winner === undefined
   // A pair on court plays as one team: locks are made off court.
   const pairsTogether = (g: Record<string, unknown>) =>
     g.status !== 'playing' ||
@@ -918,21 +1232,37 @@ export function deserialize(json: string): Session | null {
         return partner === undefined || team.includes(partner)
       }),
     )
+  // T9.5: who left a game mid-play, from version 4: unique known players not in its teams.
+  const replacedOk = (g: Record<string, unknown>) =>
+    g.replaced === undefined ||
+    ((data.version === V4 || data.version === SESSION_VERSION) &&
+      Array.isArray(g.replaced) &&
+      g.replaced.length > 0 &&
+      g.replaced.every((id) => isStr(id) && byId.has(id) && !(g.teamA as string[]).includes(id) && !(g.teamB as string[]).includes(id)) &&
+      new Set(g.replaced).size === g.replaced.length)
   const gamesOk = s.games.every(
     (g) =>
       isObj(g) &&
       isStr(g.id) &&
       Number.isInteger(g.court) &&
       (g.court as number) >= 1 &&
-      (g.court as number) <= courts &&
+      // A finished game may sit on a court removed later (T9.4); a playing game is on a court in use.
+      (g.court as number) <= (g.status === 'playing' ? courts : MAX_COURTS) &&
       isTeam(g.teamA) &&
       isTeam(g.teamB) &&
       new Set([...g.teamA, ...g.teamB]).size === perSide * 2 &&
       GAME_STATUSES.includes(g.status as string) &&
       scoresOk(g) &&
+      replacedOk(g) &&
       pairsTogether(g),
   )
   if (!gamesOk) return null
   if (new Set((s.games as Game[]).map((g) => g.id)).size !== s.games.length) return null
+  // T9.4: a closing mark only from version 4, only as true, and only while the last court (of 2+) has a game on it.
+  if ('closing' in s) {
+    const lastBusy = (s.games as Game[]).some((g) => g.status === 'playing' && g.court === courts)
+    if ((data.version !== V4 && data.version !== SESSION_VERSION) || s.closing !== true || courts < 2 || !lastBusy) return null
+  }
+  if ('matches' in s && !matchesOk(s.matches, s.format as Format, perSide, byId, line as string[])) return null
   return clone(s as unknown as Session)
 }

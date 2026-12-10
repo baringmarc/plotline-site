@@ -1,6 +1,6 @@
 import { paddleStack } from '../../config/paddleStack'
 import { createSession, locksOffered, StackError, type NewPlayer } from './engine'
-import type { Format, Play, Session } from './types'
+import type { Format, Play, Scoring, Session } from './types'
 
 /** The formats offered for a play choice, in the start screen's order (SPEC §4 "Combinations"). */
 export function formatsFor(play: Play): Format[] {
@@ -22,8 +22,10 @@ export function startSession(opts: {
   courts: number
   players: NewPlayer[]
   pairs: [string, string][]
+  /** T9.3: Points (the default) or Winner only. */
+  scoring?: Scoring
 }): Session {
-  const { title, play, format, courts, players } = opts
+  const { title, play, format, courts, players, scoring } = opts
   const position = new Map(players.map((p, i) => [key(nameOf(p)), i]))
   // Usable pairs: two different listed names, each in one pair only; partners in list order.
   const used = new Set<string>()
@@ -43,5 +45,5 @@ export function startSession(opts: {
     throw new StackError('needs-pair', 'Round Robin is all pairs or no pairs')
   }
   const name = (i: number) => nameOf(players[i])
-  return createSession({ title, play, format, courts, names: players, locks: pairs.map(([a, b]) => [name(a), name(b)]) })
+  return createSession({ title, play, format, courts, names: players, locks: pairs.map(([a, b]) => [name(a), name(b)]), scoring })
 }

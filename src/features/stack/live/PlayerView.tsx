@@ -5,7 +5,7 @@
 import { useEffect, useId, useMemo } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { paddleStack } from '../../../config/paddleStack'
-import { standings } from '../engine'
+import { scoringOf, standings } from '../engine'
 import { loadStackFonts } from '../fonts'
 import { courtTone, teamStreak } from '../tvInfo'
 import type { Game, Session, Team } from '../types'
@@ -195,6 +195,8 @@ function Court({ number, game, session, nameOf }: { number: number; game: Game |
 function Standings({ session, label }: { session: Session; label: string }) {
   const rows = standings(session)
   const s = paddleStack.standings
+  // A Winner only board (snapshot v2, T9.3) has no points, so no +/− column.
+  const points = scoringOf(session) === 'points'
   if (rows.every((r) => r.games === 0)) return <p className="hint">{s.empty}</p>
   return (
     <div className="stack-table">
@@ -205,7 +207,7 @@ function Standings({ session, label }: { session: Session; label: string }) {
             <th scope="col">{s.player}</th>
             <th scope="col">{s.wins}</th>
             <th scope="col">{s.losses}</th>
-            <th scope="col">{s.diff}</th>
+            {points && <th scope="col">{s.diff}</th>}
           </tr>
         </thead>
         <tbody>
@@ -217,7 +219,7 @@ function Standings({ session, label }: { session: Session; label: string }) {
                 <td>{r.name}</td>
                 <td>{r.wins}</td>
                 <td>{r.losses}</td>
-                <td>{diff > 0 ? `+${diff}` : diff}</td>
+                {points && <td>{diff > 0 ? `+${diff}` : diff}</td>}
               </tr>
             )
           })}

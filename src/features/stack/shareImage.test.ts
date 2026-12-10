@@ -229,3 +229,178 @@ describe('shareOrDownload (T5.5; T8.7 shares the cards through it)', () => {
     expect(dl.clicked).toEqual([{ href: dl.url, download: share.playerFileName('Maria') }])
   })
 })
+
+// ---------- several images at once (T9.1) ----------
+//
+// T9.1 (TASKS.md Milestone 9; SPEC §6 2026-12-07): when the standings take more than one image they are "all shared
+// together (the share sheet with several files where the browser can, otherwise one download each)". Acceptance:
+// "sharing several images (files passed together; download fallback, one per image)".
+// Contract (the plan's names): `shareOrDownloadMany(files: { blob, fileName }[])` → 'shared' | 'downloaded' |
+// 'cancelled': every file in one `navigator.share({ files })` when `navigator.canShare({ files })` allows it;
+// otherwise (or when sharing fails other than by a cancel) one `<a download>` per file, in order, each URL revoked
+// after DOWNLOAD_URL_LIFETIME_MS like `shareOrDownload`.
+
+/** Downloads with one object URL per blob, in order. */
+function stubDownloads() {
+  const urls: string[] = []
+  const createObjectURL = vi.fn(() => {
+    const url = `blob:http://localhost/card-${urls.length + 1}`
+    urls.push(url)
+    return url
+  })
+  const revokeObjectURL = vi.fn()
+  Object.defineProperty(URL, 'createObjectURL', { value: createObjectURL, configurable: true, writable: true })
+  Object.defineProperty(URL, 'revokeObjectURL', { value: revokeObjectURL, configurable: true, writable: true })
+  const clicked: { href: string; download: string }[] = []
+  vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+    clicked.push({ href: this.getAttribute('href') ?? this.href, download: this.download })
+  })
+  return { urls, createObjectURL, revokeObjectURL, clicked }
+}
+
+const pageNames = ['paddle-stack-standings-1.png', 'paddle-stack-standings-2.png', 'paddle-stack-standings-3.png']
+const threeFiles = () => pageNames.map((fileName, i) => ({ blob: new Blob([`png-${i + 1}`], { type: 'image/png' }), fileName }))
+
+describe('shareOrDownloadMany: several images shared together (T9.1)', () => {
+  const many = () => (shareImage as { shareOrDownloadMany?: typeof shareImage.shareOrDownloadMany }).shareOrDownloadMany!
+  let saved: { canShare: unknown; share: unknown; create: unknown; revoke: unknown }
+  beforeEach(() => {
+    saved = { canShare: nav.canShare, share: nav.share, create: URL.createObjectURL, revoke: URL.revokeObjectURL }
+  })
+  afterEach(() => {
+    setNav('canShare', saved.canShare)
+    setNav('share', saved.share)
+    Object.defineProperty(URL, 'createObjectURL', { value: saved.create, configurable: true, writable: true })
+    Object.defineProperty(URL, 'revokeObjectURL', { value: saved.revoke, configurable: true, writable: true })
+  })
+
+  it('is exported next to shareOrDownload', () => {
+    expect(typeof (shareImage as Record<string, unknown>).shareOrDownloadMany).toBe('function')
+    expect(typeof shareImage.shareOrDownload).toBe('function')
+  })
+
+  it('passes every file together in one share sheet when the browser can share them', async () => {
+    const dl = stubDownloads()
+    const canShare = vi.fn(() => true)
+    const shareFn = vi.fn(() => Promise.resolve())
+    setNav('canShare', canShare)
+    setNav('share', shareFn)
+    const files = threeFiles()
+
+    await expect(many()(files)).resolves.toBe('shared')
+
+    // The check is made for all the files at once, not one by one.
+    expect(canShare).toHaveBeenCalled()
+    const asked = (canShare.mock.calls.at(-1) as unknown[])[0] as { files: File[] }
+    expect(asked.files.map((f) => f.name)).toEqual(pageNames)
+    expect(shareFn).toHaveBeenCalledTimes(1)
+    const shared = (shareFn.mock.calls[0] as unknown[])[0] as { files: File[] }
+    expect(shared.files).toHaveLength(3)
+    expect(shared.files.map((f) => f.name)).toEqual(pageNames)
+    for (const [i, f] of shared.files.entries()) {
+      expect(f, pageNames[i]).toBeInstanceOf(File)
+      expect(f.type, pageNames[i]).toBe('image/png')
+      expect(await f.text(), pageNames[i]).toBe(`png-${i + 1}`)
+    }
+    expect(dl.clicked).toHaveLength(0)
+    expect(dl.createObjectURL).not.toHaveBeenCalled()
+  })
+
+  it('downloads each image under its own name, in order, when the browser can’t share several files (canShare false)', async () => {
+    const dl = stubDownloads()
+    const shareFn = vi.fn(() => Promise.resolve())
+    setNav('canShare', vi.fn(() => false))
+    setNav('share', shareFn)
+    const files = threeFiles()
+
+    await expect(many()(files)).resolves.toBe('downloaded')
+    expect(shareFn).not.toHaveBeenCalled()
+    expect(dl.createObjectURL).toHaveBeenCalledTimes(3)
+    files.forEach((f, i) => expect(dl.createObjectURL).toHaveBeenNthCalledWith(i + 1, f.blob))
+    expect(dl.clicked).toEqual(pageNames.map((download, i) => ({ href: dl.urls[i], download })))
+  })
+
+  it('downloads one per image when there is no Web Share at all', async () => {
+    const dl = stubDownloads()
+    setNav('canShare', undefined)
+    setNav('share', undefined)
+    await expect(many()(threeFiles())).resolves.toBe('downloaded')
+    expect(dl.clicked.map((c) => c.download)).toEqual(pageNames)
+  })
+
+  it('downloads one per image when share exists but canShare does not', async () => {
+    const dl = stubDownloads()
+    const shareFn = vi.fn(() => Promise.resolve())
+    setNav('canShare', undefined)
+    setNav('share', shareFn)
+    await expect(many()(threeFiles())).resolves.toBe('downloaded')
+    expect(shareFn).not.toHaveBeenCalled()
+    expect(dl.clicked).toHaveLength(3)
+  })
+
+  it('returns "cancelled" and downloads nothing when the user cancels the share sheet', async () => {
+    const dl = stubDownloads()
+    setNav('canShare', vi.fn(() => true))
+    const shareFn = vi.fn(() => Promise.reject(new DOMException('Share canceled', 'AbortError')))
+    setNav('share', shareFn)
+    await expect(many()(threeFiles())).resolves.toBe('cancelled')
+    expect(shareFn).toHaveBeenCalledTimes(1)
+    expect(dl.clicked).toHaveLength(0)
+    expect(dl.createObjectURL).not.toHaveBeenCalled()
+  })
+
+  it('falls back to one download per image when sharing fails for another reason', async () => {
+    const dl = stubDownloads()
+    setNav('canShare', vi.fn(() => true))
+    setNav('share', vi.fn(() => Promise.reject(new DOMException('Not allowed', 'NotAllowedError'))))
+    await expect(many()(threeFiles())).resolves.toBe('downloaded')
+    expect(dl.clicked.map((c) => c.download)).toEqual(pageNames)
+  })
+
+  it('keeps each download’s object URL alive for DOWNLOAD_URL_LIFETIME_MS, then revokes every one', async () => {
+    vi.useFakeTimers()
+    try {
+      const dl = stubDownloads()
+      setNav('canShare', undefined)
+      setNav('share', undefined)
+      await expect(many()(threeFiles())).resolves.toBe('downloaded')
+      expect(dl.clicked).toHaveLength(3)
+      vi.advanceTimersByTime(shareImage.DOWNLOAD_URL_LIFETIME_MS - 1)
+      expect(dl.revokeObjectURL, 'still alive just before the lifetime ends').not.toHaveBeenCalled()
+      vi.advanceTimersByTime(1)
+      vi.runOnlyPendingTimers()
+      expect(dl.revokeObjectURL).toHaveBeenCalledTimes(3)
+      for (const url of dl.urls) expect(dl.revokeObjectURL).toHaveBeenCalledWith(url)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('shares a single image the same way (one file in the sheet, or one download)', async () => {
+    const dl = stubDownloads()
+    const shareFn = vi.fn(() => Promise.resolve())
+    setNav('canShare', vi.fn(() => true))
+    setNav('share', shareFn)
+    const one = [{ blob: png(), fileName: share.groupFileName }]
+    await expect(many()(one)).resolves.toBe('shared')
+    const shared = (shareFn.mock.calls[0] as unknown[])[0] as { files: File[] }
+    expect(shared.files.map((f) => f.name)).toEqual([share.groupFileName])
+
+    setNav('canShare', undefined)
+    setNav('share', undefined)
+    await expect(many()(one)).resolves.toBe('downloaded')
+    expect(dl.clicked).toEqual([{ href: dl.urls[0], download: share.groupFileName }])
+  })
+
+  it('makes no network request when sharing or downloading several images', async () => {
+    const check = watchNetwork()
+    stubDownloads()
+    setNav('canShare', vi.fn(() => true))
+    setNav('share', vi.fn(() => Promise.resolve()))
+    await many()(threeFiles())
+    setNav('canShare', undefined)
+    setNav('share', undefined)
+    await many()(threeFiles())
+    check()
+  })
+})

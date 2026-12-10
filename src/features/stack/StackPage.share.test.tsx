@@ -3,6 +3,9 @@
 // standings and the final standings". The group card replaces the T5.5 standings image behind "Share standings"
 // (reverses the 2026-11-13 "every player" row for the shared image; the page's standings still list everyone).
 // T8.3: there's no session-name box; the card's heading is the session title.
+// T9.1 (SPEC §6 2026-12-07): the group card shows every player again (two columns, then more images past two full
+// columns), shared together through `shareOrDownloadMany` ({ blob, fileName } per image; `share.groupFileName` for one
+// image); the player card is unchanged (`shareOrDownload`).
 //
 // Structure the tests rely on (the plan's names):
 // - in the board's standings (the region named `standings.title`) and in the final standings (the region named
@@ -17,9 +20,9 @@ import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { paddleStack } from '../../config/site'
 import { createSession, fillCourts, recordScore, skipGame, standings as standingsOf } from './engine'
-import { groupCardData, playerCardData } from './shareCards/cardData'
+import { groupCardPages, playerCardData } from './shareCards/cardData'
 import { drawGroupCard, drawPlayerCard } from './shareCards/drawCard'
-import { shareOrDownload } from './shareImage'
+import { shareOrDownload, shareOrDownloadMany } from './shareImage'
 import { StackPage } from './StackPage'
 import { saveStack } from './storage'
 import type { Session } from './types'
@@ -33,7 +36,11 @@ vi.mock('./shareCards/drawCard', () => ({
 
 vi.mock('./shareImage', async (importOriginal) => {
   const actual = await importOriginal<typeof import('./shareImage')>()
-  return { ...actual, shareOrDownload: vi.fn(() => Promise.resolve('downloaded' as const)) }
+  return {
+    ...actual,
+    shareOrDownload: vi.fn(() => Promise.resolve('downloaded' as const)),
+    shareOrDownloadMany: vi.fn(() => Promise.resolve('downloaded' as const)),
+  }
 })
 
 vi.mock('./voice', async (importOriginal) => {
@@ -125,6 +132,7 @@ beforeEach(() => {
   vi.mocked(drawPlayerCard).mockImplementation(() => Promise.resolve(mocks.blob))
   vi.mocked(drawGroupCard).mockImplementation(() => Promise.resolve(mocks.blob))
   vi.mocked(shareOrDownload).mockImplementation(() => Promise.resolve('downloaded'))
+  vi.mocked(shareOrDownloadMany).mockImplementation(() => Promise.resolve('downloaded'))
 })
 afterEach(() => {
   vi.clearAllMocks()
@@ -169,8 +177,9 @@ describe('Share standings on the board (T5.5, T8.7)', () => {
     await waitFor(() => expect(drawGroupCard).toHaveBeenCalled())
     expect(drawPlayerCard).not.toHaveBeenCalled()
     expect(shareOrDownload).not.toHaveBeenCalled()
+    expect(shareOrDownloadMany).not.toHaveBeenCalled()
     const [data, opts] = vi.mocked(drawGroupCard).mock.calls[0]
-    expect(data).toEqual(groupCardData(session, { date: new Date(), size: opts.size }))
+    expect(data).toEqual(groupCardPages(session, { date: new Date(), size: opts.size })[0])
     expect(data.title).toBe('Saturday open play')
   })
 
@@ -181,7 +190,8 @@ describe('Share standings on the board (T5.5, T8.7)', () => {
     await user.click(shareButton(boardStandings()))
     await waitFor(() => expect(drawGroupCard).toHaveBeenCalled())
     await user.click(within(dialog()).getByRole('button', { name: share.shareButton }))
-    await waitFor(() => expect(shareOrDownload).toHaveBeenCalledWith(mocks.blob, share.groupFileName))
+    await waitFor(() => expect(shareOrDownloadMany).toHaveBeenCalledWith([{ blob: mocks.blob, fileName: share.groupFileName }]))
+    expect(shareOrDownload).not.toHaveBeenCalled()
   })
 
   it('uses the default heading on the group card when the session has no title', async () => {
@@ -201,9 +211,27 @@ describe('Share standings on the board (T5.5, T8.7)', () => {
     await user.click(within(dialog()).getByRole('button', { name: share.close }))
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     expect(shareOrDownload).not.toHaveBeenCalled()
+    expect(shareOrDownloadMany).not.toHaveBeenCalled()
   })
 
-  it('still lists every player in the page’s standings (only the card cuts rows)', () => {
+  it('puts all 24 players of a 24-player session on the group card, with no "+N more" (T9.1)', async () => {
+    const user = userEvent.setup()
+    const names = Array.from({ length: 24 }, (_, i) => `Player ${i + 1}`)
+    let session = fillCourts(createSession({ format: 'fair', courts: 2, names }))
+    for (const g of session.games.filter((x) => x.status === 'playing')) session = recordScore(session, g.id, 11, 6)
+    session = fillCourts(session)
+    saveStack({ session, ended: false })
+    renderPage()
+    await user.click(shareButton(boardStandings()))
+    await waitFor(() => expect(drawGroupCard).toHaveBeenCalled())
+    const [data, opts] = vi.mocked(drawGroupCard).mock.calls.at(-1)!
+    expect(data.rows.map((r) => r.name)).toEqual(standingsOf(session).map((r) => r.name))
+    expect(data).toMatchObject({ columns: 2, page: 1, pages: 1 })
+    expect(data).not.toHaveProperty('more')
+    expect(data).toEqual(groupCardPages(session, { date: new Date(), size: opts.size })[0])
+  })
+
+  it('still lists every player in the page’s standings', () => {
     const session = seed({ scored: 2 })
     renderPage()
     for (const r of standingsOf(session)) expect(rowOf(boardStandings(), r.name)).toBeInTheDocument()
@@ -300,10 +328,10 @@ describe('Sharing from the final standings (T5.5, T8.7)', () => {
     await user.click(shareButton(finalStandings()))
     await waitFor(() => expect(drawGroupCard).toHaveBeenCalled())
     const [data, opts] = vi.mocked(drawGroupCard).mock.calls[0]
-    expect(data).toEqual(groupCardData(session, { date: new Date(), size: opts.size }))
+    expect(data).toEqual(groupCardPages(session, { date: new Date(), size: opts.size })[0])
     expect(data.title).toBe('Friday night')
     await user.click(within(dialog()).getByRole('button', { name: share.shareButton }))
-    await waitFor(() => expect(shareOrDownload).toHaveBeenCalledWith(mocks.blob, share.groupFileName))
+    await waitFor(() => expect(shareOrDownloadMany).toHaveBeenCalledWith([{ blob: mocks.blob, fileName: share.groupFileName }]))
   })
 
   it('puts a Share card button on each final standings row that opens that player’s card', async () => {

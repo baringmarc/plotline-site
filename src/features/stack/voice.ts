@@ -9,6 +9,11 @@ export function callOutText(court: number, teamA: string[], teamB: string[]): st
   return paddleStack.voice.callOut(court, teamA, teamB)
 }
 
+/** "Court 2: Eli in for Ana." when a player on court is replaced (T9.5). */
+export function swapText(court: number, inNames: string[], outNames: string[]): string {
+  return paddleStack.voice.swap(court, inNames, outNames)
+}
+
 export function canSpeak(): boolean {
   return typeof globalThis.speechSynthesis !== 'undefined' && typeof globalThis.SpeechSynthesisUtterance !== 'undefined'
 }
