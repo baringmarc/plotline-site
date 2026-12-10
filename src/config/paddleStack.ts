@@ -448,6 +448,10 @@ export const paddleStack = {
         body: "Skill groups puts players of the same level on court together; players with no level fit any group, and nobody waits forever. Winners vs Losers sends winners to play winners and losers to play losers.",
       },
       {
+        title: "Keeping score, and changes on the night",
+        body: "Pick Points to enter each game’s score (the winner needs 11 or more), or Winner only for short or timed games: just tap who won. Open another court with + Court, or close the last one with − Court; a court with a game on closes when that game ends. Tap a name on a court and Replace swaps in someone from the line if a player has to stop. In Fair rotation, Skill groups and Winners vs Losers, Fixed match sets up a game you choose; it waits for its turn in the line.",
+      },
+      {
         title: "Put the courts on a TV",
         body: "Connect a laptop or tablet to a TV facing the courts and use TV mode, or open the TV board in a new window and keep scoring in this one. Turn on call-outs and the device announces each court and its names.",
       },
@@ -470,7 +474,7 @@ export const paddleStack = {
       },
       {
         q: "What if someone takes a break or leaves early?",
-        a: "Tap Time out and they skip their turns until you put them back in line. Remove takes them off the list and out of the standings.",
+        a: "Tap Time out and they skip their turns until you put them back in line. Remove takes them off the list and out of the standings. If they stop in the middle of a game, tap their name on the court and Replace them with someone from the line.",
       },
     ],
   },
