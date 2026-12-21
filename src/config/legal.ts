@@ -16,7 +16,7 @@ const notBilled = pricing.notBilled.map((n, i) => (i ? n[0].toLowerCase() + n.sl
 
 export const terms = (supportEmail: string): LegalPage => ({
   title: 'Terms for venues',
-  updated: 'November 2026',
+  updated: 'December 2026',
   intro: `These terms cover a venue's use of Plotline: an online booking page for your courts and the admin pages to run them. These terms are between your venue and ${provider}. Questions: ${supportEmail}.`,
   sections: [
     {
@@ -32,7 +32,7 @@ export const terms = (supportEmail: string): LegalPage => ({
         `A booking fee of ${fee} per confirmed online booking, whatever its length or court. The player pays it: it is shown at checkout, on top of your court price.`,
         'A booking counts as confirmed when you approve the player’s payment proof.',
         `Never billed: ${notBilled}.`,
-        `Once a booking is confirmed, its ${fee} fee stays billed even if the player later cancels. If you cancel a booking, the player gets the fee back and it isn’t billed to you.`,
+        `Once a booking is confirmed, its ${fee} fee stays billed, also when you move it to another time. If you cancel a booking, even at the player’s request, the player gets the fee back and it isn’t billed to you.`,
       ],
     },
     {
