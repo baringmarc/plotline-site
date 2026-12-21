@@ -373,7 +373,7 @@ export const adminTour: AdminTourTab[] = [
     callouts: [
       "Your venue’s name, location and contact details.",
       "Payment accounts and the instructions players see.",
-      "Booking window, payment hold, cancellation rules and your waiver.",
+      "Booking window, payment hold, proof rejections and your waiver.",
     ],
   },
 ];
@@ -565,7 +565,7 @@ export const faqGroups: FaqGroup[] = [
       },
       {
         q: "What if a player cancels?",
-        a: "They can cancel up to your cut-off time, and you settle any refund. A confirmed booking’s fee still counts.",
+        a: "Until they pay, they can cancel online and nothing is billed. Then they ask you to move or cancel it.",
       },
       {
         q: "Can I cancel or move a booking?",
