@@ -27,6 +27,8 @@ export type SnapshotGame = {
   scoreB?: number
   /** v2 only: a Winner only game's winning team. */
   winner?: 'A' | 'B'
+  /** T10.2: when a playing game went on court, epoch ms. No new `v`: an older page drops fields it doesn't know. */
+  startedAt?: number
 }
 
 export type LiveSnapshot = {
@@ -74,6 +76,7 @@ function toSnapshotGame(game: Game): SnapshotGame {
     ...(game.scoreA !== undefined ? { scoreA: game.scoreA } : {}),
     ...(game.scoreB !== undefined ? { scoreB: game.scoreB } : {}),
     ...(game.winner !== undefined ? { winner: game.winner } : {}),
+    ...(game.status === 'playing' && game.startedAt !== undefined ? { startedAt: game.startedAt } : {}),
   }
 }
 
@@ -114,6 +117,7 @@ export function sessionFromSnapshot(snapshot: LiveSnapshot): Session {
       ...(g.scoreA !== undefined ? { scoreA: g.scoreA } : {}),
       ...(g.scoreB !== undefined ? { scoreB: g.scoreB } : {}),
       ...(g.winner !== undefined ? { winner: g.winner } : {}),
+      ...(g.startedAt !== undefined ? { startedAt: g.startedAt } : {}),
     })),
     ...(snapshot.scoring === 'winner' ? { scoring: 'winner' as const } : {}),
   }
@@ -171,12 +175,13 @@ export function readSnapshot(value: unknown): LiveSnapshot | null {
     const teamA = teamOf(g.teamA)
     const teamB = teamOf(g.teamB)
     if (!teamA || !teamB || !oneOf(GAME_STATUSES, g.status)) return null
-    const { scoreA, scoreB, winner } = g
+    const { scoreA, scoreB, winner, startedAt } = g
     if (scoreA !== undefined && !isInt(scoreA, 0, MAX_SCORE)) return null
     if (scoreB !== undefined && !isInt(scoreB, 0, MAX_SCORE)) return null
     // Winner only: a scored game names its winner and has no scores; nothing else has a winner.
     if (winnerOnly && g.status === 'scored' && (!(winner === 'A' || winner === 'B') || scoreA !== undefined || scoreB !== undefined)) return null
     if ((!winnerOnly || g.status !== 'scored') && winner !== undefined) return null
+    if (startedAt !== undefined && (g.status !== 'playing' || !isInt(startedAt, 0, Number.MAX_SAFE_INTEGER))) return null
     games.push({
       id: g.id,
       court: g.court,
@@ -186,6 +191,7 @@ export function readSnapshot(value: unknown): LiveSnapshot | null {
       ...(scoreA !== undefined ? { scoreA } : {}),
       ...(scoreB !== undefined ? { scoreB } : {}),
       ...(winner === 'A' || winner === 'B' ? { winner } : {}),
+      ...(startedAt !== undefined ? { startedAt } : {}),
     })
   }
 

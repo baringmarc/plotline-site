@@ -43,6 +43,7 @@ import { GoLivePanel } from './live/GoLivePanel'
 import { HANDOFF_QUERY, parseHandoff, venueLogoUrl } from './live/handoff'
 import { LIVE_KEY_STORAGE_KEY, loadLiveKey } from './live/liveKey'
 import { useLiveStack } from './live/useLiveStack'
+import { pushStep } from './undo'
 import { announce, callOutText, canSpeak, requestWakeLock, swapText } from './voice'
 import { courtTone, teamStreak } from './tvInfo'
 import type { FixedMatch, Game, Player, Session, Team } from './types'
@@ -52,6 +53,8 @@ const { board, end, ended: endedCopy, venueCta, voice, tv, handoff: handoffCopy 
 /** `/paddle-stack`: a free open-play queue on one device (SPEC §4 "Paddle Stack rules"). */
 export function StackPage() {
   const [state, setState] = useState<StackState | null>(() => loadStack())
+  /** Earlier sessions the board can go back to (T10.2): in memory only, latest last. */
+  const [steps, setSteps] = useState<Session[]>([])
   const [storageFailed, setStorageFailed] = useState(false)
   const [speakable] = useState(() => canSpeak())
   const [voiceOn, setVoiceOn] = useState(() => speakable && loadVoicePref())
@@ -122,6 +125,11 @@ export function StackPage() {
         if (cameIn.length) announce(swapText(g.court, cameIn.map(nameOf), before.filter((id) => !after.includes(id)).map(nameOf)))
       }
     }
+    apply(next)
+  }
+
+  /** Shows, saves and publishes a new state. */
+  const apply = (next: StackState) => {
     setState(next)
     if (!saveStack(next)) setStorageFailed(true)
     // Every change goes to the live stack (if this device has one); the final board is published as the end.
@@ -172,7 +180,11 @@ export function StackPage() {
       const loaded = loadStack()
       const filled = newGames(current.current, loaded)
       if (filled.length) setNowOn(filled[filled.length - 1].court)
+      // The other window went back a change (T10.2): no court was just called.
+      else if ((loaded?.session.games.length ?? 0) < (current.current?.session.games.length ?? 0)) setNowOn(null)
       setState(loaded)
+      // Going back would drop the other window's change.
+      setSteps([])
     }
     window.addEventListener('storage', onStorage)
     return () => window.removeEventListener('storage', onStorage)
@@ -194,20 +206,36 @@ export function StackPage() {
     }
   }, [tvWindowBoard])
   /** Runs an engine action, then refills the courts. Refused actions leave the session as it was. */
-  const act = (fn: (s: Session) => Session) => {
+  const act = (fn: (s: Session, now: number) => Session) => {
     if (!state) return
     let next: Session
+    const now = Date.now()
     try {
-      next = fillCourts(fn(state.session))
+      next = fillCourts(fn(state.session, now), now)
     } catch (err) {
       if (err instanceof StackError) return
       throw err
     }
+    setSteps((s) => pushStep(s, state.session, next))
     commit({ ...state, session: next })
+  }
+  /** Goes back one change (T10.2). It's a change like any other (saved, published), but nothing is called out. */
+  const undo = () => {
+    const before = steps[steps.length - 1]
+    if (!state || !before) return
+    setSteps(steps.slice(0, -1))
+    setNowOn(null)
+    apply({ ...state, session: before })
+  }
+  /** Starts a session (or a venue's): the courts fill now, and there is nothing to undo yet. */
+  const begin = (session: Session) => {
+    setSteps([])
+    commit({ session: fillCourts(session, Date.now()), ended: false })
   }
   const reset = () => {
     live.forget()
     clearStack()
+    setSteps([])
     setState(null)
   }
 
@@ -221,7 +249,7 @@ export function StackPage() {
     })
     setHandoffNote(null)
     setAsking(null)
-    commit({ session: fillCourts(createSession({ format: 'fair', courts: view.courts, title: view.title })), ended: false })
+    begin(createSession({ format: 'fair', courts: view.courts, title: view.title }))
   }
 
   // A hand-off link from a venue (T6.3). The secret leaves the address bar at once, whatever the outcome; this runs
@@ -273,7 +301,7 @@ export function StackPage() {
           {paddleStack.storageNote}
         </p>
       )}
-      {!state && <StartForm onStart={(session) => commit({ session: fillCourts(session), ended: false })} />}
+      {!state && <StartForm onStart={begin} />}
       {state && !state.ended && tvOpen && (
         <TvBoard
           session={state.session}
@@ -342,7 +370,11 @@ export function StackPage() {
         <Board
           session={state.session}
           act={act}
-          onEnd={() => commit({ ...state, ended: true })}
+          onUndo={steps.length > 0 ? undo : undefined}
+          onEnd={() => {
+            setSteps([])
+            commit({ ...state, ended: true })
+          }}
           onRestart={() => {
             if (window.confirm(paddleStack.restartConfirm)) reset()
           }}
@@ -411,7 +443,9 @@ function Guide() {
 
 interface BoardProps {
   session: Session
-  act: (fn: (s: Session) => Session) => void
+  act: (fn: (s: Session, now: number) => Session) => void
+  /** Goes back one change (T10.2); undefined when there is nothing to undo. */
+  onUndo: (() => void) | undefined
   onEnd: () => void
   onRestart: () => void
 }
@@ -458,7 +492,7 @@ function lineEntries(session: Session): LineEntry[] {
   return out
 }
 
-function Board({ session, act, onEnd, onRestart }: BoardProps) {
+function Board({ session, act, onUndo, onEnd, onRestart }: BoardProps) {
   const [confirming, setConfirming] = useState(false)
   const [settingMatch, setSettingMatch] = useState(false)
   const [adding, setAdding] = useState('')
@@ -535,6 +569,11 @@ function Board({ session, act, onEnd, onRestart }: BoardProps) {
   return (
     <>
       {session.title && <h2 className="stack-title">{session.title}</h2>}
+      <div className="stack-undo">
+        <button type="button" className="chipbtn" disabled={!onUndo} onClick={onUndo}>
+          {board.undo}
+        </button>
+      </div>
       <div className="stack-courts">
         {Array.from({ length: session.courts }, (_, i) => i + 1).map((n) => (
           <Court
@@ -755,7 +794,7 @@ interface CourtProps {
   closing: boolean
   /** T9.5: for the Replace dialog (who's waiting, locked pairs). */
   session: Session
-  act: (fn: (s: Session) => Session) => void
+  act: (fn: (s: Session, now: number) => Session) => void
 }
 
 const SCORE = /^\d{1,2}$/
@@ -797,6 +836,13 @@ function Court({ number, game, nameOf, streakOf, winnerOnly, closing, session, a
     setB('')
     setError('')
   }
+  // Another game on this court (a result, or an undo; T10.2): a half-typed score or a replacement was for the last one.
+  const [shownGame, setShownGame] = useState(game?.id)
+  if (shownGame !== game?.id) {
+    setShownGame(game?.id)
+    close()
+    setReplacing(null)
+  }
 
   const save = (e: FormEvent) => {
     e.preventDefault()
@@ -814,7 +860,7 @@ function Court({ number, game, nameOf, streakOf, winnerOnly, closing, session, a
       setError(board.lowScore)
       return
     }
-    act((s) => recordScore(s, game.id, sa, sb))
+    act((s, now) => recordScore(s, game.id, sa, sb, now))
     close()
   }
 
@@ -898,10 +944,10 @@ function Court({ number, game, nameOf, streakOf, winnerOnly, closing, session, a
             <div className="stack-court-actions">
               {winnerOnly ? (
                 <>
-                  <button type="button" className="btn main" onClick={() => act((s) => recordWinner(s, game.id, 'A'))}>
+                  <button type="button" className="btn main" onClick={() => act((s, now) => recordWinner(s, game.id, 'A', now))}>
                     {board.teamWon(team(game.teamA))}
                   </button>
-                  <button type="button" className="btn main" onClick={() => act((s) => recordWinner(s, game.id, 'B'))}>
+                  <button type="button" className="btn main" onClick={() => act((s, now) => recordWinner(s, game.id, 'B', now))}>
                     {board.teamWon(team(game.teamB))}
                   </button>
                 </>

@@ -88,7 +88,7 @@ export const terms = (supportEmail: string): LegalPage => ({
 
 export const privacy = (supportEmail: string): LegalPage => ({
   title: 'Privacy notice',
-  updated: 'November 2026',
+  updated: 'December 2026',
   intro: `This notice covers this website (plotline.fit), its two forms (the contact form and the review form) and Paddle Stack’s Go live, which shares a stack with players. It follows the Philippine Data Privacy Act of 2012. The personal information controller is ${provider}. Questions or requests: ${supportEmail}.`,
   sections: [
     {
@@ -127,7 +127,7 @@ export const privacy = (supportEmail: string): LegalPage => ({
       title: 'Live Paddle Stacks',
       paragraphs: [
         'Paddle Stack keeps a stack on the organizer’s device. Nothing is sent to us unless the organizer taps Go live, or a venue opens a stack from its Plotline admin.',
-        'A live stack holds its title, the courts, the player names the organizer typed in, the games and their scores. It holds no levels, emails or phone numbers. Anyone with the stack’s link or QR code can see it.',
+        'A live stack holds its title, the courts, the player names the organizer typed in, the games and their scores, and when each game on court started. It holds no levels, emails or phone numbers. Anyone with the stack’s link or QR code can see it.',
         'Player names in a live stack are stored on Plotline’s servers in Singapore (Supabase) until up to 3 days after its last change, then deleted. Ending the session doesn’t delete it sooner. Go live uses Cloudflare Turnstile, like the forms.',
       ],
     },

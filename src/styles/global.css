@@ -766,6 +766,9 @@ form.formcard > .btn { align-self: flex-start; }
 .stack-out > p { margin: 0 0 6px; font-weight: 700; font-size: 14px; color: var(--text-soft); }
 .chipbtn { font: inherit; font-size: 14px; font-weight: 700; min-height: 40px; padding: 8px 14px; border-radius: 999px; border: 1.5px solid var(--line); background: transparent; color: var(--text); cursor: pointer; }
 .chipbtn:hover { border-color: var(--text); }
+.chipbtn:disabled { opacity: 0.5; cursor: default; border-color: var(--line); }
+/* T10.2: Undo, above the courts until T10.3a gives it its place. */
+.stack-undo { display: flex; margin: 0 0 14px; }
 .stack-add { margin-top: 14px; display: flex; flex-direction: column; gap: 6px; max-width: 480px; }
 .stack-add div { display: flex; gap: 8px; }
 .stack-add .btn { padding: 10px 18px; }

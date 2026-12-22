@@ -63,8 +63,10 @@ const PLAYS: readonly Play[] = ['singles', 'doubles']
 export const SCORINGS: readonly Scoring[] = ['points', 'winner']
 /** Version 2's session-wide teams choice (T8.3–T8.8), read only to load old saves. */
 const V2_TEAMS = ['open', 'fixed']
-const SESSION_VERSION = 5
-/** Version 4 (T9.3–T9.5): today's fields without fixed matches. */
+const SESSION_VERSION = 6
+/** Version 5 (T9.6–T10.1): today's fields without start times. */
+const V5 = 5
+/** Version 4 (T9.3–T9.5): version 5's fields without fixed matches. */
 const V4 = 4
 
 /** A player to add: a name, or a name with a skill level. */
@@ -657,15 +659,28 @@ function closeIfDone(s: Session) {
   }
 }
 
-export function fillCourts(session: Session): Session {
+/** Notes when the games this action put on court went on (T10.2): those from index `from` on, if the time is known. */
+const stampStarts = (s: Session, from: number, now: number | undefined) => {
+  if (now === undefined) return
+  for (const g of s.games.slice(from)) g.startedAt = now
+}
+
+/** Fills the free courts by the format's rule. `now` (epoch ms) is kept as the new games' start time (T10.2). */
+export function fillCourts(session: Session, now?: number): Session {
   const s = clone(session)
+  fillFree(s)
+  stampStarts(s, session.games.length, now)
+  return s
+}
+
+function fillFree(s: Session) {
   if (s.format === 'americano') {
     startAmericanoRound(s)
-    return s
+    return
   }
   if (s.format === 'mexicano') {
     startMexicanoRound(s)
-    return s
+    return
   }
   const n = perCourt(s)
   for (const court of freeCourts(s)) {
@@ -695,7 +710,6 @@ export function fillCourts(session: Session): Session {
       if (picked.length === 4 && cameOn(s, g).some((id, i) => id !== stood[i])) g.order = stood
     }
   }
-  return s
 }
 
 const findPlaying = (s: Session, gameId: string): Game => {
@@ -707,7 +721,7 @@ const findPlaying = (s: Session, gameId: string): Game => {
 
 const validScore = (n: number) => Number.isInteger(n) && n >= 0 && n <= MAX_SCORE
 
-export function recordScore(session: Session, gameId: string, scoreA: number, scoreB: number): Session {
+export function recordScore(session: Session, gameId: string, scoreA: number, scoreB: number, now?: number): Session {
   const s = clone(session)
   const g = findPlaying(s, gameId)
   if (scoringOf(s) !== 'points') throw new StackError('bad-scoring', 'This session records the winner only')
@@ -718,11 +732,13 @@ export function recordScore(session: Session, gameId: string, scoreA: number, sc
   g.scoreA = scoreA
   g.scoreB = scoreB
   afterGame(s, g)
+  // Winners stay puts the next game on at once.
+  stampStarts(s, session.games.length, now)
   return s
 }
 
 /** A Winner only session's result (T9.3): team A or B won; then the same moves as a scored game. */
-export function recordWinner(session: Session, gameId: string, winner: 'A' | 'B'): Session {
+export function recordWinner(session: Session, gameId: string, winner: 'A' | 'B', now?: number): Session {
   const s = clone(session)
   const g = findPlaying(s, gameId)
   if (scoringOf(s) !== 'winner') throw new StackError('bad-scoring', 'This session records scores')
@@ -730,6 +746,7 @@ export function recordWinner(session: Session, gameId: string, winner: 'A' | 'B'
   g.status = 'scored'
   g.winner = winner
   afterGame(s, g)
+  stampStarts(s, session.games.length, now)
   return s
 }
 
@@ -1165,7 +1182,7 @@ export function deserialize(json: string): Session | null {
   }
   if (!isObj(data) || !isObj(data.session)) return null
   // Fixed matches came with version 5 (T9.6): an older save never holds them.
-  if (data.version !== SESSION_VERSION && 'matches' in data.session) return null
+  if (data.version !== V5 && data.version !== SESSION_VERSION && 'matches' in data.session) return null
   let s: Record<string, unknown>
   /** Version 2 with fixed pairs: every player is paired and every team is a pair. */
   let v2Fixed = false
@@ -1182,7 +1199,7 @@ export function deserialize(json: string): Session | null {
   } else if (data.version === 3) {
     if ('teams' in data.session || 'scoring' in data.session) return null
     s = data.session
-  } else if (data.version === V4 || data.version === SESSION_VERSION) {
+  } else if (data.version === V4 || data.version === V5 || data.version === SESSION_VERSION) {
     if ('teams' in data.session) return null
     const { scoring, ...rest } = data.session
     if (scoring !== undefined && !SCORINGS.includes(scoring as Scoring)) return null
@@ -1259,7 +1276,7 @@ export function deserialize(json: string): Session | null {
   // T9.5: who left a game mid-play, from version 4: unique known players not in its teams.
   const replacedOk = (g: Record<string, unknown>) =>
     g.replaced === undefined ||
-    ((data.version === V4 || data.version === SESSION_VERSION) &&
+    ((data.version === V4 || data.version === V5 || data.version === SESSION_VERSION) &&
       Array.isArray(g.replaced) &&
       g.replaced.length > 0 &&
       g.replaced.every((id) => isStr(id) && byId.has(id) && !(g.teamA as string[]).includes(id) && !(g.teamB as string[]).includes(id)) &&
@@ -1267,12 +1284,15 @@ export function deserialize(json: string): Session | null {
   // T10.1: the order four solos stood in line, from version 5: exactly the game's four players.
   const orderOk = (g: Record<string, unknown>) =>
     g.order === undefined ||
-    (data.version === SESSION_VERSION &&
+    ((data.version === V5 || data.version === SESSION_VERSION) &&
       perSide === 2 &&
       Array.isArray(g.order) &&
       g.order.length === 4 &&
       new Set(g.order).size === 4 &&
       [...(g.teamA as string[]), ...(g.teamB as string[])].every((id) => (g.order as unknown[]).includes(id)))
+  // T10.2: when a game went on court, from version 6: epoch ms.
+  const startedOk = (g: Record<string, unknown>) =>
+    g.startedAt === undefined || (data.version === SESSION_VERSION && Number.isSafeInteger(g.startedAt) && (g.startedAt as number) >= 0)
   const gamesOk = s.games.every(
     (g) =>
       isObj(g) &&
@@ -1288,6 +1308,7 @@ export function deserialize(json: string): Session | null {
       scoresOk(g) &&
       replacedOk(g) &&
       orderOk(g) &&
+      startedOk(g) &&
       pairsTogether(g),
   )
   if (!gamesOk) return null
@@ -1295,7 +1316,7 @@ export function deserialize(json: string): Session | null {
   // T9.4: a closing mark only from version 4, only as true, and only while the last court (of 2+) has a game on it.
   if ('closing' in s) {
     const lastBusy = (s.games as Game[]).some((g) => g.status === 'playing' && g.court === courts)
-    if ((data.version !== V4 && data.version !== SESSION_VERSION) || s.closing !== true || courts < 2 || !lastBusy) return null
+    if ((data.version !== V4 && data.version !== V5 && data.version !== SESSION_VERSION) || s.closing !== true || courts < 2 || !lastBusy) return null
   }
   if ('matches' in s && !matchesOk(s.matches, s.format as Format, perSide, byId, line as string[])) return null
   return clone(s as unknown as Session)

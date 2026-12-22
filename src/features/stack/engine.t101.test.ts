@@ -7,7 +7,7 @@
 // player's spot going to whoever came in. Pairs, fixed matches and singles are unchanged.
 //
 // Plan names: `Game.order?: string[]` (the four player ids as they stood in line), set only when that isn't A1, B1, A2,
-// B2; saved in version 5 only; not in the live snapshot.
+// B2; saved from version 5 (versions 5 and 6 since T10.2); not in the live snapshot.
 //
 // A playing game's partners also count, but the engine can't show it: both would have to be waiting at the same time.
 import { describe, expect, it } from 'vitest'
@@ -490,7 +490,7 @@ describe('turns played per player are the same as before the change', () => {
 
 // ---------- saving ----------
 
-describe('saving a game\'s order (SPEC §4 "Saving": version 5 only)', () => {
+describe('saving a game\'s order (SPEC §4 "Saving": versions 5 and 6)', () => {
   type Save = { version: number; session: Record<string, unknown> & { games: Record<string, unknown>[] } }
   const edit = (s: Session, change: (d: Save) => void) => {
     const d = JSON.parse(serialize(s)) as Save
@@ -499,10 +499,10 @@ describe('saving a game\'s order (SPEC §4 "Saving": version 5 only)', () => {
   }
   const last = (d: Save) => d.session.games[d.session.games.length - 1]
 
-  it('is written in version 5 and loads back equal; both sessions carry on the same', () => {
+  it('is written in version 6 (T10.2) and loads back equal; both sessions carry on the same', () => {
     const s = reordered()
     const d = JSON.parse(serialize(s)) as Save
-    expect(d.version).toBe(5)
+    expect(d.version).toBe(6)
     expect(last(d).order).toEqual(['Ana', 'Ben', 'Cy', 'Dee'].map((n) => idOf(s, n)))
     let a = deserialize(serialize(s))!
     expect(a).toEqual(s)
@@ -513,6 +513,12 @@ describe('saving a game\'s order (SPEC §4 "Saving": version 5 only)', () => {
       expect(a).toEqual(b)
       expect(deserialize(serialize(a))).toEqual(a)
     }
+  })
+
+  it('a version 5 save with an order still loads, the order kept (T10.2)', () => {
+    const s = reordered()
+    expect(onCourt(s)).toHaveProperty('order')
+    expect(edit(s, (d) => (d.version = 5))).toEqual(s)
   })
 
   it('loads after a replacement and after a removal', () => {

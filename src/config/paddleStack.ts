@@ -122,6 +122,8 @@ export const paddleStack = {
     /** T9.3: a Winner only court's result button, one per team. */
     teamWon: (team: string) => `${team} won`,
     skipScore: "Skip score",
+    /** T10.2: goes back one change. */
+    undo: "Undo",
     saveScore: "Save score",
     cancel: "Cancel",
     scoreFor: "Score for",

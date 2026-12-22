@@ -23,7 +23,7 @@
 // Not fixed by the plan, so not asserted: the order of the members inside their block in the line, and the order of a
 // locked pair's partners inside a team (compared as sets). Also left open (SPEC doesn't settle it): a match with fewer
 // than a court's worth of players ahead of it; every "ahead play first" case here has exactly a court's worth ahead.
-// Older tests that asserted save version 4 now assert 5 (T9.6), and "unknown version" cases use 6.
+// Since T10.2 saves are written as version 6 (5 is still read, matches included), and "unknown version" cases use 7.
 import { describe, expect, it } from 'vitest'
 import {
   StackError,
@@ -635,7 +635,7 @@ describe('replacing a player on court and a fixed match', () => {
 
 // ---------- saving ----------
 
-describe('saving: version 5 with fixed matches (version 4 loads with none)', () => {
+describe('saving: fixed matches, read from version 5 (version 4 loads with none; written as version 6 since T10.2)', () => {
   /** Fair, 1 court: a waiting match with a locked pair, and a second match behind it. */
   const twoMatches = () => {
     let s = fillCourts(createSession({ format: 'fair', courts: 1, names: NAMES.slice(0, 16), locks: [['Ida', 'Jo']] }))
@@ -646,16 +646,16 @@ describe('saving: version 5 with fixed matches (version 4 loads with none)', () 
   const saveOf = (s: Session) => JSON.parse(serialize(s)) as { version: number; session: Record<string, unknown> & { matches?: { teamA: string[]; teamB: string[] }[] } }
   const load = (d: unknown) => deserialize(JSON.stringify(d))
 
-  it('serialize writes version 5, with the matches when there are some and no matches field otherwise', () => {
+  it('serialize writes version 6 (T10.2), with the matches when there are some and no matches field otherwise', () => {
     const d = saveOf(twoMatches())
-    expect(d.version).toBe(5)
+    expect(d.version).toBe(6)
     expect(d.session.matches).toHaveLength(2)
     const none = saveOf(fourteen())
-    expect(none.version).toBe(5)
+    expect(none.version).toBe(6)
     expect('matches' in none.session).toBe(false)
   })
 
-  it('version 5 round trip: the matches load back equal, and both sessions carry on the same', () => {
+  it('round trip: the matches load back equal, and both sessions carry on the same', () => {
     const s = twoMatches()
     const back = deserialize(serialize(s))
     expect(back).toEqual(s)
@@ -672,14 +672,14 @@ describe('saving: version 5 with fixed matches (version 4 loads with none)', () 
     ])
   })
 
-  it('a version 4 save loads with no fixed matches and is saved again as version 5', () => {
+  it('a version 4 save loads with no fixed matches and is saved again as version 6', () => {
     const s = fourteen()
     const v4 = saveOf(s)
     v4.version = 4
     const back = load(v4)
     expect(back).toEqual(s)
     expect(back!.matches).toBeUndefined()
-    expect(saveOf(back!).version).toBe(5)
+    expect(saveOf(back!).version).toBe(6)
   })
 
   it('a version 4 save with a matches field is refused (version 4 had none)', () => {
@@ -688,7 +688,7 @@ describe('saving: version 5 with fixed matches (version 4 loads with none)', () 
     expect(load(d)).toBeNull()
   })
 
-  it('accepts the untouched version 5 save', () => {
+  it('accepts the untouched save', () => {
     expect(load(saveOf(twoMatches()))).not.toBeNull()
   })
 
