@@ -40,6 +40,8 @@ export interface Game {
   winner?: 'A' | 'B'
   /** T9.5: the players who left this game mid-play, in the order they left; absent when nobody did. */
   replaced?: string[]
+  /** T10.1: four solos as they stood in line, when that isn't A1, B1, A2, B2; they go back in this order. */
+  order?: string[]
 }
 
 /** T9.6: a fixed match waiting its turn: the teams as the organizer picked them (a locked pair is one team). */

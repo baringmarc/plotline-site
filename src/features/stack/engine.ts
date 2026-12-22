@@ -84,6 +84,7 @@ const clone = (s: Session): Session => ({
     teamA: [...g.teamA] as Team,
     teamB: [...g.teamB] as Team,
     ...(g.replaced ? { replaced: [...g.replaced] } : {}),
+    ...(g.order ? { order: [...g.order] } : {}),
   })),
   ...(s.scoring === 'winner' ? { scoring: 'winner' as const } : {}),
   ...(s.closing === true ? { closing: true as const } : {}),
@@ -136,10 +137,12 @@ const teamSides = (s: Session, team: Team): string[][] =>
   team.length === 2 && lockedTogether(s, team[0], team[1]!) ? [[...team]] : team.map((id) => [id])
 
 /**
- * The players in the order they came on: sides alternating between the teams, team A's first (A1, B1, A2, B2;
- * a locked pair is one side, its partners kept together, so partners stay next to each other in the line).
+ * The players in the order they came on: the game's `order` if it has one (T10.1), else sides alternating between the
+ * teams, team A's first (A1, B1, A2, B2; a locked pair is one side, its partners kept together, so partners stay next
+ * to each other in the line).
  */
 const cameOn = (s: Session, g: Game): string[] => {
+  if (g.order) return [...g.order]
   const a = teamSides(s, g.teamA)
   const b = teamSides(s, g.teamB)
   const out: string[] = []
@@ -189,20 +192,34 @@ const startTeams = (s: Session, court: number, teamA: Team, teamB: Team) => {
   setStatus(s, ids, 'playing')
 }
 
+/** How many of the session's games these two have been partners in; cancelled games don't count. */
+const timesPartnered = (s: Session, a: string, b: string) =>
+  s.games.filter((g) => g.status !== 'cancelled' && [g.teamA, g.teamB].some((t) => t.includes(a) && t.includes(b))).length
+
+/**
+ * Splits four solos (front of the line first) so the partners have played together the fewest times this session
+ * (T10.1; SPEC §4 "Fair rotation"). Ties go to 1 & 3 against 2 & 4, then 1 & 4 against 2 & 3, then 1 & 2 against 3 & 4.
+ */
+const splitSolos = (s: Session, [a, b, c, d]: string[]): [Team, Team] => {
+  const splits: [[string, string], [string, string]][] = [
+    [[a, c], [b, d]],
+    [[a, d], [b, c]],
+    [[a, b], [c, d]],
+  ]
+  const repeats = splits.map(([t, u]) => timesPartnered(s, ...t) + timesPartnered(s, ...u))
+  return splits[repeats.indexOf(Math.min(...repeats))]
+}
+
 /**
  * Teams up the sides taken for a court (front of the line first): singles 1 against 2; two pairs play each other;
- * a pair plays the two solos; four solos play 1 & 3 against 2 & 4. Team A holds the side that came first.
+ * a pair plays the two solos; four solos are split by `splitSolos`. Team A holds the side that came first.
  */
-const teamUp = (sides: string[][]): [Team, Team] => {
+const teamUp = (s: Session, sides: string[][]): [Team, Team] => {
   if (sides.length === 2) return [sides[0] as Team, sides[1] as Team]
   const pair = sides.find((x) => x.length === 2)
   const solos = sides.filter((x) => x.length === 1).map((x) => x[0])
   if (pair) return sides[0] === pair ? [pair as Team, solos as Team] : [solos as Team, pair as Team]
-  const [a, b, c, d] = solos
-  return [
-    [a, c],
-    [b, d],
-  ]
+  return splitSolos(s, solos)
 }
 
 const toBack = (s: Session, ids: string[]) => {
@@ -530,6 +547,7 @@ export function replacePlayer(session: Session, gameId: string, outId: string, i
   const next = [...g[team]] as string[]
   spots.forEach((spot, i) => (next[spot] = coming[i]))
   g[team] = next as Team
+  if (g.order) g.order = g.order.map((id) => (out.includes(id) ? coming[out.indexOf(id)] : id))
   s.line = s.line.filter((id) => !coming.includes(id))
   setStatus(s, coming, 'playing')
   if (to === 'front') toFront(s, out)
@@ -669,7 +687,13 @@ export function fillCourts(session: Session): Session {
     if (match) {
       dropMatches(s, [match])
       startTeams(s, court, [...match.teamA] as Team, [...match.teamB] as Team)
-    } else startTeams(s, court, ...teamUp(picked))
+    } else {
+      startTeams(s, court, ...teamUp(s, picked))
+      // Four solos go back as they stood in line, whatever the split, so it never changes who plays next (T10.1).
+      const g = s.games[s.games.length - 1]
+      const stood = picked.flat()
+      if (picked.length === 4 && cameOn(s, g).some((id, i) => id !== stood[i])) g.order = stood
+    }
   }
   return s
 }
@@ -1240,6 +1264,15 @@ export function deserialize(json: string): Session | null {
       g.replaced.length > 0 &&
       g.replaced.every((id) => isStr(id) && byId.has(id) && !(g.teamA as string[]).includes(id) && !(g.teamB as string[]).includes(id)) &&
       new Set(g.replaced).size === g.replaced.length)
+  // T10.1: the order four solos stood in line, from version 5: exactly the game's four players.
+  const orderOk = (g: Record<string, unknown>) =>
+    g.order === undefined ||
+    (data.version === SESSION_VERSION &&
+      perSide === 2 &&
+      Array.isArray(g.order) &&
+      g.order.length === 4 &&
+      new Set(g.order).size === 4 &&
+      [...(g.teamA as string[]), ...(g.teamB as string[])].every((id) => (g.order as unknown[]).includes(id)))
   const gamesOk = s.games.every(
     (g) =>
       isObj(g) &&
@@ -1254,6 +1287,7 @@ export function deserialize(json: string): Session | null {
       GAME_STATUSES.includes(g.status as string) &&
       scoresOk(g) &&
       replacedOk(g) &&
+      orderOk(g) &&
       pairsTogether(g),
   )
   if (!gamesOk) return null

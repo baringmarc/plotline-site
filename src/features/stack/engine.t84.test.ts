@@ -2,7 +2,8 @@
 // "Paddle Stack rules": Formats, Combinations, Sides, Filling courts, Mexicano, Skill groups, Winners vs Losers;
 // plan gate (user, 2026-11-18): Mexicano runs in rounds; Round Robin, Skill groups and Winners vs Losers are
 // continuous; Winners vs Losers with a short pool takes the longest waiting from both pools; groups are built from the
-// side waiting longest and keep line order on court, 1 & 3 against 2 & 4). Round Robin: engine.t84.roundrobin.test.ts.
+// side waiting longest and keep line order on court). Since T10.1 (user, 2026-12-23) four solos are split by the partner
+// rule: the least-repeated partners, ties to 1 & 3 against 2 & 4. Round Robin: engine.t84.roundrobin.test.ts.
 //
 // Names the tests rely on (the plan's):
 // - types: `Format` gains 'round-robin' | 'mexicano' | 'skill-groups' | 'winners-losers';
@@ -13,7 +14,7 @@
 // `names`); it must play as fixed pairs did. Mixed solos and pairs: engine.t89.test.ts.
 //
 // Team order: a team is compared as a set of players (which player is listed first inside a team is not a rule);
-// which team is A is checked where SPEC names it (Mexicano: 1 & 4 is team A; groups: 1 & 3 is team A).
+// which team is A is checked where SPEC names it (Mexicano: 1 & 4 is team A; groups: the team with the first in line).
 import { describe, expect, it } from 'vitest'
 import {
   StackError,
@@ -201,10 +202,27 @@ function poolOf(s: Session, side: string[]): 'W' | 'L' | undefined {
 }
 
 /**
+ * SPEC "Fair rotation", the partner rule (T10.1; user, 2026-12-23): four solos, in line order, split the way whose
+ * partners have played together the fewest times (both teams summed; cancelled games don't count); ties go to 1 & 3
+ * against 2 & 4, then 1 & 4 against 2 & 3, then 1 & 2 against 3 & 4.
+ */
+function partnerSplit(games: Game[], [p1, p2, p3, p4]: string[]): [string[], string[]] {
+  const together = (a: string, b: string) =>
+    games.filter((g) => g.status !== 'cancelled' && [g.teamA, g.teamB].some((t) => (t as string[]).includes(a) && (t as string[]).includes(b))).length
+  const splits: [string[], string[]][] = [
+    [[p1, p3], [p2, p4]],
+    [[p1, p4], [p2, p3]],
+    [[p1, p2], [p3, p4]],
+  ]
+  const costs = splits.map(([a, b]) => together(a[0], a[1]) + together(b[0], b[1]))
+  return splits[costs.indexOf(Math.min(...costs))]
+}
+
+/**
  * SPEC's group rule (Skill groups; Winners vs Losers with the pool in place of the level): walking the line from
  * the side waiting longest, take each side whose key matches the group's, or that has none, until the court is
  * full; the group's key is the first key taken. If the line can't fill a group that way, take the sides at the front
- * of the line. Players keep line order on court: 1 & 3 against 2 & 4 (pairs: pair against pair; singles 1 against 2).
+ * of the line. Four solos are split by the partner rule (T10.1; pairs: pair against pair; singles 1 against 2).
  */
 function expectedGroups<K>(s: Session, keyOf: (side: string[]) => K | undefined): Expected[] {
   const sideSize = allPaired(s) ? 2 : 1
@@ -226,7 +244,7 @@ function expectedGroups<K>(s: Session, keyOf: (side: string[]) => K | undefined)
     if (taken.length < need) taken = sides.slice(0, need)
     const p = taken.flat()
     const [a, b] =
-      s.play === 'singles' ? [[p[0]], [p[1]]] : sideSize === 2 ? [taken[0], taken[1]] : [[p[0], p[2]], [p[1], p[3]]]
+      s.play === 'singles' ? [[p[0]], [p[1]]] : sideSize === 2 ? [taken[0], taken[1]] : partnerSplit(s.games, p)
     out.push({ court, a, b })
     sides = sides.filter((x) => !taken.includes(x))
   }
@@ -677,9 +695,10 @@ describe('Winners vs Losers: pools (T8.4)', () => {
     let s = fillCourts(make('winners-losers', 5, { courts: 1 }))
     s = recordScore(s, onCourt(s, 1).id, 11, 2)
     // Eli (none), Ana (W), Cy (W) — only 3 in the winners' pool, so the front 4 go on: Eli, Ana, Ben, Cy.
+    // Ana & Cy were partners already, so Eli & Cy play Ana & Ben (T10.1).
     s = fillCourts(s)
-    expect(named(s, onCourt(s, 1).teamA)).toBe('Ben|Eli')
-    expect(named(s, onCourt(s, 1).teamB)).toBe('Ana|Cy')
+    expect(named(s, onCourt(s, 1).teamA)).toBe('Cy|Eli')
+    expect(named(s, onCourt(s, 1).teamB)).toBe('Ana|Ben')
     expect(s.line).toEqual(ids(s, 'Dee'))
   })
 

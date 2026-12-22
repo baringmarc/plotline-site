@@ -59,7 +59,7 @@ export const paddleStack = {
       badge: "Fair matching",
       hint: "The next in line take the court, then go to the back.",
       details:
-        "The players waiting longest take the free court: in doubles the next four, 1st and 3rd against 2nd and 4th; in singles the next two. When the game ends, everyone in it goes to the back of the line, so everyone plays about the same number of games, whoever wins.",
+        "The players waiting longest take the free court: in doubles the next four, in singles the next two. In doubles, partners change from game to game: the board teams up the players who have partnered the least. When the game ends, everyone in it goes to the back of the line, so everyone plays about the same number of games, whoever wins.",
     },
     {
       id: "americano",
@@ -433,7 +433,7 @@ export const paddleStack = {
       },
       {
         title: "Fair rotation",
-        body: "The next in line take the open court, and when their game ends they all go to the back of the line. Everyone plays about the same number of games, whoever wins.",
+        body: "The next in line take the open court, and when their game ends they all go to the back of the line. In doubles, partners change from game to game. Everyone plays about the same number of games, whoever wins.",
       },
       {
         title: "Winners stay, split up",
