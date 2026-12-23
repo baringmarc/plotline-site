@@ -42,7 +42,8 @@ export function Sheet({ title, onClose, children, role = 'dialog', fallbackFocus
     panel.current?.focus()
     return () => {
       if (opener?.isConnected && opener !== document.body) opener.focus()
-      else fallbackFocus?.()?.focus()
+      // The fallback may be well down the page: focus it without moving what's on screen.
+      else fallbackFocus?.()?.focus({ preventScroll: true })
     }
     // Once, on open: the opener and the fallback are read when the sheet opens and closes.
     // eslint-disable-next-line react-hooks/exhaustive-deps

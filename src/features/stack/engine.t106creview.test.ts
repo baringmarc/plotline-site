@@ -1,7 +1,7 @@
 // T10.6c review: the courts Americano fills together have the fewest repeat partners, then the fewest repeat opponents,
-// checked against every way to fill them.
+// checked against every way to fill them. (`addCourt` opens a court since T10.8.)
 import { describe, expect, it } from 'vitest'
-import { addPlayers, createSession, fillCourts, removePlayer, setCourts, skipGame } from './engine'
+import { addCourt, addPlayers, createSession, fillCourts, removePlayer, skipGame } from './engine'
 import type { Session, Team } from './types'
 
 const NAMES = Array.from({ length: 48 }, (_, i) => `P${i + 1}`)
@@ -85,7 +85,7 @@ describe('Americano: courts filled together (T10.6c review)', () => {
   it('answers quickly with 12 courts opened late in a long night', () => {
     let s = fillCourts(createSession({ format: 'americano', courts: 11, names: NAMES }))
     for (let turn = 0; turn < 12; turn++) s = fillCourts(endAll(s))
-    s = setCourts(s, 12)
+    s = addCourt(s)
     const before = endAll(s)
     const from = performance.now()
     s = fillCourts(before)

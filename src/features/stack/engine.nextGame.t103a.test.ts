@@ -7,7 +7,7 @@
 // Plan name: `nextGame(session): { teamA: Team; teamB: Team } | null` in `engine.ts`, read-only: "the teams of the game
 // that goes on when any court's game ends, when that's the same whichever court ends and however (either side, or no
 // score); null in … Winners stay, with too few waiting, with a free court, or with nothing on court. The closing court
-// doesn't count."
+// doesn't count." Since T10.8 (user, 2026-12-24) any court can close, several at once, and a closed one isn't free.
 //
 // The sweeps don't restate the rule: they end every game that could end, in every way it could end, and read which game
 // then starts. The engine's own tests cover that game; here `nextGame` must have said it beforehand.
@@ -16,12 +16,13 @@ import {
   addMatch,
   addPlayers,
   backInLine,
-  closeLastCourt,
+  closeCourt,
   createSession,
   fillCourts,
   matchCandidates,
   matchesOffered,
   nextGame,
+  openCourts,
   recordScore,
   recordWinner,
   skipGame,
@@ -37,8 +38,10 @@ const NAMES = [
 ]
 
 type Teams = { teamA: Team; teamB: Team }
-type How = 'A' | 'B' | 'skip'
+type How = 'A' | 'B' | 'A to 0' | 'B to 0' | 'skip'
 const HOWS: How[] = ['A', 'B', 'skip']
+/** "However" it ends (SPEC §4 "Next game") takes in the score too: in Mexicano 11–0 can order the standings, and so the teams, unlike 11–7. */
+const EVERY_END: How[] = [...HOWS, 'A to 0', 'B to 0']
 
 const idOf = (s: Session, name: string) => s.players.find((p) => p.name === name)!.id
 const team = (s: Session, list: string[]) => list.map((n) => idOf(s, n)) as Team
@@ -50,27 +53,31 @@ const perCourt = (s: Session) => (s.play === 'singles' ? 2 : 4)
 /** Ends the game on a court, then fills the free courts, as the board does. */
 function finish(s: Session, g: Game, how: How): Session {
   if (how === 'skip') return fillCourts(skipGame(s, g.id))
-  if (s.scoring === 'winner') return fillCourts(recordWinner(s, g.id, how))
-  return fillCourts(recordScore(s, g.id, how === 'A' ? 11 : 7, how === 'A' ? 7 : 11))
+  const winner = how === 'A' || how === 'A to 0' ? 'A' : 'B'
+  if (s.scoring === 'winner') return fillCourts(recordWinner(s, g.id, winner))
+  const loser = how === 'A' || how === 'B' ? 7 : 0
+  return fillCourts(recordScore(s, g.id, winner === 'A' ? 11 : loser, winner === 'A' ? loser : 11))
 }
 
 /** The same two teams, whatever order a team's two players are listed in. */
 const key = (t: Teams) => [t.teamA, t.teamB].map((x) => [...x].sort().join('+')).join(' v ')
 
-/** The courts whose end puts a new game on: every busy one but the closing one. */
-const openGames = (s: Session) => s.games.filter((g) => g.status === 'playing' && !(s.closing && g.court === s.courts))
+/** The courts whose end puts a new game on: every busy one but those closing. */
+const openGames = (s: Session) => s.games.filter((g) => g.status === 'playing' && !s.closing?.includes(g.court))
 
 /** Every game that could go on next, over each court that could end and each way it could: null where none starts. */
 function outcomes(s: Session): (Teams | null)[] {
   return openGames(s).flatMap((g) =>
-    HOWS.map((how) => {
+    EVERY_END.map((how) => {
       const started = onCourt(finish(s, g, how), g.court)
       return started ? { teamA: started.teamA, teamB: started.teamB } : null
     }),
   )
 }
 
-const freeCourt = (s: Session) => Array.from({ length: s.courts }, (_, i) => i + 1).some((c) => !onCourt(s, c))
+const freeCourt = (s: Session) => Array.from({ length: s.courts }, (_, i) => i + 1).some((c) => !s.closed?.includes(c) && !onCourt(s, c))
+/** The open courts that aren't closing: any of them can be closed while another stays (T10.8). */
+const staying = (s: Session) => openCourts(s).filter((c) => !s.closing?.includes(c))
 
 /** What the board can promise: the one game that starts in every case, or null. */
 function expected(s: Session): string | null {
@@ -147,7 +154,7 @@ function sweep(setup: Setup, seeds = 12, steps = 14) {
       else if (r < 0.32 && matchesOffered(s.format) && !locks.length && matchCandidates(s).length >= per) {
         const four = matchCandidates(s).slice(-per).flat()
         s = fillCourts(addMatch(s, four.slice(0, per / 2) as Team, four.slice(per / 2) as Team))
-      } else if (r < 0.37 && s.courts > 1 && !s.closing && onCourt(s, s.courts)) s = closeLastCourt(s)
+      } else if (r < 0.37 && staying(s).length > 1) s = closeCourt(s, pick(staying(s)))
       else {
         const busy = s.games.filter((g) => g.status === 'playing')
         if (busy.length > 0) s = finish(s, pick(busy), pick(HOWS))
@@ -191,11 +198,12 @@ describe('nextGame is the game that then starts, whichever court ends and howeve
     ['Mexicano, singles (T10.6c)', { format: 'mexicano', play: 'singles' }],
     ['Mexicano, Winner only (T10.6c)', { format: 'mexicano', scoring: 'winner' }],
   ])('%s', (_, setup) => {
-    const { known, unknown } = sweep(setup)
+    // Mexicano's teams follow the points, so its rarer cases need a longer walk.
+    const { known, unknown } = sweep(setup, setup.format === 'mexicano' ? 60 : 12)
     // Both answers came up, so the walk tested each.
     expect(known, 'games promised').toBeGreaterThan(0)
     expect(unknown, 'games not settled').toBeGreaterThan(0)
-  })
+  }, 30_000)
 })
 
 // ---------- by hand ----------
@@ -341,12 +349,32 @@ describe('nextGame is null when the line doesn’t settle it (T10.3a)', () => {
 
 describe('nextGame and a closing court (T10.3a)', () => {
   it('the closing court doesn’t count: the game is the one that starts when the other court ends', () => {
-    const s = closeLastCourt(start('fair', 2, 12))
-    expect(s.closing).toBe(true)
+    const s = closeCourt(start('fair', 2, 12), 2)
+    expect(s.closing).toEqual([2])
     expect(named(s, nextGame(s))).toEqual([['Ida', 'Kit'], ['Jo', 'Lu']])
     // And that is what starts, with court 2 still closing.
     const after = finish(s, onCourt(s, 1)!, 'B')
     const started = onCourt(after, 1)!
     expect([names(after, started.teamA), names(after, started.teamB)]).toEqual([['Ida', 'Kit'], ['Jo', 'Lu']])
+  })
+
+  it('Court 1 closing, or closed, doesn’t count either: the game is the one that starts when court 2 ends (T10.8)', () => {
+    const closing = closeCourt(start('fair', 2, 12), 1)
+    expect(named(closing, nextGame(closing))).toEqual([['Ida', 'Kit'], ['Jo', 'Lu']])
+    const closed = finish(closing, onCourt(closing, 1)!, 'A')
+    expect(closed.closed).toEqual([1])
+    // A closed court isn't a free one: the next game is still known.
+    expect(named(closed, nextGame(closed))).toEqual([['Ida', 'Kit'], ['Jo', 'Lu']])
+    const started = onCourt(finish(closed, onCourt(closed, 2)!, 'skip'), 2)!
+    expect([names(closed, started.teamA), names(closed, started.teamB)]).toEqual([['Ida', 'Kit'], ['Jo', 'Lu']])
+  })
+
+  it('two of three courts closing: only the one that stays counts (T10.8)', () => {
+    const s = closeCourt(closeCourt(start('fair', 3, 16), 1), 3)
+    expect(s.closing).toEqual([1, 3])
+    const next = nextGame(s)
+    expect(next).not.toBeNull()
+    const started = onCourt(finish(s, onCourt(s, 2)!, 'A'), 2)!
+    expect(key(next!)).toBe(key(started))
   })
 })

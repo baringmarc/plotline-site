@@ -219,14 +219,13 @@ export const paddleStack = {
     addPairFirst: "First player",
     addPairSecond: "Second player",
     addPairSubmit: "Add pair",
-    /** T9.4: add or remove a court during a session. */
+    /** T9.4: open or close a court during a session; any court can close, from its own menu (2026-12-24). */
     courtsOpen: (n: number) => (n === 1 ? "1 court open" : `${n} courts open`),
     addCourt: "Add a court",
     closeCourt: (n: number) => `Close court ${n}`,
     closeCourtHint: "After this game",
-    /** T9.4 (the user's call, 2026-12-08): a busy last court closes after its game. */
+    /** T9.4 (the user's call, 2026-12-08): a busy court closes after its game. */
     courtClosing: "Closing after this game",
-    courtClosingHint: (n: number) => `Court ${n} closes after this game.`,
     keepCourt: "Keep court",
     keepCourtHint: "It goes on after this game",
     courtsMax: "12 courts is the most.",
@@ -236,7 +235,7 @@ export const paddleStack = {
     replaceNext: (names: string[]) => `Next in line: ${names.join(" & ")}`,
     replaceWhere: (names: string[]) => `Where ${names.length > 1 ? "do" : "does"} ${names.join(" & ")} go?`,
     replaceFront: "Front of the line",
-    replaceTimeOut: "Time out",
+    replaceTimeOut: "On a break",
     replaceNobody: "Nobody is waiting to come in.",
     /** T9.6: fixed matches, set up from Up next; a match waits at its furthest-back player's place. */
     matchButton: "Fixed match",
@@ -607,11 +606,11 @@ export const paddleStack = {
     sections: [
       {
         title: "Paste your list",
-        body: "Copy the sign-up list from your Reclub or Messenger group and paste it into Players. Numbers like “1.” and repeated names are dropped. Each name then shows with an optional level (Beginner, Intermediate or Advanced) for the formats that match by skill. Pick your courts and a rotation, then start the stack. Late arrivals go in with Add players.",
+        body: "Copy the sign-up list from your Reclub or Messenger group and paste it into Players. Numbers like “1.” and repeated names are dropped. Tap a name to set a level (Beginner, Intermediate or Advanced), for the formats that match by skill. Pick your courts and a rotation, then start. Late arrivals go in with Add players.",
       },
       {
         title: "Singles, doubles and pairs",
-        body: "Pick Singles for one player a side or Doubles for two. In doubles the board makes new teams from the line, and you can lock any two players as a pair, on the start screen or on the board: a pair plays together as one team, and queues, rests and leaves together. Unlock it from the line or the time-out list. Americano and Mexicano change partners, so they have no pairs. Rotations that don’t fit your choice are hidden.",
+        body: "Pick Singles for one player a side or Doubles for two. In doubles the board makes new teams from the line, and you can lock any two players as a pair, on the start screen or on the board: a pair plays together as one team, and queues, rests and leaves together. Tap the pair, in the line or on a break, to unlock it. Americano and Mexicano change partners, so they have no pairs. Rotations that don’t fit your choice are hidden.",
       },
       {
         title: "Fair rotation",
@@ -631,7 +630,11 @@ export const paddleStack = {
       },
       {
         title: "Keeping score, and changes on the night",
-        body: "Pick Points to enter each game’s score (the winner needs 11 or more), or Winner only for short or timed games: just tap who won. Add a court opens another one, and Close court takes away the last; a court with a game on closes when that game ends. If a player has to stop, Replace a player, in the court’s menu, swaps in someone from the line. In Fair rotation, Skill groups and Winners vs Losers, Fixed match sets up a game you choose; it waits for its turn in the line.",
+        body: "With Points, tap the side that won when a game ends, then what the other side scored; Other score takes any other result (the winner needs 11 or more). For short or timed games pick Winner only: one tap and it’s done. Tapped the wrong side? Undo takes it back. Add a court opens another one. To close one, tap the dots on it, then Close court: any court can go, the others keep their numbers, and one with a game on closes when that game ends. If a player has to stop, Replace a player, in the court’s menu, swaps in someone from the line. In Fair rotation, Skill groups and Winners vs Losers, Fixed match sets up a game you choose; it waits for its turn in the line.",
+      },
+      {
+        title: "Let players follow, and share the results",
+        body: "Go live gives you a link: players pick their name on their own phone and see which court they’re on or where they stand while they wait. End session shows the top three, the highlights and every game, on your screen and on the link. Tap a name in the standings to make that player a card for their story, with a choice of four fonts.",
       },
       {
         title: "Put the courts on a TV",
@@ -644,7 +647,7 @@ export const paddleStack = {
     items: [
       {
         q: "Is it free? Do players need an account?",
-        a: "It’s free, and nobody needs an account or an app. Only the organizer uses it; players just watch the board or listen for their names.",
+        a: "It’s free, and nobody needs an account or an app. Only the organizer uses it; players watch the board, listen for their names or follow the live link.",
       },
       {
         q: "Which rotation should I pick?",
@@ -652,11 +655,11 @@ export const paddleStack = {
       },
       {
         q: "Where is my session saved? Can I use more than one phone?",
-        a: "In this browser on this device: a refresh or a closed tab picks up where you left off, and nothing is sent to us. One device runs the session; a TV window on the same device follows it.",
+        a: "In this browser on this device: a refresh or a closed tab picks up where you left off, and nothing is sent to us unless you go live or a venue opens the stack for you, which puts the board online for a day so players can follow it. One device runs the session; a TV window on the same device follows it.",
       },
       {
         q: "What if someone takes a break or leaves early?",
-        a: "Tap Time out and they skip their turns until you put them back in line. Remove takes them off the list and out of the standings. If they stop in the middle of a game, open the court’s menu and tap Replace a player: someone from the line takes over.",
+        a: "Tap their name in the line. Take a break skips their turns until you put them back in line. Leaves for the day takes them out of the line and the standings. If they stop in the middle of a game, open the court’s menu and tap Replace a player: someone from the line takes over.",
       },
     ],
   },

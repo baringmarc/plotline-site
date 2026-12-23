@@ -22,7 +22,6 @@ export type StackErrorCode =
   | 'game-over'
   | 'on-court'
   | 'bad-pair'
-  | 'court-busy'
   | 'nobody-waiting'
   | 'bad-match'
   | 'in-match'
@@ -91,7 +90,8 @@ const clone = (s: Session): Session => ({
     ...(g.order ? { order: [...g.order] } : {}),
   })),
   ...(s.scoring === 'winner' ? { scoring: 'winner' as const } : {}),
-  ...(s.closing === true ? { closing: true as const } : {}),
+  ...(s.closed?.length ? { closed: [...s.closed] } : {}),
+  ...(s.closing?.length ? { closing: [...s.closing] } : {}),
   ...(s.matches?.length ? { matches: s.matches.map((m) => ({ teamA: [...m.teamA] as Team, teamB: [...m.teamB] as Team })) } : {}),
 })
 
@@ -181,11 +181,16 @@ const nextGameId = (s: Session) => `g${s.games.length + 1}`
 
 const playingGames = (s: Session) => s.games.filter((g) => g.status === 'playing')
 
+/** The numbers of the courts in use, lowest first; a closing court is still one of them (SPEC §4 "Courts during a session"). */
+export const openCourts = (s: Pick<Session, 'courts' | 'closed'>): number[] =>
+  Array.from({ length: s.courts }, (_, i) => i + 1).filter((c) => !s.closed?.includes(c))
+
+/** Whether this court closes once its game ends. */
+export const isClosing = (s: Session, court: number): boolean => s.closing?.includes(court) === true
+
 const freeCourts = (s: Session): number[] => {
   const busy = new Set(playingGames(s).map((g) => g.court))
-  const out: number[] = []
-  for (let c = 1; c <= s.courts; c++) if (!busy.has(c)) out.push(c)
-  return out
+  return openCourts(s).filter((c) => !busy.has(c))
 }
 
 /** Puts two teams on a court and takes their players out of the line. */
@@ -616,49 +621,69 @@ export function cancelMatch(session: Session, playerId: string): Session {
 
 // ---------- courts ----------
 
-/**
- * Sets the number of courts during a session (T9.4; SPEC §4 "Courts during a session"). It doesn't fill a new
- * court: the board runs `fillCourts` after every action. A court with a game on it can't be removed.
- */
-export function setCourts(session: Session, n: number): Session {
-  if (!Number.isInteger(n) || n < MIN_COURTS || n > MAX_COURTS) {
-    throw new StackError('bad-courts', `Courts must be ${MIN_COURTS}–${MAX_COURTS}`)
-  }
-  if (playingGames(session).some((g) => g.court > n)) throw new StackError('court-busy', 'A game is on a court being removed')
-  const s = clone(session)
-  s.courts = n
-  delete s.closing
-  return s
+/** Takes this court's closing mark off (in place); the field goes when none is left. */
+const unmark = (s: Session, court: number) => {
+  const left = (s.closing ?? []).filter((c) => c !== court)
+  if (left.length) s.closing = left
+  else delete s.closing
+}
+
+/** Closes a court with no game on it (in place). The others keep their numbers; `courts` is always an open one. */
+function shut(s: Session, court: number) {
+  unmark(s, court)
+  const open = openCourts(s).filter((c) => c !== court)
+  s.courts = open[open.length - 1]
+  const closed = Array.from({ length: s.courts }, (_, i) => i + 1).filter((c) => !open.includes(c))
+  if (closed.length) s.closed = closed
+  else delete s.closed
 }
 
 /**
- * Close court (T9.4, the user's call 2026-12-08): a free last court goes at once; a busy one is marked closing and goes
- * as soon as its game ends, instead of refilling.
+ * Whether this court can be closed: it's open, not closing already, and another court stays open once the closing ones
+ * are gone.
  */
-export function closeLastCourt(session: Session): Session {
-  if (session.courts <= MIN_COURTS) throw new StackError('bad-courts', `Courts must be ${MIN_COURTS}–${MAX_COURTS}`)
+export const canClose = (s: Session, court: number): boolean => {
+  const staying = openCourts(s).filter((c) => !isClosing(s, c))
+  return staying.includes(court) && staying.length > MIN_COURTS
+}
+
+/**
+ * Closes any court during a session (T9.4; any court since 2026-12-24; SPEC §4 "Courts during a session"): a free one
+ * goes at once, a busy one is marked closing and goes as soon as its game ends, instead of refilling.
+ */
+export function closeCourt(session: Session, court: number): Session {
   const s = clone(session)
-  if (playingGames(s).some((g) => g.court === s.courts)) s.closing = true
-  else {
-    s.courts -= 1
-    delete s.closing
-  }
+  if (isClosing(s, court)) return s
+  if (!canClose(s, court)) throw new StackError('bad-courts', `Court ${court} can’t be closed`)
+  if (playingGames(s).some((g) => g.court === court)) s.closing = [...(s.closing ?? []), court].sort((a, b) => a - b)
+  else shut(s, court)
   return s
 }
 
-/** Keep court: undoes a closing mark. */
-export function keepCourt(session: Session): Session {
+/** Keep court: undoes this court's closing mark. */
+export function keepCourt(session: Session, court: number): Session {
   const s = clone(session)
-  delete s.closing
+  unmark(s, court)
   return s
 }
 
-/** Removes the closing court once no game is on it. */
+/**
+ * Opens one more court: the lowest closed number, or the next new one. It doesn't fill it: the board runs `fillCourts`
+ * after every action.
+ */
+export function addCourt(session: Session): Session {
+  if (openCourts(session).length >= MAX_COURTS) throw new StackError('bad-courts', `Courts must be ${MIN_COURTS}–${MAX_COURTS}`)
+  const s = clone(session)
+  const [reopened, ...closed] = s.closed ?? []
+  if (reopened === undefined) s.courts += 1
+  else if (closed.length) s.closed = closed
+  else delete s.closed
+  return s
+}
+
+/** Removes the closing courts that have no game on them any more. */
 function closeIfDone(s: Session) {
-  if (s.closing && !playingGames(s).some((g) => g.court === s.courts)) {
-    s.courts -= 1
-    delete s.closing
-  }
+  for (const court of [...(s.closing ?? [])]) if (!playingGames(s).some((g) => g.court === court)) shut(s, court)
 }
 
 /** Notes when the games this action put on court went on (T10.2): those from index `from` on, if the time is known. */
@@ -722,7 +747,7 @@ function fillFree(s: Session) {
 export function nextGame(session: Session): { teamA: Team; teamB: Team } | null {
   if (session.format === 'winners-split') return null
   if (session.line.length < perCourt(session) || freeCourts(session).length > 0) return null
-  const ending = playingGames(session).filter((g) => !(session.closing && g.court === session.courts))
+  const ending = playingGames(session).filter((g) => !isClosing(session, g.court))
   const winnerOnly = scoringOf(session) === 'winner'
   // The same players against each other, whoever is listed first in a team.
   const key = (g: { teamA: Team; teamB: Team }) => [g.teamA, g.teamB].map((t) => [...t].sort().join('+')).join(' vs ')
@@ -758,7 +783,7 @@ export function gamesAhead(session: Session): (number | null)[] {
   let games = 0
   while (session.line.some((id) => !ahead.has(id)) && games <= enough) {
     // A closing court takes no new game.
-    const ending = playingGames(s).find((g) => !(s.closing && g.court === s.courts))
+    const ending = playingGames(s).find((g) => !isClosing(s, g.court))
     if (!ending) break
     const before = s.games.length
     s = fillCourts(skipGame(s, ending.id))
@@ -836,8 +861,7 @@ function afterGameMoves(s: Session, g: Game) {
   const losers = order.filter((id) => !winners.includes(id))
   toBack(s, losers)
   const streaks = winStreaks(s, g.court)
-  const closing = s.closing === true && g.court === s.courts
-  if (closing || !winners.every((w) => streaks.has(w))) {
+  if (isClosing(s, g.court) || !winners.every((w) => streaks.has(w))) {
     // Someone reached the cap, or the court is closing (T9.4): all four go off, losers first.
     toBack(s, winners)
     return
@@ -1437,10 +1461,19 @@ export function deserialize(json: string): Session | null {
   )
   if (!gamesOk) return null
   if (new Set((s.games as Game[]).map((g) => g.id)).size !== s.games.length) return null
-  // T9.4: a closing mark only from version 4, only as true, and only while the last court (of 2+) has a game on it.
+  // Closed and closing courts: court numbers in use so far, lowest first, each once.
+  const courtList = (v: unknown): v is number[] =>
+    Array.isArray(v) && v.length > 0 && v.every((c, i) => Number.isInteger(c) && c >= 1 && c <= courts && (i === 0 || c > v[i - 1]))
+  const busy = (court: number) => (s.games as Game[]).some((g) => g.status === 'playing' && g.court === court)
+  // Any court can be closed, from version 6 (2026-12-24); the highest number in use is an open court, and nobody plays on a closed one.
+  if ('closed' in s && !(data.version === SESSION_VERSION && courtList(s.closed) && !s.closed.includes(courts) && !s.closed.some(busy))) return null
+  // T9.4: courts that close after their game, from version 4: `true`, for the last court, before 2026-12-24. One court stays.
   if ('closing' in s) {
-    const lastBusy = (s.games as Game[]).some((g) => g.status === 'playing' && g.court === courts)
-    if ((data.version !== V4 && data.version !== V5 && data.version !== SESSION_VERSION) || s.closing !== true || courts < 2 || !lastBusy) return null
+    if (data.version !== V4 && data.version !== V5 && data.version !== SESSION_VERSION) return null
+    const closing: unknown = s.closing === true ? [courts] : data.version === SESSION_VERSION ? s.closing : null
+    const open = openCourts({ courts, closed: s.closed as number[] | undefined })
+    if (!courtList(closing) || !closing.every((c) => open.includes(c) && busy(c)) || closing.length >= open.length) return null
+    s = { ...s, closing }
   }
   if ('matches' in s && !matchesOk(s.matches, s.format as Format, perSide, byId, line as string[])) return null
   return clone(s as unknown as Session)

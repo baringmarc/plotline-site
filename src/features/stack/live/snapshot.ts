@@ -38,7 +38,10 @@ export type LiveSnapshot = {
   title: string
   play: Play
   format: Format
+  /** The highest court number in use. */
   courts: number
+  /** The closed court numbers below it, lowest first, when there are any. No new `v`: an older page shows them as free. */
+  closed?: number[]
   players: SnapshotPlayer[]
   /** Waiting player ids, front of the line first. */
   line: string[]
@@ -98,6 +101,7 @@ export function buildSnapshot(session: Session): LiveSnapshot {
     play: session.play,
     format: session.format,
     courts: session.courts,
+    ...(session.closed?.length ? { closed: [...session.closed] } : {}),
     players: session.players.map(({ id, name, status }) => ({ id, name, status })),
     line: [...session.line],
     ...(ahead.some((n, i) => n !== Math.floor(i / perCourt)) ? { ahead } : {}),
@@ -115,6 +119,7 @@ export function sessionFromSnapshot(snapshot: LiveSnapshot): Session {
     play: snapshot.play,
     format: snapshot.format,
     courts: snapshot.courts,
+    ...(snapshot.closed ? { closed: [...snapshot.closed] } : {}),
     players: snapshot.players.map(({ id, name, status }) => ({ id, name, status })),
     line: [...snapshot.line],
     games: snapshot.games.map((g) => ({
@@ -152,10 +157,13 @@ export function readSnapshot(value: unknown): LiveSnapshot | null {
   const winnerOnly = v === 2
   if (encoder.encode(JSON.stringify(value)).length > MAX_SNAPSHOT_BYTES) return null
 
-  const { title, play, format, courts, players: rawPlayers, line: rawLine, ahead: rawAhead, games: rawGames } = value
+  const { title, play, format, courts, closed: rawClosed, players: rawPlayers, line: rawLine, ahead: rawAhead, games: rawGames } = value
   if (!isStr(title) || Array.from(title).length > MAX_TITLE) return null
   if (!oneOf(PLAYS, play) || !oneOf(FORMATS, format)) return null
   if (!isInt(courts, MIN_COURTS, MAX_COURTS)) return null
+  // Lowest first, each once, all under `courts`, which is an open court.
+  if (rawClosed !== undefined && !(Array.isArray(rawClosed) && rawClosed.length > 0 && rawClosed.every((c, i) => isInt(c, 1, courts - 1) && (i === 0 || c > rawClosed[i - 1])))) return null
+  const closed = rawClosed as number[] | undefined
   if (!Array.isArray(rawPlayers) || !Array.isArray(rawLine) || !Array.isArray(rawGames)) return null
 
   const players: SnapshotPlayer[] = []
@@ -181,8 +189,9 @@ export function readSnapshot(value: unknown): LiveSnapshot | null {
 
   const games: SnapshotGame[] = []
   for (const g of rawGames) {
-    // A finished game may sit on a court removed later (T9.4); a playing game is on a court in use.
+    // A finished game may sit on a court that has closed (T9.4); a playing game is on an open court.
     if (!isObj(g) || !isStr(g.id) || !isInt(g.court, 1, g.status === 'playing' ? courts : MAX_COURTS)) return null
+    if (g.status === 'playing' && closed?.includes(g.court)) return null
     const teamA = teamOf(g.teamA)
     const teamB = teamOf(g.teamB)
     if (!teamA || !teamB || !oneOf(GAME_STATUSES, g.status)) return null
@@ -206,5 +215,5 @@ export function readSnapshot(value: unknown): LiveSnapshot | null {
     })
   }
 
-  return { v, ...(winnerOnly ? { scoring: 'winner' as const } : {}), title, play, format, courts, players, line, ...(ahead ? { ahead: [...ahead] } : {}), games }
+  return { v, ...(winnerOnly ? { scoring: 'winner' as const } : {}), title, play, format, courts, ...(closed ? { closed: [...closed] } : {}), players, line, ...(ahead ? { ahead: [...ahead] } : {}), games }
 }

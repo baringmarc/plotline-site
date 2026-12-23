@@ -524,6 +524,64 @@ export async function drawGroupCard(data: GroupCardData, opts: DrawOptions): Pro
   return toPng(canvas)
 }
 
+/** First, second and third: one paddle at three sizes, its width in design units. */
+const PADDLE_SIZES = [76, 65, 59]
+/** A paddle is drawn 100 wide: how tall it is, and how far down its text goes before the shoulders narrow. */
+const PADDLE = { height: 170, face: 108 }
+
+/** A paddle's face with its shoulders, `inset` in from the edge, down to where the grip starts. */
+function paddleFace(ctx: Ctx, inset: number) {
+  const x = 50 - inset
+  const throat = 11 - inset / 2
+  ctx.beginPath()
+  ctx.moveTo(-22, inset)
+  ctx.lineTo(22, inset)
+  ctx.bezierCurveTo(x - 9, inset, x, 9 + inset, x, 32)
+  ctx.lineTo(x, 84)
+  ctx.bezierCurveTo(x, 103 - inset, 38 - inset, 109 - inset, 24 - inset / 2, 114 - inset)
+  ctx.bezierCurveTo(14, 117.5 - inset, throat, 121 - inset, throat, 130 - inset)
+  ctx.lineTo(-throat, 130 - inset)
+  ctx.bezierCurveTo(-throat, 121 - inset, -14, 117.5 - inset, inset / 2 - 24, 114 - inset)
+  ctx.bezierCurveTo(inset - 38, 109 - inset, -x, 103 - inset, -x, 84)
+  ctx.lineTo(-x, 32)
+  ctx.bezierCurveTo(-x, 9 + inset, 9 - x, inset, -22, inset)
+  ctx.closePath()
+}
+
+/** A pickleball paddle: the edge guard round the face, and a wrapped grip with its end cap. `y` is its top, `unit` a hundredth of its width. */
+function paddle(ctx: Ctx, cx: number, y: number, unit: number, tone: CardTheme['paddles'][number], grip: CardTheme['grip']) {
+  ctx.save()
+  ctx.translate(cx, y)
+  ctx.scale(unit, unit)
+  ctx.fillStyle = tone.edge
+  paddleFace(ctx, 0)
+  ctx.fill()
+  ctx.fillStyle = tone.fill
+  paddleFace(ctx, 4)
+  ctx.fill()
+
+  ctx.fillStyle = grip.fill
+  box(ctx, -13, 124, 26, 42, 3)
+  ctx.fill()
+  ctx.fillStyle = grip.wrap
+  for (let at = 128; at < 156; at += 7) {
+    ctx.beginPath()
+    ctx.moveTo(-13, at + 6)
+    ctx.lineTo(13, at)
+    ctx.lineTo(13, at + 1.8)
+    ctx.lineTo(-13, at + 7.8)
+    ctx.closePath()
+    ctx.fill()
+  }
+  // The collar over the top of the grip, and the end cap.
+  ctx.fillStyle = tone.edge
+  box(ctx, -14, 122, 28, 6, 2)
+  ctx.fill()
+  box(ctx, -16, 162, 32, 8, 3.5)
+  ctx.fill()
+  ctx.restore()
+}
+
 /** The top three as paddles: second, first, third. */
 function podium(ctx: Ctx, rows: GroupCardRow[], font: CardFont, theme: CardTheme, size: CardSize, W: number, onPhoto: boolean) {
   const at = GROUP_SPOTS[size]
@@ -534,24 +592,20 @@ function podium(ctx: Ctx, rows: GroupCardRow[], font: CardFont, theme: CardTheme
     const row = rows[i]
     // One or two players stand together in the middle.
     const cx = W / 2 + (n - (order.length - 1) / 2) * colW
-    const pw = 78 * U * k
-    const ph = [104, 76, 62][i] * U * k
-    const handle = 20 * U * k
-    const y = at.podiumBottom - handle - ph
-    const { fill, text } = theme.paddles[i]
-    ctx.fillStyle = fill
-    box(ctx, cx - pw / 2, y, pw, ph, 28 * U * k, 22 * U * k)
-    ctx.fill()
-    box(ctx, cx - handle / 2, y + ph - 2 * U, handle, handle + 2 * U, 0, 6 * U * k)
-    ctx.fill()
-    const score = Math.min(33.6 * U * k * (font.stat / 32), (ph * 0.52) / font.cap)
-    const drawn = fitSize(ctx, row.record, font, score, pw - 30, 24)
-    const label = 12 * U * Math.max(k, 0.85)
-    const gap = 8 * U * k
+    const pw = PADDLE_SIZES[i] * U * k
+    const unit = pw / 100
+    const y = at.podiumBottom - PADDLE.height * unit
+    const tone = theme.paddles[i]
+    paddle(ctx, cx, y, unit, tone, theme.grip)
+    const inside = pw - 30 * unit
+    const score = Math.min(35 * U * k * (font.stat / 32), (PADDLE.face * unit * 0.44) / font.cap)
+    const drawn = fitSize(ctx, row.record, font, score, inside, 24)
+    const label = Math.max(12.5 * U * k * (PADDLE_SIZES[i] / PADDLE_SIZES[0]), 28)
+    const gap = 9 * unit
     const block = drawn * font.cap + gap + label * 0.75
-    const base = y + (ph - block) / 2 + drawn * font.cap
-    line(ctx, row.record, font, drawn, { x: cx, y: base, width: pw - 30, align: 'center', colour: text })
-    line(ctx, share.place(row.place), sans(700), label, { x: cx, y: base + gap + label * 0.75, width: pw - 30, align: 'center', colour: text })
+    const base = y + (PADDLE.face * unit - block) / 2 + drawn * font.cap
+    line(ctx, row.record, font, drawn, { x: cx, y: base, width: inside, align: 'center', colour: tone.text })
+    line(ctx, share.place(row.place), sans(700), label, { x: cx, y: base + gap + label * 0.75, width: inside, align: 'center', colour: tone.text })
     const nameSize = (font.name / 56) * 54 * Math.max(k, 0.85)
     const width = colW - 24 - (onPhoto ? 32 : 0)
     // On a photo the name gets a label, as the photo may be as bright as the letters; on a court, the court's own

@@ -2,7 +2,7 @@ import QrCreator from 'qr-creator'
 import { useEffect, useMemo, useRef, type CSSProperties } from 'react'
 import { paddleStack } from '../../config/paddleStack'
 import { CourtLines } from './CourtLines'
-import { nextGame, picksByTurns } from './engine'
+import { nextGame, openCourts, picksByTurns } from './engine'
 import { minutesOnCourt } from './gameTime'
 import { venueLogoUrl } from './live/handoff'
 import { joinUrl, shortJoinLink } from './live/joinLink'
@@ -123,7 +123,8 @@ export function TvBoard({
   const onBreak = session.players.filter((p) => p.status === 'out')
   const formatLabel = paddleStack.formats.find((f) => f.id === session.format)?.label ?? ''
   const playLabel = paddleStack.start.plays.find((p) => p.id === session.play)?.label ?? ''
-  const { wide, tall } = tvColumns(session.courts)
+  const courts = openCourts(session)
+  const { wide, tall } = tvColumns(courts.length)
 
   const paddles = (ids: readonly string[], tone: 'a' | 'b' | 'plain') => (
     <ul>
@@ -161,7 +162,7 @@ export function TvBoard({
         </div>
       </header>
       <div className="stack-tv-courts" style={{ '--wide': wide, '--tall': tall } as CSSProperties}>
-        {Array.from({ length: session.courts }, (_, i) => i + 1).map((n) => (
+        {courts.map((n) => (
           <TvCourt key={n} number={n} game={session.games.find((g) => g.status === 'playing' && g.court === n)} session={session} now={now} />
         ))}
       </div>

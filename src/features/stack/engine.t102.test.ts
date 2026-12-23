@@ -6,11 +6,13 @@
 // Plan names: an optional last argument `now?: number` on `fillCourts(session, now?)`, `recordScore(session, gameId, a, b,
 // now?)` and `recordWinner(session, gameId, winner, now?)`. Every game such a call puts on court gets `startedAt: now`;
 // without `now` it gets no `startedAt` field. Games already there are never stamped again. `deserialize` takes `startedAt`
-// in version 6 only, as a non-negative safe integer.
+// in version 6 only, as a non-negative safe integer. Since T10.8 (user, 2026-12-24) `closing` is a list from version 6,
+// and a version 5 save's `true` loads as the last court's number.
 import { describe, expect, it } from 'vitest'
 import {
+  addCourt,
   addMatch,
-  closeLastCourt,
+  closeCourt,
   createSession,
   deserialize,
   fillCourts,
@@ -19,7 +21,6 @@ import {
   removePlayer,
   replacePlayer,
   serialize,
-  setCourts,
   skipGame,
   timeOut,
 } from './engine'
@@ -153,7 +154,7 @@ describe('the start time is set in every format (T10.2)', () => {
   it('a court added during the session, and a fixed match, get the time they went on', () => {
     let s = fillCourts(make('fair', 'doubles', { courts: 1 }), T1)
     s = addMatch(s, team(s, ['Eli', 'Fay']), team(s, ['Gus', 'Hal']))
-    s = fillCourts(setCourts(s, 2), T2)
+    s = fillCourts(addCourt(s), T2)
     expect(on(s, 2)).toMatchObject({ teamA: team(s, ['Eli', 'Fay']), teamB: team(s, ['Gus', 'Hal']), startedAt: T2 })
     expect(on(s, 1).startedAt).toBe(T1)
   })
@@ -328,14 +329,17 @@ describe('older saves still load, with no times (T10.2)', () => {
     expect(g, 'a game on court with an order').toBeDefined()
     s = replacePlayer(s, g.id, g.teamA[0], undefined, 'front')
     const [a, b, c, d] = s.line
-    s = closeLastCourt(addMatch(s, [a, b], [c, d]))
+    s = closeCourt(addMatch(s, [a, b], [c, d]), 2)
     const save = asVersion(saveOf(s), 5)
+    // Before version 6 the mark was the last court's, and only ever `true` (T9.4); a list since T10.8.
+    save.session.closing = true
     expect(save.session).toMatchObject({ scoring: 'winner', closing: true, matches: [{ teamA: [a, b], teamB: [c, d] }] })
     const back = load(save)
     expect(back).toEqual(s)
     expect(back!.matches).toHaveLength(1)
     expect(byId(back!, g.id).order).toHaveLength(4)
     expect(byId(back!, g.id).replaced).toHaveLength(1)
-    expect(saveOf(back!)).toEqual({ ...save, version: 6 })
+    expect(back!.closing).toEqual([2])
+    expect(saveOf(back!)).toEqual({ version: 6, session: { ...save.session, closing: [2] } })
   })
 })

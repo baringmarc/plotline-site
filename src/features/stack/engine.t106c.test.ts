@@ -9,7 +9,8 @@
 // fewest turns goes on first, no repeat partner or opponent when one can be avoided, nobody else waiting, too few to
 // fill a court, a late arrival, a skipped game, a closing court, and undo" (undo: StackPage.t106c.test.tsx).
 //
-// Plan names: `fillCourts` as before; `picksByTurns(format)` in place of `isRoundFormat`.
+// Plan names: `fillCourts` as before; `picksByTurns(format)` in place of `isRoundFormat`. Since T10.8 (user, 2026-12-24)
+// any court can close (`closeCourt`, `keepCourt`), and `addCourt` opens the lowest closed one first.
 //
 // What is a rule and what isn't: a turn is a scored or a skipped game. Teams are compared as sets of players, and in
 // Americano also without which side is which. Where Americano has more than one equally good way to team four players,
@@ -17,16 +18,17 @@
 import { describe, expect, it } from 'vitest'
 import * as engine from './engine'
 import {
+  addCourt,
   addPlayers,
   backInLine,
-  closeLastCourt,
+  closeCourt,
   createSession,
   fillCourts,
   keepCourt,
+  openCourts,
   picksByTurns,
   recordScore,
   removePlayer,
-  setCourts,
   skipGame,
   standings,
   timeOut,
@@ -91,9 +93,9 @@ function deepFreeze<T>(o: T): T {
 const finished = (s: Session) => s.games.filter((g) => g.status === 'scored' || g.status === 'skipped')
 const turnsOf = (s: Session, id: string) => finished(s).filter((g) => playersOf(g).includes(id)).length
 
-/** Who goes on and where: every free court there are players for, the fewest turns first, then line order. */
+/** Who goes on and where: every free court (not a closed one, T10.8) there are players for, the fewest turns first, then line order. */
 function goingOn(s: Session): { courts: number[]; ids: string[] } {
-  const free = Array.from({ length: s.courts }, (_, i) => i + 1).filter((c) => !on(s, c))
+  const free = Array.from({ length: s.courts }, (_, i) => i + 1).filter((c) => !s.closed?.includes(c) && !on(s, c))
   const courts = free.slice(0, Math.floor(s.line.length / perCourt(s)))
   const ids = [...s.line]
     .sort((a, b) => turnsOf(s, a) - turnsOf(s, b) || s.line.indexOf(a) - s.line.indexOf(b))
@@ -312,28 +314,32 @@ describe.each(BOTH)('%s %s: too few to fill a court (T10.6c)', (format, play) =>
 describe.each(BOTH)('%s %s: courts that close and open (T10.6c)', (format, play) => {
   const n = size(play)
 
-  it('a closing court isn’t refilled; the other one is, before and after it goes', () => {
-    let s = closeLastCourt(start(format, play, 2, n * 3))
-    const [waiting, closing] = [lineNames(s), onCourt(s, 2)]
-    s = fillAndCheck(end(s, 1), 'court 1 ended').after
-    expect(four(s, 1), 'court 1 refills while court 2 is closing').toEqual(sorted(waiting))
-    expect(s.closing).toBe(true)
-    expect(onCourt(s, 2)).toEqual(closing)
+  it.each([
+    [2, 1],
+    [1, 2],
+  ])('closing court %i isn’t refilled; court %i is, before and after it goes (any court since T10.8)', (closes, stays) => {
+    let s = closeCourt(start(format, play, 2, n * 3), closes)
+    const [waiting, closing] = [lineNames(s), onCourt(s, closes)]
+    s = fillAndCheck(end(s, stays), `court ${stays} ended`).after
+    expect(four(s, stays), `court ${stays} refills while court ${closes} is closing`).toEqual(sorted(waiting))
+    expect(s.closing).toEqual([closes])
+    expect(onCourt(s, closes)).toEqual(closing)
 
-    const over = fillAndCheck(end(s, 2, 'B'), 'court 2 ended')
+    const over = fillAndCheck(end(s, closes, 'B'), `court ${closes} ended`)
     expect(over.started, 'nothing goes on the closed court').toEqual([])
-    expect(over.after.courts).toBe(1)
+    expect(over.after.courts, 'the highest court in use').toBe(stays)
+    expect(openCourts(over.after)).toEqual([stays])
     expect(over.after.closing).toBeUndefined()
     for (const id of playersOf(closing)) expect(over.after.line).toContain(id)
 
-    const { after } = fillAndCheck(end(over.after, 1), 'court 1 ended again')
-    expect(playing(after).map((g) => g.court)).toEqual([1])
+    const { after } = fillAndCheck(end(over.after, stays), `court ${stays} ended again`)
+    expect(playing(after).map((g) => g.court)).toEqual([stays])
   })
 
   it('a court added while a game is on is filled at once', () => {
     const s = start(format, play, 1, n * 2)
     const waiting = lineNames(s)
-    const { after } = fillAndCheck(setCourts(s, 2), 'court 2 added')
+    const { after } = fillAndCheck(addCourt(s), 'court 2 added')
     expect(four(after, 2)).toEqual(sorted(waiting))
     expect(onCourt(after, 1)).toEqual(onCourt(s, 1))
     expect(after.line).toEqual([])
@@ -341,7 +347,7 @@ describe.each(BOTH)('%s %s: courts that close and open (T10.6c)', (format, play)
 
   it('courts free at the same moment are filled together', () => {
     const s = start(format, play, 1, n * 3)
-    const { after, started } = fillAndCheck(setCourts(s, 3), 'two courts added')
+    const { after, started } = fillAndCheck(addCourt(addCourt(s)), 'two courts added')
     expect(started.map((g) => g.court)).toEqual([2, 3])
     expect(onCourt(after, 1)).toEqual(onCourt(s, 1))
   })
@@ -448,7 +454,7 @@ describe('Mexicano: the teams when one court refills (T10.6c)', () => {
     // Court 1 plays (Ana to Dee); of the eight waiting, Ida to Lu are Advanced.
     const s = start('mexicano', 'doubles', 1, NAMES.map((name, i) => ({ name, level: (i >= 8 ? 3 : 2) as Level })))
     expect(four(s, 1)).toEqual(['Ana', 'Ben', 'Cy', 'Dee'])
-    const { after } = fillAndCheck(setCourts(s, 3), 'two courts added')
+    const { after } = fillAndCheck(addCourt(addCourt(s)), 'two courts added')
     expect(four(after, 2)).toEqual(['Ida', 'Jo', 'Kit', 'Lu'])
     expect(four(after, 3)).toEqual(['Eli', 'Fay', 'Gus', 'Hal'])
   })
@@ -467,6 +473,9 @@ function rng(seed: number) {
   }
 }
 
+/** The open courts that aren't closing: any of them can be closed while another stays (T10.8). */
+const staying = (s: Session) => openCourts(s).filter((c) => !s.closing?.includes(c))
+
 describe('over many games, with breaks, arrivals and courts that open and close (T10.6c)', () => {
   it.each(BOTH)('%s %s: every fill follows the rule, and nobody with fewer turns is passed over', (format, play) => {
     const n = size(play)
@@ -482,7 +491,7 @@ describe('over many games, with breaks, arrivals and courts that open and close 
       for (let step = 0; step < 30; step++) {
         const label = `seed ${seed}, step ${step}`
         const busy = playing(s).length
-        const free = s.courts - busy
+        const free = openCourts(s).length - busy
         const { after, started } = fillAndCheck(s, label)
         if (busy > 0 && started.length > 0) seen.whileOthersPlay++
         if (started.length > 1) seen.together++
@@ -499,9 +508,9 @@ describe('over many games, with breaks, arrivals and courts that open and close 
         else if (r < 0.18 && s.line.length > 0) s = timeOut(s, pick(s.line))
         else if (r < 0.26 && out.length > 0) s = backInLine(s, pick(out).id)
         else if (r < 0.3 && playing(s).length > 0) s = removePlayer(s, pick(playersOf(pick(playing(s)))))
-        else if (r < 0.35 && s.courts < 4) s = setCourts(s, s.courts + 1)
-        else if (r < 0.41 && s.courts > 1 && !s.closing) s = closeLastCourt(s)
-        else if (r < 0.43 && s.closing) s = keepCourt(s)
+        else if (r < 0.35 && openCourts(s).length < 4) s = addCourt(s)
+        else if (r < 0.41 && staying(s).length > 1) s = closeCourt(s, pick(staying(s)))
+        else if (r < 0.43 && s.closing) s = keepCourt(s, pick(s.closing))
         else if (playing(s).length > 0) {
           const roll = next()
           s = end(s, pick(playing(s)).court, roll < 0.2 ? 'skip' : roll < 0.6 ? 'A' : 'B', Math.floor(next() * 10))

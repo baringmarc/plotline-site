@@ -133,7 +133,7 @@ export function playerCardData(session: Session, playerId: string, opts: { date:
 /** Where the standings card's pieces go, in card pixels (drawCard.ts draws from the same numbers). */
 export const GROUP_SPOTS = {
   story: { pad: 72, logo: 120, logoSize: 90, title: 350, titleSize: 121, paddle: 1, podiumBottom: 883, rowsUnderPodium: 931, rowsTop: 433, panelBottom: 1722, link: 1812 },
-  post: { pad: 72, logo: 60, logoSize: 72, title: 240, titleSize: 96, paddle: 0.64, podiumBottom: 582, rowsUnderPodium: 618, rowsTop: 302, panelBottom: 1262, link: 1312 },
+  post: { pad: 72, logo: 60, logoSize: 72, title: 240, titleSize: 96, paddle: 0.62, podiumBottom: 582, rowsUnderPodium: 618, rowsTop: 302, panelBottom: 1262, link: 1312 },
 } as const
 
 /**

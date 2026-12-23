@@ -8,7 +8,7 @@
 // and Enter for the only match; a player's sheet with `recap.playerNote(place, won, lost)`, `MyGamesList` and
 // `recap.card`; a region `recap.highlights`; sheets `recap.standings` and `recap.games`; `share.button` for the group card.
 // What the podium, games and highlights hold is in recapData.t106b.test.ts; the two pages are in
-// StackPage.recap.t106b.test.tsx and live/PlayerView.recap.t106b.test.tsx.
+// StackPage.recap.t106b.test.tsx and live/PlayerView.recap.t106b.test.tsx. The courts counted are the open ones (T10.8).
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
@@ -124,6 +124,15 @@ describe('the recap’s top (T10.6b)', () => {
     for (const part of parts) expect(region()).toHaveTextContent(part)
     expect(region()).toHaveTextContent(/(?<!\d)23(?!\d)/)
     expect(region()).toHaveTextContent(/Dec/)
+  })
+
+  it('counts the courts that are open, not the highest number: Court 1 of 3 closed is 2 courts (T10.8)', () => {
+    const { unmount } = show(doubles({ courts: 3, closed: [1] }))
+    expect(region()).toHaveTextContent('2 courts')
+    expect(region()).not.toHaveTextContent('3 courts')
+    unmount()
+    show(doubles({ courts: 3, closed: [1, 2] }))
+    expect(region()).toHaveTextContent(/(?<!\d)1 court(?!s)/)
   })
 
   it('has its page’s own part inside', () => {

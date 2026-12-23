@@ -3,6 +3,7 @@
  * forgets them on Start over. The key loads from this device on mount; nothing is published until the next change.
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { openCourts } from '../engine'
 import type { Session } from '../types'
 import { goLive as goLiveApi, LiveError, subscribeLiveStack, type LiveErrorCode } from './api'
 import { clearLiveKey, loadLiveKey, saveLiveKey, type LiveKey } from './liveKey'
@@ -76,7 +77,7 @@ export function useLiveStack({ joinChannel = true }: LiveStackOptions = {}): Liv
     async (turnstileToken: string, session: Session) => {
       setError(null)
       try {
-        const made = await goLiveApi({ turnstileToken, courts: session.courts, title: session.title })
+        const made = await goLiveApi({ turnstileToken, courts: openCourts(session).length, title: session.title })
         const next: LiveKey = { code: made.code, secret: made.secret, version: 0 }
         saveLiveKey(next)
         remember(next)

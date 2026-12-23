@@ -1,4 +1,5 @@
-// T9.7: the how-to under the tool names Milestone 9's options with the labels the organizer sees on screen.
+// T9.7: the how-to under the tool names Milestone 9's options with the labels the organizer sees on screen. T10.8 (user,
+// 2026-12-24) changed the courts sentence: any court can close.
 import { describe, expect, it } from 'vitest'
 import { paddleStack } from '../../config/site'
 
@@ -17,6 +18,8 @@ describe('paddleStack guide names the Milestone 9 options (T9.7)', () => {
     expect(guideText).toContain(board.addCourt)
     expect(guideText).toContain(board.closeCourt(2).replace(/ 2$/, ''))
     expect(guideText, 'the old button names').not.toMatch(/[+−] Court/)
+    // T10.8 (user, 2026-12-24): any court can close, not only the last.
+    expect(guideText).not.toMatch(/Close court takes away the last/i)
   })
 
   it('Replace and Fixed match, and the formats that offer fixed matches', () => {

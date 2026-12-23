@@ -1,8 +1,8 @@
-import { useId } from 'react'
+import { useId, useRef } from 'react'
 import { paddleStack } from '../../config/paddleStack'
 import type { Act } from './act'
 import { CourtCard } from './CourtCard'
-import { closeLastCourt, MAX_COURTS, MIN_COURTS, scoringOf, setCourts } from './engine'
+import { addCourt, MAX_COURTS, openCourts, scoringOf } from './engine'
 import { LinePanel } from './LinePanel'
 import { NextGame } from './NextGame'
 import type { ScoreTarget } from './score'
@@ -34,15 +34,15 @@ interface BoardProps {
 export function Board({ session, now, target, onTarget, act, tab, onTab }: BoardProps) {
   const id = useId()
   const wide = useWide()
-  const last = session.courts
-  const closing = session.closing === true
-  const atMax = last >= MAX_COURTS
+  const count = useRef<HTMLSpanElement>(null)
+  const courtNumbers = openCourts(session)
+  const atMax = courtNumbers.length >= MAX_COURTS
   const playing = session.games.filter((g) => g.status === 'playing')
   const courts = (
     <>
       {playing.length > 0 && <p className="sb-tip">{scoringOf(session) === 'winner' ? board.tapWinnerOnly : board.tapWinner}</p>}
       <div className="sb-courts">
-        {Array.from({ length: session.courts }, (_, i) => i + 1).map((n) => (
+        {courtNumbers.map((n) => (
           <CourtCard
             key={n}
             number={n}
@@ -52,6 +52,7 @@ export function Board({ session, now, target, onTarget, act, tab, onTab }: Board
             target={target}
             onTarget={onTarget}
             act={act}
+            focusWhenGone={() => count.current}
           />
         ))}
       </div>
@@ -59,33 +60,21 @@ export function Board({ session, now, target, onTarget, act, tab, onTab }: Board
   )
   const row = (
     <div className="sb-courts-row">
-      <span>{board.courtsOpen(session.courts)}</span>
-      <button
-        type="button"
-        className="sb-soft-btn"
-        aria-describedby={closing ? `${id}-closing` : undefined}
-        disabled={last <= MIN_COURTS || closing}
-        onClick={() => act(closeLastCourt)}
-      >
-        {board.closeCourt(last)}
-      </button>
+      <span ref={count} tabIndex={-1}>
+        {board.courtsOpen(courtNumbers.length)}
+      </span>
       <button
         type="button"
         className="sb-soft-btn"
         aria-describedby={atMax ? `${id}-max` : undefined}
         disabled={atMax}
-        onClick={() => act((s) => setCourts(s, s.courts + 1))}
+        onClick={() => act(addCourt)}
       >
         {board.addCourt}
       </button>
       {atMax && (
         <p className="hint" id={`${id}-max`}>
           {board.courtsMax}
-        </p>
-      )}
-      {closing && (
-        <p className="hint" id={`${id}-closing`}>
-          {board.courtClosingHint(last)}
         </p>
       )}
     </div>

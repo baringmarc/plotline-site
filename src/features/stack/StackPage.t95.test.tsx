@@ -122,7 +122,7 @@ describe('the replace copy (T9.5)', () => {
     expect(board.replaceWhere(['Ana'])).toBe('Where does Ana go?')
     expect(board.replaceWhere(['Ana', 'Ben'])).toContain('Ana & Ben')
     expect(board.replaceFront).toBe('Front of the line')
-    expect(board.replaceTimeOut).toBe('Time out')
+    expect(board.replaceTimeOut).toBe('On a break') // T10.8: T10.3b's word for it
     expect(board.replaceNobody).toBe('Nobody is waiting to come in.')
   })
 

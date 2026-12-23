@@ -1,7 +1,7 @@
 import { Fragment, useId, useRef, useState } from 'react'
 import { paddleStack } from '../../config/paddleStack'
 import { CourtLines } from './CourtLines'
-import { closeLastCourt, keepCourt, recordScore, recordWinner, replacePlayer, scoringOf, skipGame } from './engine'
+import { canClose, closeCourt, isClosing, keepCourt, recordScore, recordWinner, replacePlayer, scoringOf, skipGame } from './engine'
 import { minutesOnCourt } from './gameTime'
 import { Icon } from './Icon'
 import { MenuItem } from './MenuItem'
@@ -33,19 +33,21 @@ interface CourtCardProps {
   target: ScoreTarget
   onTarget: (target: ScoreTarget) => void
   act: Act
+  /** Where focus goes when the court closed and its card, with the button that opened its menu, is gone. */
+  focusWhenGone?: () => HTMLElement | null
 }
 
 /**
  * One court, drawn as a court (T10.3a): tap the side that won to score the game; everything else is in its menu.
  */
-export function CourtCard({ number, game, session, now, target, onTarget, act }: CourtCardProps) {
+export function CourtCard({ number, game, session, now, target, onTarget, act, focusWhenGone }: CourtCardProps) {
   const [open, setOpen] = useState<Open | null>(null)
   const id = useId()
   const heading = useRef<HTMLHeadingElement>(null)
   const nameOf = namer(session)
   const winnerOnly = scoringOf(session) === 'winner'
-  const last = number === session.courts && session.courts > 1
-  const closing = session.closing === true && number === session.courts
+  const closing = isClosing(session, number)
+  const closable = canClose(session, number)
   const minutes = game ? minutesOnCourt(game, now) : null
 
   // Another game on this court (a result, or an undo; T10.2): whatever was open was for the last one.
@@ -56,7 +58,7 @@ export function CourtCard({ number, game, session, now, target, onTarget, act }:
   }
 
   const close = () => setOpen(null)
-  const focusHeading = () => heading.current
+  const focusHeading = () => heading.current ?? focusWhenGone?.() ?? null
 
   const sideWon = (side: 'A' | 'B') => {
     if (!game) return
@@ -92,7 +94,7 @@ export function CourtCard({ number, game, session, now, target, onTarget, act }:
         </h2>
         {closing && <span className="sb-court-closing">{board.courtClosing}</span>}
         {minutes !== null && <span className="sb-court-time">{minutes < 1 ? board.justStarted : board.minutes(minutes)}</span>}
-        {(game || last) && (
+        {(game || closable) && (
           <button type="button" className="sb-icon-btn" aria-label={board.courtOptions(number)} onClick={() => setOpen({ what: 'menu' })}>
             <Icon name="more" />
           </button>
@@ -164,28 +166,28 @@ export function CourtCard({ number, game, session, now, target, onTarget, act }:
                   />
                 </>
               )}
-              {last &&
-                (closing ? (
-                  <MenuItem
-                    icon="court"
-                    label={board.keepCourt}
-                    hint={board.keepCourtHint}
-                    onClick={() => {
-                      close()
-                      act(keepCourt)
-                    }}
-                  />
-                ) : (
-                  <MenuItem
-                    icon="court"
-                    label={board.closeCourt(number)}
-                    hint={game ? board.closeCourtHint : undefined}
-                    onClick={() => {
-                      close()
-                      act(closeLastCourt)
-                    }}
-                  />
-                ))}
+              {closing && (
+              <MenuItem
+                icon="court"
+                label={board.keepCourt}
+                hint={board.keepCourtHint}
+                onClick={() => {
+                  close()
+                  act((s) => keepCourt(s, number))
+                }}
+              />
+              )}
+              {closable && (
+              <MenuItem
+                icon="court"
+                label={board.closeCourt(number)}
+                hint={game ? board.closeCourtHint : undefined}
+                onClick={() => {
+                  close()
+                  act((s) => closeCourt(s, number))
+                }}
+              />
+              )}
             </div>
           )}
         </Sheet>

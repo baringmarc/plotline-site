@@ -22,7 +22,7 @@ interface ReplaceDialogProps {
 
 /**
  * Replace a player on court (T9.5; SPEC §4 "Players"): who comes in (the next in line by default) and where the
- * player goes, Front of the line or Time out, picked each time.
+ * player goes, Front of the line or On a break, picked each time.
  */
 export function ReplaceDialog({ session, gameId, outId, outNames, onReplace, onClose, fallbackFocus }: ReplaceDialogProps) {
   const titleId = useId()

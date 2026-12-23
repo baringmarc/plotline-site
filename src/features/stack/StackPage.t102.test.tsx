@@ -10,13 +10,14 @@
 // since T10.3a it is in the session menu (`paddleStack.session.menu`; the message after a result has one too, tested in
 // StackPage.message.t103a.test.tsx). An action that changes nothing adds no step. An undo makes no voice call-out. The steps are cleared by a reload,
 // End session, Start over, a venue hand-off, and a change made in another window (a `storage` event for the stack).
+// Since T10.8 (user, 2026-12-24) any court closes, from its own menu; undo of each way is here too.
 // The live API and the voice are mocked (never the network); storage, the live hook and the publisher are the real ones.
 import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { paddleStack } from '../../config/site'
-import { addMatch, closeLastCourt, createSession, fillCourts, lockPair, timeOut } from './engine'
+import { addMatch, closeCourt, createSession, fillCourts, lockPair, timeOut } from './engine'
 import { loadLiveKey, saveLiveKey } from './live/liveKey'
 import { buildSnapshot } from './live/snapshot'
 import { StackPage } from './StackPage'
@@ -172,6 +173,7 @@ async function courtMenu(user: User, n: number) {
   await user.click(within(court(n)).getByRole('button', { name: board.courtOptions(n) }))
   return within(screen.getByRole('dialog', { name: board.courtMenu(n) }))
 }
+const closeFromMenu = async (user: User, n: number) => user.click((await courtMenu(user, n)).getByRole('button', { name: board.closeCourt(n) }))
 const noScore = async (user: User, n: number) => user.click((await courtMenu(user, n)).getByRole('button', { name: board.score.none }))
 /** Court options → Replace a player → this side: T9.5's dialog. */
 async function openReplace(user: User, n: number, name: string) {
@@ -205,6 +207,9 @@ async function startStack(user: User, names: string[], courts = 1) {
 /** 2 courts, 12 players, games on since T0: Ana & Cy v Ben & Dee, Eli & Gus v Fay & Hal; Ida, Jo, Kit and Lu wait. */
 const twelve = (opts: { format?: Format; courts?: number; scoring?: 'winner' } = {}) =>
   fillCourts(createSession({ format: opts.format ?? 'fair', courts: opts.courts ?? 2, names: NAMES, scoring: opts.scoring }), T0)
+
+/** 3 courts, 12 players, games on since T0: every court busy, nobody waiting. */
+const threeCourts = () => twelve({ courts: 3 })
 
 // ---------- start times ----------
 
@@ -307,11 +312,16 @@ const CASES: Case[] = [
   [
     'a free court removed',
     () => fillCourts(createSession({ format: 'fair', courts: 2, names: NAMES.slice(0, 6) }), T0),
-    (user) => click(user, board.closeCourt(2)),
+    (user) => closeFromMenu(user, 2),
   ],
-  ['a busy court set to close', twelve, (user) => click(user, board.closeCourt(2))],
-  ['Keep court', () => closeLastCourt(twelve()), async (user) => user.click((await courtMenu(user, 2)).getByRole('button', { name: board.keepCourt }))],
-  ['the score that closed a court', () => closeLastCourt(twelve()), (user) => enterScore(user, 2, 11, 3)],
+  ['a busy court set to close', twelve, (user) => closeFromMenu(user, 2)],
+  ['Court 1, busy, set to close (T10.8)', twelve, (user) => closeFromMenu(user, 1)],
+  ['a second court set to close while the first still is (T10.8)', () => closeCourt(threeCourts(), 1), (user) => closeFromMenu(user, 3)],
+  ['Court 2 of 3 closed, free (T10.8)', () => fillCourts(createSession({ format: 'fair', courts: 3, names: NAMES.slice(0, 6) }), T0), (user) => closeFromMenu(user, 2)],
+  ['Keep court', () => closeCourt(twelve(), 2), async (user) => user.click((await courtMenu(user, 2)).getByRole('button', { name: board.keepCourt }))],
+  ['the score that closed a court', () => closeCourt(twelve(), 2), (user) => enterScore(user, 2, 11, 3)],
+  ['the score that closed Court 1 while Court 2 plays on (T10.8)', () => closeCourt(twelve(), 1), (user) => enterScore(user, 1, 11, 3)],
+  ['Court 1 opened again, and the game that filled it (T10.8)', () => fillCourts(closeCourt(createSession({ format: 'fair', courts: 2, names: NAMES }), 1), T0), (user) => click(user, board.addCourt)],
   [
     'a pair locked',
     twelve,

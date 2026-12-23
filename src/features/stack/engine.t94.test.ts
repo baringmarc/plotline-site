@@ -6,27 +6,31 @@
 // busy one and refusing past 1 and 12". Since T10.6c (user, 2026-12-23) a new court fills at once in Americano and
 // Mexicano too, instead of from the next round.
 //
-// Plan names: `setCourts(session, n): Session` returns the session with `courts` set to n and does not fill courts
-// itself (the board runs `fillCourts` after every action). `StackError` code `'bad-courts'` for a non-integer or
-// anything outside `MIN_COURTS`–`MAX_COURTS` (1–12); a new code `'court-busy'` when a game is still playing on a
-// court above n. Saves (`deserialize`): a finished, skipped (or cancelled) game may sit on a court above `courts`
+// Changed by the user on 2026-12-24 (T10.8 Acceptance; SPEC §6 row of 2026-12-24): any court can be closed. `setCourts`
+// and its `court-busy` code are gone; `addCourt(session)` opens a court and `closeCourt(session, court)` closes one (a
+// busy one after its game). Neither fills courts (the board runs `fillCourts` after every action). `StackError` code
+// `'bad-courts'` past 12 open, for the last court that would stay, and for a court that isn't open. Closing courts
+// other than the last is in engine.t108close.test.ts. Saves (`deserialize`): a finished, skipped (or cancelled) game may sit on a court above `courts`
 // (that court was removed later), up to `MAX_COURTS`; a playing game must still be on a court within `courts`. No
 // save version change.
 //
 // Team order: a team is compared as a set of players; which team is A is checked where SPEC names it (Fair rotation:
 // four solos play 1 & 3 against 2 & 4, team A holding the side first in line).
 import { describe, expect, it } from 'vitest'
+import * as engine from './engine'
 import {
   MAX_COURTS,
   MIN_COURTS,
   StackError,
+  addCourt,
+  closeCourt,
   createSession,
   deserialize,
   fillCourts,
+  openCourts,
   recordScore,
   removePlayer,
   serialize,
-  setCourts,
   skipGame,
   standings,
 } from './engine'
@@ -72,18 +76,26 @@ function deepFreeze<T>(o: T): T {
 
 const snapshotOf = (s: Session) => JSON.parse(JSON.stringify(s)) as Session
 
-// ---------- setCourts itself ----------
+// ---------- addCourt itself ----------
 
-describe('setCourts sets the count and nothing else (T9.4)', () => {
+describe('addCourt opens a court and does nothing else (T9.4; `addCourt` since T10.8)', () => {
+  it('replaces `setCourts` and `closeLastCourt` (T10.8)', () => {
+    expect(engine).toHaveProperty('addCourt')
+    expect(engine).toHaveProperty('closeCourt')
+    expect(engine).not.toHaveProperty('setCourts')
+    expect(engine).not.toHaveProperty('closeLastCourt')
+  })
+
   it('the court limits are still 1 and 12', () => {
     expect(MIN_COURTS).toBe(1)
     expect(MAX_COURTS).toBe(12)
   })
 
-  it('returns the session with courts set to n, the games and the line as they were, without filling the new court', () => {
+  it('returns the session with one court more, the games and the line as they were, without filling the new court', () => {
     const s = deepFreeze(start('fair', 1, 8))
-    const next = setCourts(s, 2)
+    const next = addCourt(s)
     expect(next.courts).toBe(2)
+    expect(openCourts(next)).toEqual([1, 2])
     expect(next.games).toEqual(s.games)
     expect(next.line).toEqual(s.line)
     expect(next.players).toEqual(s.players)
@@ -93,7 +105,7 @@ describe('setCourts sets the count and nothing else (T9.4)', () => {
   it('does not change its input', () => {
     const s = deepFreeze(start('fair', 2, 6))
     const before = snapshotOf(s)
-    setCourts(s, 3)
+    addCourt(s)
     expect(s).toEqual(before)
   })
 })
@@ -104,7 +116,7 @@ describe('adding a court in a continuous format fills it at once from the front 
   it('Fair rotation doubles: the four at the front of the line go on the new court 2, 1 & 3 against 2 & 4', () => {
     const s = start('fair', 1, 8)
     expect(names(s, s.line)).toEqual(['Eli', 'Fay', 'Gus', 'Hal'])
-    const next = fillCourts(setCourts(s, 2))
+    const next = fillCourts(addCourt(s))
     const g = onCourt(next, 2)
     expect(team(next, g.teamA)).toEqual(['Eli', 'Gus'])
     expect(team(next, g.teamB)).toEqual(['Fay', 'Hal'])
@@ -114,7 +126,7 @@ describe('adding a court in a continuous format fills it at once from the front 
   })
 
   it('Fair rotation: the board after adding a court is the one it would have been with two courts from the start', () => {
-    const added = fillCourts(setCourts(start('fair', 1, 8), 2))
+    const added = fillCourts(addCourt(start('fair', 1, 8)))
     expect(added.games).toEqual(start('fair', 2, 8).games)
     expect(added.line).toEqual(start('fair', 2, 8).line)
   })
@@ -122,14 +134,14 @@ describe('adding a court in a continuous format fills it at once from the front 
   it('Fair rotation singles: the two at the front of the line go on the new court', () => {
     const s = start('fair', 1, 4, 'singles')
     expect(names(s, s.line)).toEqual(['Cy', 'Dee'])
-    const next = fillCourts(setCourts(s, 2))
+    const next = fillCourts(addCourt(s))
     const g = onCourt(next, 2)
     expect([...names(next, g.teamA), ...names(next, g.teamB)]).toEqual(['Cy', 'Dee'])
   })
 
   it('with too few waiting, the new court is added but stays free', () => {
     const s = start('fair', 1, 6)
-    const next = fillCourts(setCourts(s, 2))
+    const next = fillCourts(addCourt(s))
     expect(next.courts).toBe(2)
     expect(on(next, 2)).toBeUndefined()
     expect(names(next, next.line)).toEqual(['Eli', 'Fay'])
@@ -139,7 +151,7 @@ describe('adding a court in a continuous format fills it at once from the front 
     for (const play of ['singles', 'doubles'] as Play[]) {
       const count = play === 'singles' ? 4 : 8
       const s = start('round-robin', 1, count, play)
-      const next = fillCourts(setCourts(s, 2))
+      const next = fillCourts(addCourt(s))
       expect(on(next, 2), play).toBeDefined()
       expect(onCourt(next, 1), play).toEqual(onCourt(s, 1))
       expect(next.games, play).toEqual(start('round-robin', 2, count, play).games)
@@ -153,7 +165,7 @@ describe('adding a court in Americano and Mexicano fills it at once (T10.6c; fro
       const s = start(format, 1, 8)
       expect(playing(s)).toHaveLength(1)
       const waiting = team(s, s.line)
-      let next = fillCourts(setCourts(s, 2))
+      let next = fillCourts(addCourt(s))
       expect(next.courts).toBe(2)
       const added = onCourt(next, 2)
       expect(team(next, [...added.teamA, ...added.teamB])).toEqual(waiting)
@@ -177,8 +189,9 @@ describe('removing a free last court (T9.4)', () => {
   it('Fair rotation: court 3 is free, so it goes; the games on courts 1 and 2 and the line are unchanged', () => {
     const s = deepFreeze(start('fair', 3, 10))
     expect(on(s, 3)).toBeUndefined()
-    const next = setCourts(s, 2)
+    const next = closeCourt(s, 3)
     expect(next.courts).toBe(2)
+    expect(openCourts(next)).toEqual([1, 2])
     expect(next.games).toEqual(s.games)
     expect(next.line).toEqual(s.line)
     // Filling afterwards puts nothing on the removed court.
@@ -191,7 +204,7 @@ describe('removing a free last court (T9.4)', () => {
     const last = onCourt(s, 2)
     s = recordScore(s, last.id, 11, 6)
     const before = standings(s)
-    const next = setCourts(s, 1)
+    const next = closeCourt(s, 2)
     expect(next.courts).toBe(1)
     const kept = next.games.find((g) => g.id === last.id)!
     expect(kept).toMatchObject({ court: 2, status: 'scored', scoreA: 11, scoreB: 6 })
@@ -205,63 +218,73 @@ describe('removing a free last court (T9.4)', () => {
   it('a court whose game was skipped can go', () => {
     let s = start('fair', 2, 8)
     s = skipGame(s, onCourt(s, 2).id)
-    expect(setCourts(s, 1).courts).toBe(1)
+    expect(closeCourt(s, 2).courts).toBe(1)
   })
 
   it('in Americano, a court with too few waiting to fill it can go while the other plays', () => {
     const s = start('americano', 2, 6)
     expect(on(s, 2)).toBeUndefined()
-    const next = setCourts(s, 1)
+    const next = closeCourt(s, 2)
     expect(next.courts).toBe(1)
     expect(next.games).toEqual(s.games)
   })
 })
 
-describe('refusing to remove a busy court (T9.4)', () => {
-  it("a game playing on the last court: 'court-busy', and the session is unchanged", () => {
+describe('a busy court is never dropped with its game on (T9.4; it closes after the game, for any court since T10.8)', () => {
+  it('a game playing on the last court: the court stays with its game, and the session passed in is unchanged', () => {
     const s = deepFreeze(start('fair', 2, 8))
     const before = snapshotOf(s)
     expect(on(s, 2)).toBeDefined()
-    expectCode(() => setCourts(s, 1), 'court-busy')
+    const next = closeCourt(s, 2)
+    expect(next.courts).toBe(2)
+    expect(openCourts(next)).toEqual([1, 2])
+    expect(next.games).toEqual(s.games)
+    expect(next.closing).toEqual([2])
     expect(s).toEqual(before)
   })
 
-  it("a game playing on any court above n is refused, not only the last one: 'court-busy'", () => {
-    // Three courts, eight players: courts 1 and 2 busy, court 3 free. Going to one court would drop court 2's game.
+  it('a game playing on a court that isn’t the last: it stays too, and the free last court is left alone', () => {
+    // Three courts, eight players: courts 1 and 2 busy, court 3 free.
     const s = deepFreeze(start('fair', 3, 8))
     expect(on(s, 2)).toBeDefined()
     expect(on(s, 3)).toBeUndefined()
-    expectCode(() => setCourts(s, 1), 'court-busy')
+    const next = closeCourt(s, 2)
+    expect(openCourts(next)).toEqual([1, 2, 3])
+    expect(next.games).toEqual(s.games)
+    expect(next.closing).toEqual([2])
   })
 
-  it('in Mexicano too, a court with a game still on is refused', () => {
+  it('in Mexicano too, a court with a game still on stays', () => {
     const s = deepFreeze(start('mexicano', 2, 8))
     expect(on(s, 2)).toBeDefined()
-    expectCode(() => setCourts(s, 1), 'court-busy')
+    const next = closeCourt(s, 2)
+    expect(openCourts(next)).toEqual([1, 2])
+    expect(next.games).toEqual(s.games)
+    expect(next.closing).toEqual([2])
   })
 })
 
 describe("refusing past 1 and 12: 'bad-courts' (T9.4)", () => {
   it('removing the only court is refused', () => {
     const s = deepFreeze(createSession({ format: 'fair', courts: 1, names: NAMES.slice(0, 2) }))
-    expectCode(() => setCourts(s, 0), 'bad-courts')
+    expectCode(() => closeCourt(s, 1), 'bad-courts')
     expect(s.courts).toBe(1)
   })
 
   it('adding a 13th court is refused', () => {
     const s = deepFreeze(start('fair', 12, 10))
-    expectCode(() => setCourts(s, 13), 'bad-courts')
+    expectCode(() => addCourt(s), 'bad-courts')
     expect(s.courts).toBe(12)
   })
 
   it('11 → 12 is allowed, 2 → 1 is allowed', () => {
-    expect(setCourts(start('fair', 11, 4), 12).courts).toBe(12)
-    expect(setCourts(createSession({ format: 'fair', courts: 2, names: NAMES.slice(0, 2) }), 1).courts).toBe(1)
+    expect(addCourt(start('fair', 11, 4)).courts).toBe(12)
+    expect(closeCourt(createSession({ format: 'fair', courts: 2, names: NAMES.slice(0, 2) }), 2).courts).toBe(1)
   })
 
-  it.each([[-1], [1.5], [Number.NaN], [Number.POSITIVE_INFINITY], [100]])('refuses %s', (n) => {
+  it.each([[-1], [0], [1.5], [3], [Number.NaN], [Number.POSITIVE_INFINITY], [100]])('refuses to close %s, which isn’t an open court', (n) => {
     const s = deepFreeze(start('fair', 2, 4))
-    expectCode(() => setCourts(s, n), 'bad-courts')
+    expectCode(() => closeCourt(s, n), 'bad-courts')
   })
 })
 
@@ -274,7 +297,7 @@ describe('saves with a removed court (T9.4)', () => {
     if (end === 'scored') s = recordScore(s, g.id, 11, 4)
     else if (end === 'skipped') s = skipGame(s, g.id)
     else s = removePlayer(s, g.teamA[0])
-    return fillCourts(setCourts(s, 1))
+    return fillCourts(closeCourt(s, 2))
   }
 
   it.each([['scored'], ['skipped'], ['cancelled']] as const)(

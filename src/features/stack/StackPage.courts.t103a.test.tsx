@@ -7,7 +7,8 @@
 // Plan names (copy under `paddleStack.board`): region "Court N"; `justStarted`, `minutes(n)` (nothing when
 // `minutesOnCourt` is null; it moves on by itself, at least every 30 s); a button per side `sideWon(team, n)`;
 // `courtOptions(n)` opens the dialog `courtMenu(n)`, and isn't there when the menu would be empty; `waiting` or
-// `waitingSingles` on an empty court; the row `courtsOpen(n)`, `closeCourt(last)`, `addCourt`.
+// `waitingSingles` on an empty court; the row `courtsOpen(n)` and `addCourt`. Since T10.8 (user, 2026-12-24)
+// `closeCourt(n)` is in every court's menu while another court stays open, and no longer in the row.
 // The Replace dialog itself is in ReplaceDialog.t95.test.tsx, closing a court in StackPage.t94close.test.tsx, win
 // streaks in StackPage.t86.test.tsx. Sizes (44 px targets, the first 200 px) and axe are Playwright's.
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
@@ -15,7 +16,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { paddleStack } from '../../config/site'
-import { closeLastCourt, createSession, fillCourts } from './engine'
+import { closeCourt, createSession, fillCourts } from './engine'
 import { StackPage } from './StackPage'
 import { loadStack, saveStack } from './storage'
 import type { Session } from './types'
@@ -220,18 +221,23 @@ describe('the court menu has only what applies (T10.3a)', () => {
     expect(offered(await courtMenu(user, 1), 1)).toEqual([board.replaceOpen, board.score.none])
   })
 
-  it('of two busy courts, only the last can close', async () => {
+  it('of two busy courts, either can close, from its own menu (T10.8)', async () => {
     const user = userEvent.setup()
     renderWith(start(2, 10))
-    expect(offered(await courtMenu(user, 1), 1)).toEqual([board.replaceOpen, board.score.none])
+    expect(offered(await courtMenu(user, 1), 1)).toEqual([board.replaceOpen, board.score.none, board.closeCourt(1)])
     await user.keyboard('{Escape}')
     expect(offered(await courtMenu(user, 2), 2)).toEqual([board.replaceOpen, board.score.none, board.closeCourt(2)])
   })
 
-  it('a closing court: Keep court instead of Close court', async () => {
+  it.each([
+    [2, 1],
+    [1, 2],
+  ])('Court %i closing: Keep court instead of Close court; Court %i, the only one staying, has neither (T10.8)', async (closes, stays) => {
     const user = userEvent.setup()
-    renderWith(closeLastCourt(start(2, 10)))
-    expect(offered(await courtMenu(user, 2), 2)).toEqual([board.replaceOpen, board.score.none, board.keepCourt])
+    renderWith(closeCourt(start(2, 10), closes))
+    expect(offered(await courtMenu(user, closes), closes)).toEqual([board.replaceOpen, board.score.none, board.keepCourt])
+    await user.keyboard('{Escape}')
+    expect(offered(await courtMenu(user, stays), stays)).toEqual([board.replaceOpen, board.score.none])
   })
 
   it('a free last court: only Close court', async () => {
@@ -240,12 +246,14 @@ describe('the court menu has only what applies (T10.3a)', () => {
     expect(offered(await courtMenu(user, 2), 2)).toEqual([board.closeCourt(2)])
   })
 
-  it('no options button when nothing applies: a free court that isn’t the last, or the only one', () => {
-    const { unmount } = renderWith(start(3, 6))
-    expect(optionsButton(1)).toBeInTheDocument()
-    expect(optionsButton(2)).toBeNull()
-    expect(optionsButton(3)).toBeInTheDocument()
-    unmount()
+  it('a free court that isn’t the last: only Close court too (T10.8)', async () => {
+    const user = userEvent.setup()
+    renderWith(start(3, 6))
+    for (const n of [1, 2, 3]) expect(optionsButton(n), `court ${n}`).toBeInTheDocument()
+    expect(offered(await courtMenu(user, 2), 2)).toEqual([board.closeCourt(2)])
+  })
+
+  it('no options button when nothing applies: the only court, free', () => {
     renderWith(start(1, 3))
     expect(court(1)).toHaveTextContent(board.waiting)
     expect(optionsButton(1)).toBeNull()
@@ -255,7 +263,7 @@ describe('the court menu has only what applies (T10.3a)', () => {
     const user = userEvent.setup()
     renderWith(start(2, 10))
     await user.click((await courtMenu(user, 2)).getByRole('button', { name: board.closeCourt(2) }))
-    expect(saved()).toMatchObject({ courts: 2, closing: true })
+    expect(saved()).toMatchObject({ courts: 2, closing: [2] })
     expect(court(2)).toHaveTextContent(board.courtClosing)
     expect(court(1)).not.toHaveTextContent(board.courtClosing)
   })
@@ -283,23 +291,35 @@ describe('the court menu has only what applies (T10.3a)', () => {
 // ---------- the courts row ----------
 
 describe('the courts row (T10.3a)', () => {
+  it('has only how many courts are open and Add a court; no Close court (T10.8, user 2026-12-24)', () => {
+    renderWith(start(3, 10))
+    expect(screen.getByText(board.courtsOpen(3))).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: board.addCourt })).toBeEnabled()
+    expect(screen.queryByRole('button', { name: /^Close court/ })).toBeNull()
+  })
+
   it('1 court open: it can’t be closed, and one can be added', async () => {
     const user = userEvent.setup()
     renderWith(start(1, 10))
     expect(screen.getByText(board.courtsOpen(1))).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: board.closeCourt(1) })).toBeDisabled()
+    expect(offered(await courtMenu(user, 1), 1)).toEqual([board.replaceOpen, board.score.none])
+    await user.keyboard('{Escape}')
     await user.click(screen.getByRole('button', { name: board.addCourt }))
     expect(screen.getByText(board.courtsOpen(2))).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: board.closeCourt(2) })).toBeEnabled()
-    // The new court fills from the line.
+    // The new court fills from the line, and can be closed.
     expect(sides(2)).toHaveLength(2)
+    expect((await courtMenu(user, 2)).getByRole('button', { name: board.closeCourt(2) })).toBeEnabled()
   })
 
-  it('12 courts open: none can be added, and the hint says why', () => {
+  it('12 courts open: none can be added, and the hint says why; any can be closed', async () => {
+    const user = userEvent.setup()
     renderWith(start(12, 10))
     expect(screen.getByText(board.courtsOpen(12))).toBeInTheDocument()
     expect(screen.getByRole('button', { name: board.addCourt })).toBeDisabled()
     expect(screen.getByRole('button', { name: board.addCourt })).toHaveAccessibleDescription(board.courtsMax)
-    expect(screen.getByRole('button', { name: board.closeCourt(12) })).toBeEnabled()
+    for (const n of [1, 7, 12]) {
+      expect((await courtMenu(user, n)).getByRole('button', { name: board.closeCourt(n) })).toBeEnabled()
+      await user.keyboard('{Escape}')
+    }
   })
 })

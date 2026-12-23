@@ -7,7 +7,7 @@ import { useEffect, useId, useMemo, useRef, useState, type RefObject } from 'rea
 import { Link, useParams } from 'react-router-dom'
 import { paddleStack } from '../../../config/paddleStack'
 import { useHideSiteChrome } from '../../../routes/siteChrome'
-import { standings } from '../engine'
+import { openCourts, standings } from '../engine'
 import { loadStackFonts } from '../fonts'
 import { minutesOnCourt } from '../gameTime'
 import { Recap } from '../Recap'
@@ -205,13 +205,19 @@ function MyGames({ session, playerId }: { session: Session; playerId: string }) 
 
 function Courts({ session }: { session: Session }) {
   const [now, setNow] = useState(() => Date.now())
+  // Also read the clock on every update: a game that just went on starts after the last tick, so it would show no time.
   useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), CLOCK_MS)
-    return () => clearInterval(timer)
-  }, [])
+    const tick = () => setNow(Date.now())
+    const first = setTimeout(tick, 0)
+    const timer = setInterval(tick, CLOCK_MS)
+    return () => {
+      clearTimeout(first)
+      clearInterval(timer)
+    }
+  }, [session])
   return (
     <div className="lv-courts">
-      {Array.from({ length: session.courts }, (_, i) => i + 1).map((n) => (
+      {openCourts(session).map((n) => (
         <Court key={n} number={n} game={session.games.find((g) => g.status === 'playing' && g.court === n)} session={session} now={now} />
       ))}
     </div>

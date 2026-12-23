@@ -8,27 +8,29 @@
 // cancelled (nobody starts on it), Winners stay sending all four off a closing court, and saves keeping a closing
 // court".
 //
-// Plan names: `Session.closing?: true`, set only while the last court has a game on it. `closeLastCourt(session)`:
-// at 1 court `StackError` 'bad-courts'; last court free → courts − 1; last court busy → `closing: true` (unchanged if
-// already closing). `keepCourt(session)` clears `closing` (unchanged if not closing). `setCourts` keeps its
-// 'bad-courts' and 'court-busy' guards and also clears `closing` (+ Court is `setCourts(s, s.courts + 1)`). When the
-// closing court's game ends (`recordScore`, `recordWinner`, `skipGame`, or `removePlayer` cancelling it) the court goes
-// in that same action (courts − 1, `closing` cleared); the players go to the line as their format says, except
-// Winners stay, where all four go to the back, losers first. Saves stay version 4: `closing: true` loads only with
-// courts ≥ 2 and a playing game on the last court; it's refused in v1–v3 saves and as any value but `true`.
+// Plan names, changed by the user on 2026-12-24 (T10.8 Acceptance; SPEC §6 row of 2026-12-24: any court can close, and
+// Add a court no longer clears a mark): `Session.closing?: number[]`, the courts that close after their game.
+// `closeCourt(session, court)`: 'bad-courts' for the only court; free → it goes; busy → marked (unchanged if already
+// closing). `keepCourt(session, court)` clears its mark (unchanged if not closing). `addCourt(session)` leaves the marks.
+// When the closing court's game ends (`recordScore`, `recordWinner`, `skipGame`, or `removePlayer` cancelling it) the
+// court goes in that same action; the players go to the line as their format says, except Winners stay, where all four
+// go to the back, losers first. In saves `closing` is a list from version 6 (`true` before, tested in
+// engine.t108close.test.ts), and it's refused in v1–v3 saves. Here the last court closes; the others are in
+// engine.t108close.test.ts.
 import { describe, expect, it } from 'vitest'
 import {
   StackError,
-  closeLastCourt,
+  addCourt,
+  closeCourt,
   createSession,
   deserialize,
   fillCourts,
   keepCourt,
+  openCourts,
   recordScore,
   recordWinner,
   removePlayer,
   serialize,
-  setCourts,
   skipGame,
 } from './engine'
 import type { Format, Game, Play, Session } from './types'
@@ -77,18 +79,18 @@ function deepFreeze<T>(o: T): T {
 
 const copy = (s: Session) => JSON.parse(JSON.stringify(s)) as Session
 
-// ---------- closeLastCourt ----------
+// ---------- closeCourt on the last court ----------
 
-describe('closeLastCourt: − Court on a free last court removes it at once (T9.4, 2026-12-08)', () => {
+describe('closeCourt on a free last court removes it at once (T9.4, 2026-12-08)', () => {
   it('Fair rotation, six players on two courts: court 2 is free, so courts goes to 1 with no closing mark', () => {
     const s = deepFreeze(start('fair', 2, 6))
     expect(on(s, 2)).toBeUndefined()
-    const next = closeLastCourt(s)
+    const next = closeCourt(s, 2)
     expect(next.courts).toBe(1)
     expect(next.closing).toBeUndefined()
     expect(next.games).toEqual(s.games)
     expect(next.line).toEqual(s.line)
-    expect(next).toEqual(setCourts(s, 1))
+    expect(next).toEqual({ ...s, courts: 1 })
   })
 
   it('a court whose game has ended (and that did not refill) goes at once', () => {
@@ -96,7 +98,7 @@ describe('closeLastCourt: − Court on a free last court removes it at once (T9.
     const g2 = onCourt(s, 2)
     s = recordScore(s, g2.id, 11, 7)
     expect(on(s, 2)).toBeUndefined()
-    const next = closeLastCourt(s)
+    const next = closeCourt(s, 2)
     expect(next.courts).toBe(1)
     expect(next.closing).toBeUndefined()
     expect(next.games.find((g) => g.id === g2.id)).toMatchObject({ court: 2, status: 'scored' })
@@ -104,20 +106,20 @@ describe('closeLastCourt: − Court on a free last court removes it at once (T9.
 
   it("at 1 court it is refused with 'bad-courts', and the session is unchanged", () => {
     const free = deepFreeze(createSession({ format: 'fair', courts: 1, names: NAMES.slice(0, 2) }))
-    expectCode(() => closeLastCourt(free), 'bad-courts')
+    expectCode(() => closeCourt(free, 1), 'bad-courts')
     // Also when that one court is busy: there is no court to close.
     const busy = deepFreeze(start('fair', 1, 4))
     expect(on(busy, 1)).toBeDefined()
-    expectCode(() => closeLastCourt(busy), 'bad-courts')
+    expectCode(() => closeCourt(busy, 1), 'bad-courts')
     expect(busy.closing).toBeUndefined()
   })
 })
 
-describe('closeLastCourt: − Court on a busy last court marks it closing (T9.4, 2026-12-08)', () => {
-  it('the game on court 2 plays on: courts stays 2, closing is true, the games and the line are unchanged', () => {
+describe('closeCourt on a busy last court marks it closing (T9.4, 2026-12-08)', () => {
+  it('the game on court 2 plays on: courts stays 2, closing is [2], the games and the line are unchanged', () => {
     const s = deepFreeze(twoBusy())
-    const next = closeLastCourt(s)
-    expect(next.closing).toBe(true)
+    const next = closeCourt(s, 2)
+    expect(next.closing).toEqual([2])
     expect(next.courts).toBe(2)
     expect(next.games).toEqual(s.games)
     expect(next.line).toEqual(s.line)
@@ -128,26 +130,26 @@ describe('closeLastCourt: − Court on a busy last court marks it closing (T9.4,
   it('does not change its input', () => {
     const s = deepFreeze(twoBusy())
     const before = copy(s)
-    closeLastCourt(s)
+    closeCourt(s, 2)
     expect(s).toEqual(before)
   })
 
   it('already closing: unchanged', () => {
-    const closing = deepFreeze(closeLastCourt(twoBusy()))
-    expect(closeLastCourt(closing)).toEqual(closing)
+    const closing = deepFreeze(closeCourt(twoBusy(), 2))
+    expect(closeCourt(closing, 2)).toEqual(closing)
   })
 
-  it('works on the highest-numbered court: three busy courts mark court 3, and courts 1 and 2 are untouched', () => {
+  it('of three busy courts it marks the one asked for: court 3, and courts 1 and 2 are untouched', () => {
     const s = start('fair', 3, 12)
     expect(on(s, 3)).toBeDefined()
-    const next = closeLastCourt(s)
-    expect(next.closing).toBe(true)
+    const next = closeCourt(s, 3)
+    expect(next.closing).toEqual([3])
     expect(next.courts).toBe(3)
     expect(next.games).toEqual(s.games)
   })
 
   it('filling the courts while closing changes nothing (the game is still on court 2)', () => {
-    const closing = closeLastCourt(twoBusy())
+    const closing = closeCourt(twoBusy(), 2)
     expect(fillCourts(closing)).toEqual(closing)
   })
 })
@@ -157,22 +159,22 @@ describe('closeLastCourt: − Court on a busy last court marks it closing (T9.4,
 describe('keepCourt undoes the closing mark (T9.4, 2026-12-08)', () => {
   it('clears closing; the court, its game and the line are as before', () => {
     const s = twoBusy()
-    const closing = deepFreeze(closeLastCourt(s))
-    const kept = keepCourt(closing)
+    const closing = deepFreeze(closeCourt(s, 2))
+    const kept = keepCourt(closing, 2)
     expect(kept.closing).toBeUndefined()
     expect(kept.courts).toBe(2)
     expect(kept).toEqual(s)
     // Its input is untouched.
-    expect(closing.closing).toBe(true)
+    expect(closing.closing).toEqual([2])
   })
 
   it('not closing: unchanged', () => {
     const s = deepFreeze(twoBusy())
-    expect(keepCourt(s)).toEqual(s)
+    expect(keepCourt(s, 2)).toEqual(s)
   })
 
   it('after Keep court, the court refills as usual when its game ends', () => {
-    let s = keepCourt(closeLastCourt(twoBusy()))
+    let s = keepCourt(closeCourt(twoBusy(), 2), 2)
     s = fillCourts(recordScore(s, onCourt(s, 2).id, 11, 5))
     expect(s.courts).toBe(2)
     const g = onCourt(s, 2)
@@ -181,31 +183,33 @@ describe('keepCourt undoes the closing mark (T9.4, 2026-12-08)', () => {
   })
 })
 
-// ---------- setCourts and the closing mark ----------
+// ---------- addCourt and the closing mark ----------
 
-describe('setCourts and a closing court (T9.4, 2026-12-08)', () => {
-  it('+ Court (setCourts to courts + 1) clears the closing mark and adds court 3; court 2 keeps its game', () => {
-    const closing = closeLastCourt(twoBusy())
-    const next = setCourts(closing, closing.courts + 1)
+describe('Add a court and a closing court (T9.4, 2026-12-08; the mark stays since T10.8, user 2026-12-24)', () => {
+  it('Add a court leaves the closing mark alone and adds court 3; court 2 keeps its game', () => {
+    const closing = closeCourt(twoBusy(), 2)
+    const next = addCourt(closing)
     expect(next.courts).toBe(3)
-    expect(next.closing).toBeUndefined()
+    expect(next.closing).toEqual([2])
+    expect(openCourts(next)).toEqual([1, 2, 3])
     expect(onCourt(next, 2)).toEqual(onCourt(closing, 2))
   })
 
-  it("still refuses to drop the closing court while its game is on: 'court-busy', unchanged", () => {
-    const closing = deepFreeze(closeLastCourt(twoBusy()))
-    expectCode(() => setCourts(closing, 1), 'court-busy')
-    expect(closing.closing).toBe(true)
-    expect(closing.courts).toBe(2)
+  it('closing it again doesn’t drop it while its game is on: unchanged', () => {
+    const closing = deepFreeze(closeCourt(twoBusy(), 2))
+    const again = closeCourt(closing, 2)
+    expect(again).toEqual(closing)
+    expect(again.closing).toEqual([2])
+    expect(again.courts).toBe(2)
   })
 
-  it("still refuses past 12: 'bad-courts'", () => {
+  it("still refuses past 12, a closing court counted as open: 'bad-courts'", () => {
     // 48 players fill all 12 courts, so court 12 is busy.
     const many = Array.from({ length: 48 }, (_, i) => `P${i + 1}`)
-    const closing = deepFreeze(closeLastCourt(fillCourts(createSession({ format: 'fair', courts: 12, names: many }))))
-    expect(closing.closing).toBe(true)
+    const closing = deepFreeze(closeCourt(fillCourts(createSession({ format: 'fair', courts: 12, names: many })), 12))
+    expect(closing.closing).toEqual([12])
     expect(closing.courts).toBe(12)
-    expectCode(() => setCourts(closing, 13), 'bad-courts')
+    expectCode(() => addCourt(closing), 'bad-courts')
   })
 })
 
@@ -213,7 +217,7 @@ describe('setCourts and a closing court (T9.4, 2026-12-08)', () => {
 
 describe('the closing court goes when its game ends, and nobody starts on it (T9.4, 2026-12-08)', () => {
   it('scored (Points): courts goes to 1 in that same action, closing cleared; the four go to the back in the order they came on', () => {
-    const closing = closeLastCourt(twoBusy())
+    const closing = closeCourt(twoBusy(), 2)
     const g2 = onCourt(closing, 2)
     const next = recordScore(closing, g2.id, 11, 5)
     expect(next.courts).toBe(1)
@@ -230,7 +234,7 @@ describe('the closing court goes when its game ends, and nobody starts on it (T9
   })
 
   it('won (Winner only): courts goes to 1, closing cleared, nobody starts on court 2', () => {
-    const closing = closeLastCourt(twoBusy('fair', 'winner'))
+    const closing = closeCourt(twoBusy('fair', 'winner'), 2)
     const g2 = onCourt(closing, 2)
     const next = recordWinner(closing, g2.id, 'B')
     expect(next.courts).toBe(1)
@@ -241,7 +245,7 @@ describe('the closing court goes when its game ends, and nobody starts on it (T9
   })
 
   it('skipped: courts goes to 1, closing cleared, the four go to the back in the order they came on', () => {
-    const closing = closeLastCourt(twoBusy())
+    const closing = closeCourt(twoBusy(), 2)
     const g2 = onCourt(closing, 2)
     const next = skipGame(closing, g2.id)
     expect(next.courts).toBe(1)
@@ -252,7 +256,7 @@ describe('the closing court goes when its game ends, and nobody starts on it (T9
   })
 
   it('cancelled (a player on it removed): courts goes to 1, closing cleared, the other three go to the front of the line', () => {
-    const closing = closeLastCourt(twoBusy())
+    const closing = closeCourt(twoBusy(), 2)
     const g2 = onCourt(closing, 2)
     const next = removePlayer(closing, idOf(closing, 'Eli'))
     expect(next.courts).toBe(1)
@@ -264,26 +268,26 @@ describe('the closing court goes when its game ends, and nobody starts on it (T9
   })
 
   it('a game ending on another court does not close it: court 2 stays closing, court 1 refills', () => {
-    const closing = closeLastCourt(twoBusy())
+    const closing = closeCourt(twoBusy(), 2)
     const next = fillCourts(recordScore(closing, onCourt(closing, 1).id, 11, 3))
     expect(next.courts).toBe(2)
-    expect(next.closing).toBe(true)
+    expect(next.closing).toEqual([2])
     expect(onCourt(next, 2)).toEqual(onCourt(closing, 2))
     expect(on(next, 1)).toBeDefined()
   })
 
   it('removing a waiting player does not close it', () => {
-    const closing = closeLastCourt(twoBusy())
+    const closing = closeCourt(twoBusy(), 2)
     const next = removePlayer(closing, idOf(closing, 'Ida'))
     expect(next.courts).toBe(2)
-    expect(next.closing).toBe(true)
+    expect(next.closing).toEqual([2])
   })
 
   it('three courts with court 3 closing: court 2 refilling leaves it closing; court 3’s game ending takes courts to 2', () => {
-    let s = closeLastCourt(start('fair', 3, 12))
+    let s = closeCourt(start('fair', 3, 12), 3)
     s = fillCourts(recordScore(s, onCourt(s, 2).id, 11, 9))
     expect(s.courts).toBe(3)
-    expect(s.closing).toBe(true)
+    expect(s.closing).toEqual([3])
     expect(on(s, 2)).toBeDefined()
     s = fillCourts(skipGame(s, onCourt(s, 3).id))
     expect(s.courts).toBe(2)
@@ -294,8 +298,8 @@ describe('the closing court goes when its game ends, and nobody starts on it (T9
 
   it('singles: the closing court goes when its game is scored', () => {
     const s = start('fair', 2, 6, 'singles')
-    const closing = closeLastCourt(s)
-    expect(closing.closing).toBe(true)
+    const closing = closeCourt(s, 2)
+    expect(closing.closing).toEqual([2])
     const next = fillCourts(recordScore(closing, onCourt(closing, 2).id, 11, 4))
     expect(next.courts).toBe(1)
     expect(next.closing).toBeUndefined()
@@ -305,8 +309,8 @@ describe('the closing court goes when its game ends, and nobody starts on it (T9
   it.each([['fair'], ['skill-groups'], ['winners-losers'], ['round-robin'], ['winners-split']] as const)(
     '%s: the closing court goes when its game is scored, and filling the courts starts nothing on it',
     (format) => {
-      const closing = closeLastCourt(twoBusy(format))
-      expect(closing.closing).toBe(true)
+      const closing = closeCourt(twoBusy(format), 2)
+      expect(closing.closing).toEqual([2])
       const g2 = onCourt(closing, 2)
       const next = fillCourts(recordScore(closing, g2.id, 11, 6))
       expect(next.courts).toBe(1)
@@ -322,8 +326,8 @@ describe('a closing court in Americano and Mexicano (T9.4, 2026-12-08; T10.6c)',
   it.each([['americano'], ['mexicano']] as const)(
     '%s: the closing court goes when its game ends, and its players go on when court 1 ends',
     (format) => {
-      const closing = closeLastCourt(start(format, 2, 8))
-      expect(closing.closing).toBe(true)
+      const closing = closeCourt(start(format, 2, 8), 2)
+      expect(closing.closing).toEqual([2])
       const off = onCourt(closing, 2)
       let s = fillCourts(recordScore(closing, off.id, 11, 5))
       expect(s.courts).toBe(1)
@@ -340,10 +344,10 @@ describe('a closing court in Americano and Mexicano (T9.4, 2026-12-08; T10.6c)',
   )
 
   it.each([['americano'], ['mexicano']] as const)('%s: court 1 refills at once while court 2 is closing (T10.6c)', (format) => {
-    const closing = closeLastCourt(start(format, 2, 12))
+    const closing = closeCourt(start(format, 2, 12), 2)
     const s = fillCourts(recordScore(closing, onCourt(closing, 1).id, 11, 5))
     expect(names(s, [...onCourt(s, 1).teamA, ...onCourt(s, 1).teamB]).sort()).toEqual(['Ida', 'Jo', 'Kim', 'Lu'])
-    expect(s.closing).toBe(true)
+    expect(s.closing).toEqual([2])
     expect(onCourt(s, 2)).toEqual(onCourt(closing, 2))
   })
 })
@@ -358,7 +362,7 @@ describe('Winners stay sends all four off a closing court, losers first (T9.4, 2
     const kept = onCourt(usual, 2)
     expect(names(usual, [...kept.teamA, ...kept.teamB]).sort()).toEqual(['Eli', 'Gus', 'Ida', 'Jo'])
 
-    const closing = closeLastCourt(s)
+    const closing = closeCourt(s, 2)
     const next = recordScore(closing, onCourt(closing, 2).id, 11, 5)
     expect(next.courts).toBe(1)
     expect(next.closing).toBeUndefined()
@@ -371,7 +375,7 @@ describe('Winners stay sends all four off a closing court, losers first (T9.4, 2
   })
 
   it('team B wins (Winner only): losers Eli, Gus, then winners Fay, Hal', () => {
-    const closing = closeLastCourt(twoBusy('winners-split', 'winner'))
+    const closing = closeCourt(twoBusy('winners-split', 'winner'), 2)
     const next = recordWinner(closing, onCourt(closing, 2).id, 'B')
     expect(next.courts).toBe(1)
     expect(names(next, next.line)).toEqual(['Ida', 'Jo', 'Eli', 'Gus', 'Fay', 'Hal'])
@@ -379,7 +383,7 @@ describe('Winners stay sends all four off a closing court, losers first (T9.4, 2
   })
 
   it('a skipped game on a closing court: all four go to the back in the order they came on', () => {
-    const closing = closeLastCourt(twoBusy('winners-split'))
+    const closing = closeCourt(twoBusy('winners-split'), 2)
     const next = skipGame(closing, onCourt(closing, 2).id)
     expect(next.courts).toBe(1)
     expect(names(next, next.line)).toEqual(['Ida', 'Jo', 'Eli', 'Fay', 'Gus', 'Hal'])
@@ -394,32 +398,34 @@ const load = (d: SaveData) => deserialize(JSON.stringify(d))
 
 describe('saves keep a closing court (T9.4, 2026-12-08)', () => {
   it('a closing session round-trips through serialize and deserialize, closing kept', () => {
-    const closing = closeLastCourt(twoBusy())
+    const closing = closeCourt(twoBusy(), 2)
     const d = saveOf(closing)
-    expect(d.session.closing).toBe(true)
+    expect(d.session.closing).toEqual([2])
     const back = deserialize(serialize(closing))
     expect(back).not.toBeNull()
-    expect(back!.closing).toBe(true)
+    expect(back!.closing).toEqual([2])
     expect(back).toEqual(closing)
   })
 
   it('a Winner only closing session round-trips too', () => {
-    const closing = closeLastCourt(twoBusy('fair', 'winner'))
+    const closing = closeCourt(twoBusy('fair', 'winner'), 2)
     expect(deserialize(serialize(closing))).toEqual(closing)
   })
 
   it('the save version is the current one (6 since T10.2)', () => {
-    expect(saveOf(closeLastCourt(twoBusy())).version).toBe(6)
+    expect(saveOf(closeCourt(twoBusy(), 2)).version).toBe(6)
   })
 
   it('a session that is not closing saves with no closing field', () => {
     expect('closing' in saveOf(twoBusy()).session).toBe(false)
-    expect('closing' in saveOf(keepCourt(closeLastCourt(twoBusy()))).session).toBe(false)
+    expect('closing' in saveOf(keepCourt(closeCourt(twoBusy(), 2), 2)).session).toBe(false)
   })
 
   it('closing with one court does not load', () => {
     const d = saveOf(start('fair', 1, 4))
     expect(load(d)).not.toBeNull()
+    d.session.closing = [1]
+    expect(load(d)).toBeNull()
     d.session.closing = true
     expect(load(d)).toBeNull()
   })
@@ -427,6 +433,8 @@ describe('saves keep a closing court (T9.4, 2026-12-08)', () => {
   it('closing with the last court free does not load (even with a game on court 1)', () => {
     const d = saveOf(start('fair', 2, 6))
     expect(load(d)).not.toBeNull()
+    d.session.closing = [2]
+    expect(load(d)).toBeNull()
     d.session.closing = true
     expect(load(d)).toBeNull()
   })
@@ -436,38 +444,47 @@ describe('saves keep a closing court (T9.4, 2026-12-08)', () => {
     s = recordScore(s, onCourt(s, 2).id, 11, 4)
     const d = saveOf(s)
     expect(load(d)).not.toBeNull()
+    d.session.closing = [2]
+    expect(load(d)).toBeNull()
     d.session.closing = true
     expect(load(d)).toBeNull()
   })
 
-  it.each([[false], ['true'], [1], [null], [{}]])('closing: %j does not load', (value) => {
-    const d = saveOf(closeLastCourt(twoBusy()))
+  it.each([[false], ['true'], [2], [null], [{}], [['2']], [[2.5]], [[[2]]], [[true]]])('closing: %j does not load', (value) => {
+    const d = saveOf(closeCourt(twoBusy(), 2))
+    expect(load(d)).not.toBeNull()
     d.session.closing = value
     expect(load(d)).toBeNull()
   })
 
   it('a version 3 save with closing does not load (without it, it does)', () => {
-    const d = saveOf(closeLastCourt(twoBusy()))
+    const d = saveOf(closeCourt(twoBusy(), 2))
     d.version = 3
+    expect(load(d)).toBeNull()
+    d.session.closing = true
     expect(load(d)).toBeNull()
     delete d.session.closing
     expect(load(d)).not.toBeNull()
   })
 
   it('a version 2 save with closing does not load (without it, it does)', () => {
-    const d = saveOf(closeLastCourt(twoBusy()))
+    const d = saveOf(closeCourt(twoBusy(), 2))
     d.version = 2
     d.session.teams = 'open'
+    expect(load(d)).toBeNull()
+    d.session.closing = true
     expect(load(d)).toBeNull()
     delete d.session.closing
     expect(load(d)).not.toBeNull()
   })
 
   it('a version 1 save with closing does not load (without it, it does)', () => {
-    const d = saveOf(closeLastCourt(twoBusy()))
+    const d = saveOf(closeCourt(twoBusy(), 2))
     d.version = 1
     delete d.session.title
     delete d.session.play
+    expect(load(d)).toBeNull()
+    d.session.closing = true
     expect(load(d)).toBeNull()
     delete d.session.closing
     expect(load(d)).not.toBeNull()

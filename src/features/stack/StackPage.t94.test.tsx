@@ -6,14 +6,12 @@
 // 12, the TV and the snapshot showing the new count". Since T10.6c (user, 2026-12-23) a new court fills at once in
 // Americano and Mexicano too, instead of from the next round.
 // Plan names (renamed by T10.3a): in `Board`, a row under the courts with `board.courtsOpen(n)` ("2 courts open") and
-// two buttons. Add: `board.addCourt` ("Add a court"), disabled at 12 courts with the hint `board.courtsMax`. Remove:
-// `board.closeCourt(n)` ("Close court 2") for the last court n, disabled at 1 court. Each side of a game is a button on
-// its court card, `board.sideWon(team, n)`. Changed by the user on 2026-12-08 (Do and Acceptance (user, 2026-12-08); SPEC §6 row
-// of 2026-12-08): − Court is no longer refused on a busy last court; it marks it closing after its game
-// (`closeLastCourt`), with Keep court to undo, and is disabled only while that court is closing (hint
-// `board.courtClosingHint(n)`); `board.courtBusy` is removed. The closing behavior is tested in
-// `StackPage.t94close.test.tsx`. Both buttons run through the board's `act`, then `fillCourts`. Copy in
-// `src/config/paddleStack.ts` under `board`, re-exported through `site.ts`.
+// `board.addCourt` ("Add a court"), disabled at 12 courts with the hint `board.courtsMax`. Each side of a game is a
+// button on its court card, `board.sideWon(team, n)`. Changed by the user on 2026-12-08: a busy court closes after its
+// game, with Keep court to undo. Changed by the user on 2026-12-24 (T10.8 Acceptance; SPEC §6 row of 2026-12-24): any
+// court can close, and `board.closeCourt(n)` ("Close court 2") is in each court's own menu instead of the row; the only
+// court has none, and `board.courtClosingHint` is gone. More on closing is in `StackPage.t94close.test.tsx` and
+// `StackPage.t108close.test.tsx`. Copy in `src/config/paddleStack.ts` under `board`, re-exported through `site.ts`.
 // Accessible structure as in StackPage.test.tsx: each court a region "Court N".
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -72,6 +70,7 @@ function renderWith(session: Session) {
   )
 }
 
+type User = ReturnType<typeof userEvent.setup>
 const courtLabel = new RegExp(`^${board.court} \\d+$`)
 const courtHeadings = () =>
   screen.queryAllByRole('region', { name: courtLabel }).map((r) => within(r).getAllByRole('heading')[0].textContent?.trim())
@@ -84,7 +83,25 @@ const openTv = async (user: ReturnType<typeof userEvent.setup>) => {
   await user.click(within(screen.getByRole('dialog', { name: menu.menu })).getByRole('button', { name: tv.open }))
 }
 const addButton = () => screen.getByRole('button', { name: board.addCourt })
-const removeButton = (n: number) => screen.getByRole('button', { name: board.closeCourt(n) })
+/** Opens the court's menu, for its items. */
+async function courtMenu(user: User, n: number) {
+  await user.click(within(court(n)).getByRole('button', { name: board.courtOptions(n) }))
+  return within(screen.getByRole('dialog', { name: board.courtMenu(n) }))
+}
+/** Close court N, from that court's own menu (T10.8). */
+const closeFromMenu = async (user: User, n: number) => user.click((await courtMenu(user, n)).getByRole('button', { name: board.closeCourt(n) }))
+/** Whether the court has a menu that offers Close court; closes the menu again. */
+async function closeOffered(user: User, n: number) {
+  if (!within(court(n)).queryByRole('button', { name: board.courtOptions(n) })) return false
+  const offered = (await courtMenu(user, n)).queryByRole('button', { name: board.closeCourt(n) }) !== null
+  await user.keyboard('{Escape}')
+  return offered
+}
+/** Close court isn't in the row under the courts (T10.8, user 2026-12-24): with every menu closed, no button has it. */
+const expectNoCloseButton = () => {
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(screen.queryByRole('button', { name: /^Close court/ })).toBeNull()
+}
 const saved = () => loadStack()!.session
 const playingOn = (s: Session, n: number) => s.games.find((g) => g.court === n && g.status === 'playing')
 
@@ -105,16 +122,21 @@ describe('the court-count copy (T9.4)', () => {
 
 // ---------- the buttons ----------
 
-describe('the board shows Add a court and Close court (T9.4, T10.3a)', () => {
-  it('reads "2 courts open" with "Add a court" and "Close court 2", which names the last court', () => {
+describe('the board shows Add a court, and Close court in each court’s menu (T9.4, T10.3a, T10.8)', () => {
+  it('reads "2 courts open" with "Add a court" only; "Close court N" is in the menu of each court', async () => {
+    const user = userEvent.setup()
     renderWith(start('fair', 2, 6))
     expect(screen.getByText(board.courtsOpen(2))).toBeInTheDocument()
     expect(addButton()).toHaveTextContent(board.addCourt)
     expect(addButton()).toBeEnabled()
-    expect(removeButton(2)).toHaveTextContent(board.closeCourt(2))
-    expect(removeButton(2)).toBeEnabled()
-    // Only the highest-numbered court can be removed.
-    expect(screen.queryByRole('button', { name: board.closeCourt(1) })).toBeNull()
+    expectNoCloseButton()
+    // Any court can be closed, not only the highest-numbered one.
+    for (const n of [1, 2]) {
+      const item = (await courtMenu(user, n)).getByRole('button', { name: board.closeCourt(n) })
+      expect(item).toHaveTextContent(board.closeCourt(n))
+      expect(item).toBeEnabled()
+      await user.keyboard('{Escape}')
+    }
   })
 })
 
@@ -137,13 +159,14 @@ describe('adding a court in a continuous format fills it at once from the front 
     expect(side(1, 'Ana & Cy')).toBeInTheDocument()
   })
 
-  it('the new court is now the last one: Close court names it, and stays enabled while its game plays (user, 2026-12-08)', async () => {
+  it('the new court can be closed too, while its game plays (user, 2026-12-08), and so can Court 1 now that it isn’t the only one', async () => {
     const user = userEvent.setup()
     renderWith(start('fair', 1, 8))
     await user.click(addButton())
     expect(playingOn(saved(), 2)).toBeDefined()
-    expect(removeButton(2)).toBeEnabled()
-    expect(screen.queryByText(board.courtClosingHint(2))).toBeNull()
+    expect(await closeOffered(user, 2)).toBe(true)
+    expect(await closeOffered(user, 1)).toBe(true)
+    expect(screen.queryByText(board.courtClosing)).toBeNull()
   })
 })
 
@@ -181,14 +204,14 @@ describe('removing a free last court (T9.4)', () => {
     // Six players on two courts: court 1 plays, Eli and Fay wait, court 2 is free.
     renderWith(start('fair', 2, 6))
     expect(within(court(2)).getByText(board.waiting)).toBeInTheDocument()
-    await user.click(removeButton(2))
+    await closeFromMenu(user, 2)
     expect(screen.queryByRole('region', { name: `${board.court} 2` })).toBeNull()
     expect(court(1)).toBeInTheDocument()
     expect(courtHeadings()).toEqual([`${board.court} 1`])
     expect(saved().courts).toBe(1)
     expect(screen.getByText(board.courtsOpen(1))).toBeInTheDocument()
-    // Now there is one court: Close court names it and can't be used.
-    expect(removeButton(1)).toBeDisabled()
+    // Now there is one court, and the last one open can't be closed.
+    expect(await closeOffered(user, 1)).toBe(false)
   })
 
   it('a court whose game has ended can go; the save still loads after a reload, with that game kept', async () => {
@@ -201,7 +224,7 @@ describe('removing a free last court (T9.4)', () => {
     expect(playingOn(s, 2)).toBeUndefined()
     const view = renderWith(s)
 
-    await user.click(removeButton(2))
+    await closeFromMenu(user, 2)
     const after = loadStack()
     expect(after).not.toBeNull()
     expect(after!.session.courts).toBe(1)
@@ -219,10 +242,10 @@ describe('removing a free last court (T9.4)', () => {
 })
 
 describe('a busy court is not removed at once: it closes after its game (T9.4, user 2026-12-08)', () => {
-  it('Close court is enabled while a game plays on the last court; tapping it keeps the court and its game, marked closing', async () => {
+  it('Close court is offered while a game plays on the last court; tapping it keeps the court and its game, marked closing', async () => {
     const user = userEvent.setup()
     renderWith(start('fair', 2, 8))
-    const remove = removeButton(2)
+    const remove = (await courtMenu(user, 2)).getByRole('button', { name: board.closeCourt(2) })
     expect(remove).toBeEnabled()
     await user.click(remove)
     expect(court(2)).toBeInTheDocument()
@@ -230,24 +253,30 @@ describe('a busy court is not removed at once: it closes after its game (T9.4, u
     expect(within(court(2)).getByText(board.courtClosing)).toBeInTheDocument()
     const s = saved()
     expect(s.courts).toBe(2)
-    expect(s.closing).toBe(true)
+    expect(s.closing).toEqual([2])
     expect(playingOn(s, 2)).toBeDefined()
-    expect(removeButton(2)).toBeDisabled()
-    expect(screen.getByText(board.courtClosingHint(2))).toBeInTheDocument()
+    expect(await closeOffered(user, 2)).toBe(false)
+    expectNoCloseButton()
   })
 
-  it('no closing hint while the last court is free', () => {
+  it('no court says it’s closing while the last court is free', () => {
     renderWith(start('fair', 2, 6))
-    expect(screen.queryByText(board.courtClosingHint(2))).toBeNull()
+    expect(court(2)).toBeInTheDocument()
     expect(screen.queryByText(board.courtClosing)).toBeNull()
   })
 })
 
 describe('refusing past 1 and 12 (T9.4)', () => {
-  it('one court: Close court is disabled, with no hint', () => {
-    renderWith(createSession({ format: 'fair', courts: 1, names: NAMES.slice(0, 2) }))
-    expect(removeButton(1)).toBeDisabled()
-    expect(screen.queryByText(board.courtClosingHint(1))).toBeNull()
+  it('one court: Close court isn’t offered, free or busy', async () => {
+    const user = userEvent.setup()
+    const { unmount } = renderWith(createSession({ format: 'fair', courts: 1, names: NAMES.slice(0, 2) }))
+    expect(await closeOffered(user, 1)).toBe(false)
+    expectNoCloseButton()
+    unmount()
+    renderWith(start('fair', 1, 6))
+    expect(playingOn(saved(), 1)).toBeDefined()
+    expect(await closeOffered(user, 1)).toBe(false)
+    expectNoCloseButton()
     expect(addButton()).toBeEnabled()
   })
 
@@ -286,7 +315,7 @@ describe('the TV board follows the new count (T9.4)', () => {
   it('after Close court, TV mode no longer shows Court 2', async () => {
     const user = userEvent.setup()
     renderWith(start('fair', 2, 6))
-    await user.click(removeButton(2))
+    await closeFromMenu(user, 2)
     await openTv(user)
     expect(screen.getByRole('region', { name: `${tv.court} 1` })).toBeInTheDocument()
     expect(screen.queryByRole('region', { name: `${tv.court} 2` })).toBeNull()

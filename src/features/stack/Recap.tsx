@@ -1,6 +1,6 @@
 import { useId, useState, type CSSProperties, type ReactNode } from 'react'
 import { paddleStack } from '../../config/paddleStack'
-import { recentResults, standings } from './engine'
+import { openCourts, recentResults, standings } from './engine'
 import { Icon } from './Icon'
 import { gamesOf } from './live/whereIs'
 import { MyGamesList } from './live/MyGamesList'
@@ -43,7 +43,7 @@ export function Recap({ session, date, children }: { session: Session; date: Dat
     <section className="rc" aria-labelledby={`${id}-title`}>
       <div className="rc-hero">
         <h2 id={`${id}-title`}>{paddleStack.ended.title}</h2>
-        <p>{copy.summary(dateOf(date), rows.length, games.length, session.courts)}</p>
+        <p>{copy.summary(dateOf(date), rows.length, games.length, openCourts(session).length)}</p>
         {top.length > 0 ? (
           <ol className={top.length === 3 ? 'rc-podium steps' : 'rc-podium'}>
             {top.map((r) => (
