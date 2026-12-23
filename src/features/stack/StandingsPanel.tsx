@@ -28,7 +28,8 @@ export function ShareableStandings({ session, label }: { session: Session; label
   )
 }
 
-function StandingsTable({ session, label, onCard }: { session: Session; label: string; onCard: (playerId: string) => void }) {
+/** The places, last games and records. With `onCard` a name opens that player's card; a player's phone has names only (T10.6a). */
+export function StandingsTable({ session, label, onCard }: { session: Session; label: string; onCard?: (playerId: string) => void }) {
   // Winner only (T9.3): no points, so no +/− column.
   const points = scoringOf(session) === 'points'
   return (
@@ -51,9 +52,13 @@ function StandingsTable({ session, label, onCard }: { session: Session; label: s
               <tr key={r.playerId} className={r.place <= 3 ? 'top' : undefined}>
                 <td>{r.place}</td>
                 <td>
-                  <button type="button" aria-label={share.cardButtonFor(r.name)} onClick={() => onCard(r.playerId)}>
-                    {r.name}
-                  </button>
+                  {onCard ? (
+                    <button type="button" aria-label={share.cardButtonFor(r.name)} onClick={() => onCard(r.playerId)}>
+                      {r.name}
+                    </button>
+                  ) : (
+                    <span>{r.name}</span>
+                  )}
                 </td>
                 <td>
                   <span className="sb-dots" aria-hidden="true">

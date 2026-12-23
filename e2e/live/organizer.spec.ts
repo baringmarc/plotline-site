@@ -18,7 +18,7 @@ test.beforeEach(async ({ page }) => {
 
 test('go live on the board: the link is published, axe is clean, and the phone width holds', async ({ page, request }) => {
   await page.goto('/paddle-stack')
-  await page.getByLabel('Players', { exact: true }).fill('Ana\nBen\nCy\nDee')
+  await page.getByRole('textbox', { name: 'Players', exact: true }).fill('Ana\nBen\nCy\nDee')
   await page.getByRole('button', { name: /^Start with / }).click()
 
   // The header's Go live opens the sheet, which has the button that asks for the check (T10.3a).

@@ -7,7 +7,7 @@
 // Copy: `paddleStack.viewer` (src/config/paddleStack.ts, re-exported by src/config/site.ts) with the keys
 // loading, notFound, error, notStarted, lastUpdated, bookCourt, finalStandings; the board's own copy is reused
 // (`board.court`, `board.upNext`).
-import { render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { paddleStack } from '../../../config/site'
@@ -157,26 +157,30 @@ describe('PlayerView: the board, live (T6.4)', () => {
     }
   })
 
-  it('shows who is on a break, outside Up next and the courts', () => {
+  // T10.6a: the break list is in the Up next region, after the line.
+  it('shows who is on a break after the line, not in it and not on a court', () => {
     const s = midSession()
     const out = s.players.find((p) => p.status === 'out')!
     useLiveViewer.mockReturnValue(readyState(viewOf(s)))
     renderAt()
-    const upNext = screen.getByRole('region', { name: board.upNext })
-    expect(within(upNext).queryByText(out.name)).not.toBeInTheDocument()
-    // In the standings table too, so look outside it.
-    const table = screen.getByRole('table')
-    const elsewhere = screen.getAllByText(new RegExp(`\\b${out.name}\\b`)).filter((el) => !table.contains(el) && !upNext.contains(el))
-    expect(elsewhere.length).toBeGreaterThanOrEqual(1)
+    const [line, onBreak] = (screen.getByRole('region', { name: board.upNext }).textContent ?? '').split(board.onBreak)
+    expect(line).toContain(nameOf(s, s.line[s.line.length - 1]))
+    expect(line).not.toMatch(new RegExp(out.name))
+    expect(onBreak).toMatch(new RegExp(out.name))
+    for (const court of screen.getAllByRole('region', { name: new RegExp(`^${board.court} \\d`) })) {
+      expect(within(court).queryByText(new RegExp(`\\b${out.name}\\b`))).not.toBeInTheDocument()
+    }
   })
 
+  // T10.6a: the live board's standings are in a sheet, from Full standings.
   it('shows the standings worked out from the snapshot, leader first', () => {
     const s = midSession()
     useLiveViewer.mockReturnValue(readyState(viewOf(s)))
     renderAt()
+    fireEvent.click(screen.getByRole('button', { name: copy().fullStandings }))
     expect(screen.getByRole('heading', { name: paddleStack.standings.title })).toBeInTheDocument()
     const rows = standings(s)
-    const table = screen.getByRole('table')
+    const table = within(screen.getByRole('dialog', { name: paddleStack.standings.title })).getByRole('table')
     const bodyRows = within(table).getAllByRole('row').slice(1)
     expect(bodyRows).toHaveLength(rows.length)
     expect(within(bodyRows[0]).getByText(rows[0].name)).toBeInTheDocument()

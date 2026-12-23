@@ -740,6 +740,35 @@ export function nextGame(session: Session): { teamA: Team; teamB: Team } | null 
   return next
 }
 
+/**
+ * How many games go on before each waiting player's, in line order (T10.6a; Fair rotation): the games on court end one
+ * after another, the longest-running first, and the courts refill as they would. So the four who come off are back in
+ * the line, where they can fill up a court for someone the waiting players alone can't, as in `nextGame`. Null for who
+ * doesn't get on that way: a lone solo among pairs waits until another solo is free (SPEC §4 "Sides").
+ */
+export function gamesAhead(session: Session): (number | null)[] {
+  const ahead = new Map<string, number>()
+  // Long enough for every game on court to end and for the whole line to have a turn.
+  const enough = session.line.length + session.courts
+  let s = session
+  let games = 0
+  while (session.line.some((id) => !ahead.has(id)) && games <= enough) {
+    // A closing court takes no new game.
+    const ending = playingGames(s).find((g) => !(s.closing && g.court === s.courts))
+    if (!ending) break
+    const before = s.games.length
+    s = fillCourts(skipGame(s, ending.id))
+    const started = s.games.slice(before)
+    if (started.length === 0) break
+    for (const g of started) {
+      for (const id of [...g.teamA, ...g.teamB]) if (!ahead.has(id)) ahead.set(id, games)
+      games++
+    }
+  }
+  // With nothing on court (too few to start), whoever waits is in the first game there is.
+  return session.line.map((id) => ahead.get(id) ?? (games === 0 ? 0 : null))
+}
+
 const findPlaying = (s: Session, gameId: string): Game => {
   const g = s.games.find((x) => x.id === gameId)
   if (!g) throw new StackError('not-found', `No game ${gameId}`)

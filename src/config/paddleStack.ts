@@ -5,6 +5,11 @@ import type { Format } from "../features/stack/types";
  * Paddle Stack (`/paddle-stack`, Milestone 5): a free open-play queue for organizers. It runs on one
  * device and is a site tool, not a feature of the booking product (SPEC §3.1 "Feature claims").
  */
+const ordinal = (n: number) => {
+  const teen = n % 100 >= 11 && n % 100 <= 13;
+  return `${n}${teen ? "th" : (["th", "st", "nd", "rd"][n % 10] ?? "th")}`;
+};
+
 export const paddleStack = {
   title: "Paddle stack",
   lead: "A free open-play queue. Paste your players, pick a format, and the courts rotate on their own. No sign-up, nothing to install.",
@@ -495,13 +500,48 @@ export const paddleStack = {
     finalStandings: "Final standings",
     ownStack: "Run your own open play with Paddle Stack, free.",
     ownStackLink: "Open Paddle Stack",
-    /** "Share my card" (T6.5): a player picks their name and the T8.7 card is made on their phone. */
-    myCard: {
-      button: "Share my card",
+    /** Where the player holding the phone stands (T10.6a). */
+    me: {
+      label: "Your place",
+      ask: "Which one are you?",
+      askHint: "Pick your name to see where you stand. It stays on this phone.",
       pickLabel: "Your name",
       pickPrompt: "Pick your name",
-      make: "Make my card",
-      cancel: "Cancel",
+      show: "Show my place",
+      change: (name: string) => `Not ${name}? Change the name`,
+      you: (name: string) => `${name}, you’re`,
+      onCourt: (court: number) => `on Court ${court}`,
+      teams: (partners: string[], against: string[]) =>
+        `${partners.length ? `With ${partners.join(" & ")}, against` : "Against"} ${against.join(" & ")}.`,
+      inLine: (place: number) => `${ordinal(place)} in line`,
+      ahead: (games: number) =>
+        games === 0
+          ? "You’re in the next game."
+          : games === 1
+            ? "One game goes on before yours."
+            : `${games} games go on before yours.`,
+      /** Formats where results or levels decide who goes on next, so no number of games. */
+      lineOnly: "Who goes on next isn’t settled yet, so stay close.",
+      onBreak: "on a break",
+      onBreakHint: "Tell the organizer when you’re back.",
+      waiting: "waiting",
+      waitingHint: "The board picks the next games, so stay close.",
+    },
+    games: {
+      title: "Your games today",
+      empty: "Your games show here as you play them.",
+      record: (won: number, lost: number) => `${won} won, ${lost} lost`,
+      with: (names: string) => `with ${names}`,
+      against: (names: string) => `against ${names}`,
+      won: "Won",
+      lost: "Lost",
+    },
+    fullStandings: "Full standings",
+    /** The player's own card (T6.5, T10.6a), for the name this phone picked or picks now. */
+    myCard: {
+      button: "Make my card",
+      pickTitle: "Whose card?",
+      make: "Make the card",
     },
   },
   restart: "Start over",

@@ -4,7 +4,7 @@
  * the size, that it is an object and its `v`; the rest is ours. Nothing secret goes in it, and no levels or
  * partner links: the player view doesn't use them.
  */
-import { MAX_COURTS, MAX_SCORE, MAX_TITLE, MIN_COURTS } from '../engine'
+import { gamesAhead, MAX_COURTS, MAX_SCORE, MAX_TITLE, MIN_COURTS } from '../engine'
 import type { Format, Game, GameStatus, Play, PlayerStatus, Session, Team } from '../types'
 
 /**
@@ -42,6 +42,12 @@ export type LiveSnapshot = {
   players: SnapshotPlayer[]
   /** Waiting player ids, front of the line first. */
   line: string[]
+  /**
+   * How many games go on before each waiting player's, beside `line` (T10.6a). Only in Fair rotation, and only when
+   * pairs or fixed matches make it differ from counting the line by the courtful: the snapshot carries neither. Null for
+   * a player the line doesn't settle (a lone solo among pairs).
+   */
+  ahead?: (number | null)[]
   /** Every game in the order it went on court. */
   games: SnapshotGame[]
 }
@@ -83,6 +89,8 @@ function toSnapshotGame(game: Game): SnapshotGame {
 /** Projects a session onto the snapshot. The session is not changed. */
 export function buildSnapshot(session: Session): LiveSnapshot {
   const winnerOnly = session.scoring === 'winner'
+  const perCourt = session.play === 'singles' ? 2 : 4
+  const ahead = session.format === 'fair' ? gamesAhead(session) : []
   return {
     v: winnerOnly ? 2 : 1,
     ...(winnerOnly ? { scoring: 'winner' as const } : {}),
@@ -92,6 +100,7 @@ export function buildSnapshot(session: Session): LiveSnapshot {
     courts: session.courts,
     players: session.players.map(({ id, name, status }) => ({ id, name, status })),
     line: [...session.line],
+    ...(ahead.some((n, i) => n !== Math.floor(i / perCourt)) ? { ahead } : {}),
     games: session.games.map(toSnapshotGame),
   }
 }
@@ -143,7 +152,7 @@ export function readSnapshot(value: unknown): LiveSnapshot | null {
   const winnerOnly = v === 2
   if (encoder.encode(JSON.stringify(value)).length > MAX_SNAPSHOT_BYTES) return null
 
-  const { title, play, format, courts, players: rawPlayers, line: rawLine, games: rawGames } = value
+  const { title, play, format, courts, players: rawPlayers, line: rawLine, ahead: rawAhead, games: rawGames } = value
   if (!isStr(title) || Array.from(title).length > MAX_TITLE) return null
   if (!oneOf(PLAYS, play) || !oneOf(FORMATS, format)) return null
   if (!isInt(courts, MIN_COURTS, MAX_COURTS)) return null
@@ -163,6 +172,8 @@ export function readSnapshot(value: unknown): LiveSnapshot | null {
     line.push(id)
   }
   if (new Set(line).size !== line.length) return null
+  if (rawAhead !== undefined && !(Array.isArray(rawAhead) && rawAhead.length === line.length && rawAhead.every((n) => n === null || isInt(n, 0, line.length + courts)))) return null
+  const ahead = rawAhead as (number | null)[] | undefined
 
   const perSide = play === 'singles' ? 1 : 2
   const teamOf = (t: unknown): string[] | null =>
@@ -195,5 +206,5 @@ export function readSnapshot(value: unknown): LiveSnapshot | null {
     })
   }
 
-  return { v, ...(winnerOnly ? { scoring: 'winner' as const } : {}), title, play, format, courts, players, line, games }
+  return { v, ...(winnerOnly ? { scoring: 'winner' as const } : {}), title, play, format, courts, players, line, ...(ahead ? { ahead: [...ahead] } : {}), games }
 }

@@ -1,5 +1,5 @@
-// T6.5 Share my card on the player view (TASKS.md T6.5): `PlayerView` shows `ShareMyCard` under the standings on the
-// live board and under the final standings once ended, and not while there is no board. The card is the T8.7 player
+// T6.5 Share my card on the player view (TASKS.md T6.5; "Make my card" since T10.6a): `PlayerView` shows `ShareMyCard`
+// under the live board and under the final standings once ended, and not while there is no board. The card is the T8.7 player
 // card, made on the phone from the session rebuilt from the snapshot (`sessionFromSnapshot`) for the picked player.
 // `useLiveViewer` is mocked as in PlayerView.test.tsx; the real `ShareCardDialog` and card data are used, with
 // `../shareCards/drawCard` and `../shareImage` mocked as in StackPage.share.test.tsx.
@@ -66,9 +66,12 @@ function viewOf(s: Session | null, over: Partial<LiveStackView> = {}): LiveStack
 
 const ready = (view: LiveStackView): ViewerState => ({ kind: 'ready', view, mode: 'live', updatedAt: new Date('2026-11-19T04:30:00Z') })
 
+/** A link of its own for each test: the picked name is kept per link (T10.6a). */
+let link = 0
 function renderAt() {
+  link += 1
   return render(
-    <MemoryRouter initialEntries={['/paddle-stack/live/AbC_123-x']}>
+    <MemoryRouter initialEntries={[`/paddle-stack/live/AbC_123-${link}`]}>
       <Routes>
         <Route path="paddle-stack/live/:code" element={<PlayerView />} />
       </Routes>
@@ -77,6 +80,14 @@ function renderAt() {
 }
 
 const shareMine = () => screen.queryByRole('button', { name: my().button })
+/** Make my card with no name picked yet: the names are in a sheet (T10.6a). */
+async function makeCard(user: ReturnType<typeof userEvent.setup>, name: string) {
+  await user.click(shareMine()!)
+  const sheet = within(screen.getByRole('dialog', { name: my().pickTitle }))
+  const picker = sheet.getByRole('combobox', { name: paddleStack.viewer.me.pickLabel })
+  await user.selectOptions(picker, within(picker).getByRole('option', { name }))
+  await user.click(sheet.getByRole('button', { name: my().make }))
+}
 const idOf = (s: Session, name: string) => s.players.find((p) => p.name === name)!.id
 
 /** True when `a` comes before `b` in document order. */
@@ -94,17 +105,17 @@ afterEach(() => {
   vi.clearAllMocks()
 })
 
-describe('PlayerView: Share my card placement (T6.5)', () => {
-  it('shows Share my card under the standings on the live board', () => {
+describe('PlayerView: Make my card placement (T6.5, T10.6a)', () => {
+  it('shows Make my card under the courts on the live board, whose standings are in a sheet', () => {
     useLiveViewer.mockReturnValue(ready(viewOf(played())))
     renderAt()
     const btn = shareMine()
     expect(btn).toBeInTheDocument()
     expect(btn).toBeEnabled()
-    expect(isBefore(screen.getByRole('table', { name: paddleStack.standings.title }), btn!)).toBe(true)
+    expect(isBefore(screen.getByRole('region', { name: `${paddleStack.board.court} 1` }), btn!)).toBe(true)
   })
 
-  it('shows Share my card under the final standings once ended', () => {
+  it('shows Make my card under the final standings once ended', () => {
     useLiveViewer.mockReturnValue(ready(viewOf(played(), { ended: true })))
     renderAt()
     const btn = shareMine()
@@ -141,10 +152,7 @@ describe('PlayerView: pick a name, the card is made from the snapshot (T6.5)', (
     useLiveViewer.mockReturnValue(ready(view))
     renderAt()
 
-    await user.click(shareMine()!)
-    const picker = screen.getByRole('combobox', { name: my().pickLabel })
-    await user.selectOptions(picker, within(picker).getByRole('option', { name: 'Juan' }))
-    await user.click(screen.getByRole('button', { name: my().make }))
+    await makeCard(user, 'Juan')
 
     const dialog = screen.getByRole('dialog', { name: share.dialogTitle })
     expect(dialog).toBeInTheDocument()
@@ -160,10 +168,7 @@ describe('PlayerView: pick a name, the card is made from the snapshot (T6.5)', (
     const user = userEvent.setup()
     useLiveViewer.mockReturnValue(ready(viewOf(played())))
     renderAt()
-    await user.click(shareMine()!)
-    const picker = screen.getByRole('combobox', { name: my().pickLabel })
-    await user.selectOptions(picker, within(picker).getByRole('option', { name: 'Ana' }))
-    await user.click(screen.getByRole('button', { name: my().make }))
+    await makeCard(user, 'Ana')
     const dialog = screen.getByRole('dialog', { name: share.dialogTitle })
     await waitFor(() => expect(drawPlayerCard).toHaveBeenCalled())
     await user.click(within(dialog).getByRole('button', { name: share.shareButton }))
@@ -174,13 +179,12 @@ describe('PlayerView: pick a name, the card is made from the snapshot (T6.5)', (
     const user = userEvent.setup()
     useLiveViewer.mockReturnValue(ready(viewOf(played())))
     renderAt()
-    await user.click(shareMine()!)
-    const picker = screen.getByRole('combobox', { name: my().pickLabel })
-    await user.selectOptions(picker, within(picker).getByRole('option', { name: 'Cy' }))
-    await user.click(screen.getByRole('button', { name: my().make }))
+    await makeCard(user, 'Cy')
     const dialog = screen.getByRole('dialog', { name: share.dialogTitle })
     await user.click(within(dialog).getByRole('button', { name: share.close }))
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(screen.getByRole('region', { name: `${paddleStack.board.court} 1` })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: paddleStack.viewer.fullStandings }))
     expect(screen.getByRole('table', { name: paddleStack.standings.title })).toBeInTheDocument()
   })
 })

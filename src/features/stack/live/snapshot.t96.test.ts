@@ -1,8 +1,9 @@
 // T9.6 Fixed matches and the live snapshot (TASKS.md Milestone 9). Do: "The snapshot is unchanged: the players show in
 // the line as usual." Plan names: `addMatch(session, teamA, teamB)`, `cancelMatch(session, playerId)`;
-// `Session.matches` is not carried by `buildSnapshot`; no snapshot version change.
+// `Session.matches` is not carried by `buildSnapshot`; no snapshot version change. Since T10.6a the snapshot may say how
+// many games go on before each waiting player's (`ahead`, `gamesAhead`; snapshot.t106a.test.ts).
 import { describe, expect, it } from 'vitest'
-import { addMatch, cancelMatch, createSession, fillCourts } from '../engine'
+import { addMatch, cancelMatch, createSession, fillCourts, gamesAhead } from '../engine'
 import type { Session, Team } from '../types'
 import { buildSnapshot, readSnapshot } from './snapshot'
 
@@ -21,8 +22,11 @@ describe('the snapshot does not carry fixed matches (T9.6)', () => {
     // The line is the session's line (the members standing together), waiting players only.
     expect(snap.line).toEqual(withMatch.line)
     expect(snap.line).toHaveLength(6)
-    // The same board without the match publishes the same snapshot.
-    expect(buildSnapshot(withMatch)).toEqual(buildSnapshot(cancelMatch(withMatch, idOf(s, 'Eli'))))
+    // The same board without the match publishes the same snapshot, but for the games ahead (T10.6a), which the phone
+    // can't count for a match it isn't told about.
+    const { ahead, ...rest } = buildSnapshot(withMatch)
+    expect(rest).toEqual(buildSnapshot(cancelMatch(withMatch, idOf(s, 'Eli'))))
+    expect(ahead).toEqual(gamesAhead(withMatch))
     expect(readSnapshot(snap)).toEqual(buildSnapshot(withMatch))
   })
 })

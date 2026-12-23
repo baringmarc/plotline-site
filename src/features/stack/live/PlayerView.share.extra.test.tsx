@@ -1,6 +1,7 @@
-// T6.5 (mine, from the reviewer's minors): focus comes back to "Share my card" when the card's dialog closes, and an
-// open card stays open when the stack ends while it is shown (it then draws from the final board).
-import { act, render, screen, waitFor } from '@testing-library/react'
+// T6.5 (mine, from the reviewer's minors): focus comes back to "Make my card" ("Share my card" before T10.6a) when the
+// card's dialog closes, and an open card stays open when the stack ends while it is shown (it then draws from the final
+// board).
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -39,8 +40,10 @@ const ready = (s: Session, ended: boolean): ViewerState => ({
   updatedAt: new Date('2026-11-19T04:30:00Z'),
 })
 
+/** A link of its own for each test: the picked name is kept per link (T10.6a). */
+let link = 0
 const tree = () => (
-  <MemoryRouter initialEntries={['/paddle-stack/live/AbC_123-x']}>
+  <MemoryRouter initialEntries={[`/paddle-stack/live/AbC_123-${link}`]}>
     <Routes>
       <Route path="paddle-stack/live/:code" element={<PlayerView />} />
     </Routes>
@@ -50,12 +53,15 @@ const tree = () => (
 async function openCard(name: string) {
   const user = userEvent.setup()
   await user.click(screen.getByRole('button', { name: my.button }))
-  await user.selectOptions(screen.getByRole('combobox', { name: my.pickLabel }), name)
-  await user.click(screen.getByRole('button', { name: my.make }))
+  // T10.6a: the names are in a sheet; the card at the top of the page has a picker of its own.
+  const sheet = within(screen.getByRole('dialog', { name: my.pickTitle }))
+  await user.selectOptions(sheet.getByRole('combobox', { name: paddleStack.viewer.me.pickLabel }), name)
+  await user.click(sheet.getByRole('button', { name: my.make }))
   return user
 }
 
 beforeEach(() => {
+  link += 1
   useLiveViewer.mockReset()
   Object.defineProperty(URL, 'createObjectURL', { value: vi.fn(() => 'blob:http://localhost/card'), configurable: true, writable: true })
   Object.defineProperty(URL, 'revokeObjectURL', { value: vi.fn(), configurable: true, writable: true })
@@ -64,8 +70,8 @@ afterEach(() => {
   vi.clearAllMocks()
 })
 
-describe('PlayerView: Share my card, focus and the stack ending (T6.5)', () => {
-  it('returns focus to Share my card when the dialog closes', async () => {
+describe('PlayerView: Make my card, focus and the stack ending (T6.5)', () => {
+  it('returns focus to Make my card when the dialog closes', async () => {
     useLiveViewer.mockReturnValue(ready(played(), false))
     render(tree())
     const user = await openCard('Ben')
