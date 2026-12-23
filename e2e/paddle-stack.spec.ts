@@ -13,6 +13,7 @@ const NAMES = ['Ana', 'Ben', 'Carla', 'Dante', 'Ella', 'Felix', 'Gia', 'Hugo', '
 
 const startCards = '.st-card, .st-rotation, .st-switches > *, .st-courts, .st-title, .stack-guide-grid > *, .stack-faq'
 const boardCards = '.sb-header, .sb-courts > *, .sb-next, .sb-courts-row, .sb-line, .sb-standings'
+const recapCards = '.rc-hero, .rc-find, .rc-panel, .rc-actions'
 const tvCards = '.stack-tv-logo, .stack-tv-title, .stack-tv-banner, .stack-tv-courts > *, .stack-tv-bottom'
 const tvJoinCards = '.stack-tv-logo, .stack-tv-title, .stack-tv-courts > *, .stack-tv-bottom-main, .stack-tv-qr'
 const TITLE = 'Sunday Open Play (ALL LEVELS)'
@@ -617,6 +618,39 @@ for (const theme of themes) {
       await boxes.nth(1).fill('10')
       await sheet.getByRole('button', { name: 'Save score' }).click()
       await expect(page.getByRole('status').filter({ hasText: 'won 11–10' })).toBeVisible()
+    })
+
+    test('the recap after the session (T10.6b)', async ({ page }, testInfo) => {
+      await open(page, theme)
+      await startStack(page, { title: TITLE })
+      await twoTaps(page, 1, 7)
+      await twoTaps(page, 2, 9)
+      await menu(page, 'End session')
+      await page.getByRole('button', { name: 'Yes, end it' }).click()
+      const recap = page.getByRole('region', { name: 'Final standings' })
+      await expect(recap).toBeVisible()
+      await expect(recap.getByRole('region', { name: 'Highlights' })).toContainText('11–9')
+      await checkControls(page, '.rc')
+      await checkPage(page, testInfo, { name: `stack-recap-${theme}`, cards: recapCards })
+
+      await recap.getByRole('searchbox', { name: 'Find your name' }).fill('carl')
+      await checkControls(page, '.rc')
+      await checkPage(page, testInfo, { name: `stack-recap-find-${theme}`, cards: '.rc-hero, .rc-find' })
+      await page.keyboard.press('Enter')
+      const day = page.getByRole('dialog', { name: 'Carla' })
+      await expect(day.getByRole('button', { name: 'Make this card' })).toBeVisible()
+      await checkControls(page, '.sb-sheet')
+      await checkPage(page, testInfo, { name: `stack-recap-player-${theme}`, cards: '.sb-sheet > *' })
+      await page.keyboard.press('Escape')
+      await expect(day).toHaveCount(0)
+
+      for (const [name, shot] of [['Full standings', 'standings'], ['All games', 'games']]) {
+        await recap.getByRole('button', { name, exact: true }).click()
+        await expect(page.getByRole('dialog', { name })).toBeVisible()
+        await checkPage(page, testInfo, { name: `stack-recap-${shot}-${theme}`, cards: '.sb-sheet > *' })
+        await page.keyboard.press('Escape')
+        await expect(page.getByRole('dialog', { name })).toHaveCount(0)
+      }
     })
 
     test('TV mode with a last result and a break', async ({ page }, testInfo) => {

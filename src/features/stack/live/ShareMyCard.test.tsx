@@ -5,8 +5,9 @@
 // the session rebuilt with `sessionFromSnapshot`. The button `viewer.myCard.button` is disabled until a game is scored.
 // With a name picked it opens the existing `ShareCardDialog` for that player at once; else a sheet named
 // `viewer.myCard.pickTitle` with the names (a combobox `viewer.me.pickLabel`: `viewer.me.pickPrompt`, then the players
-// still in the stack, by name) and `viewer.myCard.make`, which also keeps the name. Once the stack has ended it asks each
-// time. The dialog is mocked here so the assertion is on what it is given.
+// still in the stack, by name) and `viewer.myCard.make`, which also keeps the name. Once the stack has ended the recap
+// makes the cards instead (T10.6b: `recap.find`, then `recap.card` in the player's sheet), and no name is kept. The dialog
+// is mocked here so the assertion is on what it is given.
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
@@ -245,18 +246,23 @@ describe('Make my card: with a name, and once ended (T10.6a)', () => {
     expect(shareBtn()).toHaveFocus()
   })
 
-  it('once ended, asks each time and keeps no name', async () => {
+  it('once ended, any player’s card comes from the recap, and no name is kept (T10.6b)', async () => {
     const user = userEvent.setup()
     const s = scored()
     open(s, { ended: true, as: 'Juan' })
+    const box = within(screen.getByRole('region', { name: paddleStack.ended.title })).getByRole('searchbox', { name: paddleStack.recap.find })
     for (const name of ['Ana', 'Maria']) {
-      await user.click(shareBtn())
+      await user.clear(box)
+      await user.type(box, `${name}{Enter}`)
       expect(mockDialog()).not.toBeInTheDocument()
-      await choose(user, name)
-      await make(user)
+      await user.click(within(screen.getByRole('dialog', { name })).getByRole('button', { name: paddleStack.recap.card }))
       expect(mockDialog()).toHaveAttribute('data-player-id', idOf(s, name))
+      expect(dialogProps.calls[dialogProps.calls.length - 1].session).toEqual(fromSnapshot(s))
       await user.click(screen.getByRole('button', { name: 'Close mock dialog' }))
       expect(loadMyName(CODE)).toBeNull()
+      // Back to the recap, whether or not the player's sheet is still open.
+      if (screen.queryByRole('dialog', { name })) await user.keyboard('{Escape}')
+      expect(screen.queryByRole('dialog')).toBeNull()
     }
   })
 })

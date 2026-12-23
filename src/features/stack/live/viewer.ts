@@ -13,6 +13,8 @@ import {
 } from './api'
 
 export const POLL_MS = 15_000
+/** A stack lives 24 hours after its last change (PLATFORM.md §4). */
+export const STACK_LIFE_MS = 24 * 60 * 60_000
 
 export type ViewerState =
   | { kind: 'loading' }
@@ -80,7 +82,9 @@ export function createLiveViewer({
 
   const onSnapshot = (msg: LiveBroadcast) => {
     if (stopped || gone || !view) return
-    take({ ...view, version: msg.version, snapshot: msg.snapshot, ended: msg.ended })
+    // A broadcast says nothing about the expiry, but it is a change, so the stack's life starts again.
+    const expiresAt = new Date(Date.now() + STACK_LIFE_MS).toISOString()
+    take({ ...view, version: msg.version, snapshot: msg.snapshot, ended: msg.ended, expiresAt })
   }
 
   const onStatus = (status: ChannelStatus) => {

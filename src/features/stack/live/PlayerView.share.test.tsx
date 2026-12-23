@@ -1,6 +1,7 @@
 // T6.5 Share my card on the player view (TASKS.md T6.5; "Make my card" since T10.6a): `PlayerView` shows `ShareMyCard`
-// under the live board and under the final standings once ended, and not while there is no board. The card is the T8.7 player
-// card, made on the phone from the session rebuilt from the snapshot (`sessionFromSnapshot`) for the picked player.
+// under the live board, and not while there is no board. Once ended the recap stands in its place (T10.6b): a player
+// finds their name there (`recap.find`) and their sheet has `recap.card`. The card is the T8.7 player card, made on the
+// phone from the session rebuilt from the snapshot (`sessionFromSnapshot`) for the picked player.
 // `useLiveViewer` is mocked as in PlayerView.test.tsx; the real `ShareCardDialog` and card data are used, with
 // `../shareCards/drawCard` and `../shareImage` mocked as in StackPage.share.test.tsx.
 import { render, screen, waitFor, within } from '@testing-library/react'
@@ -88,6 +89,12 @@ async function makeCard(user: ReturnType<typeof userEvent.setup>, name: string) 
   await user.selectOptions(picker, within(picker).getByRole('option', { name }))
   await user.click(sheet.getByRole('button', { name: my().make }))
 }
+/** The recap's Find your name (T10.6b): this player's sheet. */
+async function findInRecap(user: ReturnType<typeof userEvent.setup>, name: string) {
+  const recap = within(screen.getByRole('region', { name: paddleStack.ended.title }))
+  await user.type(recap.getByRole('searchbox', { name: paddleStack.recap.find }), `${name}{Enter}`)
+  return screen.getByRole('dialog', { name })
+}
 const idOf = (s: Session, name: string) => s.players.find((p) => p.name === name)!.id
 
 /** True when `a` comes before `b` in document order. */
@@ -115,13 +122,13 @@ describe('PlayerView: Make my card placement (T6.5, T10.6a)', () => {
     expect(isBefore(screen.getByRole('region', { name: `${paddleStack.board.court} 1` }), btn!)).toBe(true)
   })
 
-  it('shows Make my card under the final standings once ended', () => {
+  it('once ended the recap is there instead, with a player’s card under their name (T10.6b)', async () => {
+    const user = userEvent.setup()
     useLiveViewer.mockReturnValue(ready(viewOf(played(), { ended: true })))
     renderAt()
-    const btn = shareMine()
-    expect(btn).toBeInTheDocument()
-    expect(btn).toBeEnabled()
-    expect(isBefore(screen.getByRole('table', { name: paddleStack.viewer.finalStandings }), btn!)).toBe(true)
+    expect(shareMine()).not.toBeInTheDocument()
+    const sheet = await findInRecap(user, 'Juan')
+    expect(within(sheet).getByRole('button', { name: paddleStack.recap.card })).toBeEnabled()
   })
 
   it('does not show it when there is no board yet', () => {
@@ -152,7 +159,9 @@ describe('PlayerView: pick a name, the card is made from the snapshot (T6.5)', (
     useLiveViewer.mockReturnValue(ready(view))
     renderAt()
 
-    await makeCard(user, 'Juan')
+    // Once ended it's made from the recap (T10.6b).
+    if (ended) await user.click(within(await findInRecap(user, 'Juan')).getByRole('button', { name: paddleStack.recap.card }))
+    else await makeCard(user, 'Juan')
 
     const dialog = screen.getByRole('dialog', { name: share.dialogTitle })
     expect(dialog).toBeInTheDocument()

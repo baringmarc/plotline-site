@@ -80,6 +80,20 @@ describe('PlayerView: Make my card, focus and the stack ending (T6.5)', () => {
     expect(screen.getByRole('button', { name: my.button })).toHaveFocus()
   })
 
+  it.each(['Close', 'Escape'])('once ended, closing a card made from the recap (%s) keeps the keyboard’s place on the page (T10.6b)', async (how) => {
+    const user = userEvent.setup()
+    useLiveViewer.mockReturnValue(ready(played(), true))
+    render(tree())
+    const recap = within(screen.getByRole('region', { name: paddleStack.ended.title }))
+    await user.type(recap.getByRole('searchbox', { name: paddleStack.recap.find }), 'Ben{Enter}')
+    await user.click(within(screen.getByRole('dialog', { name: 'Ben' })).getByRole('button', { name: paddleStack.recap.card }))
+    const card = await screen.findByRole('dialog', { name: paddleStack.share.dialogTitle })
+    if (how === 'Close') await user.click(within(card).getByRole('button', { name: paddleStack.share.close }))
+    else await user.keyboard('{Escape}')
+    expect(screen.queryByRole('dialog', { name: paddleStack.share.dialogTitle })).not.toBeInTheDocument()
+    expect(document.body).not.toHaveFocus()
+  })
+
   it('keeps an open card open when the stack ends, and draws it from the final board', async () => {
     const s = played()
     useLiveViewer.mockReturnValue(ready(s, false))
@@ -91,7 +105,8 @@ describe('PlayerView: Make my card, focus and the stack ending (T6.5)', () => {
 
     useLiveViewer.mockReturnValue(ready(s, true))
     act(() => rerender(tree()))
-    expect(screen.getByRole('heading', { name: paddleStack.viewer.finalStandings })).toBeInTheDocument()
+    // The recap has taken Make my card's place (T10.6b); the card they were making stays.
+    expect(screen.getByRole('heading', { name: paddleStack.ended.title })).toBeInTheDocument()
     expect(screen.getByRole('dialog')).toBeInTheDocument()
     await waitFor(() => expect(vi.mocked(drawPlayerCard).mock.calls.length).toBeGreaterThan(before))
   })

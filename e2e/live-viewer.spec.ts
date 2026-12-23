@@ -9,7 +9,7 @@ import { checkPage, setTheme, stubNetwork, watch } from './helpers.ts'
 import { themes } from './matrix.ts'
 
 const NAMES = ['Ana', 'Ben', 'Carla', 'Dante', 'Ella', 'Felix', 'Gia', 'Hugo', 'Ines', 'Jun', 'Kiko', 'Lea']
-const cards = '.lv-header, .stack-viewer-venue, .lv-me, .lv-court, .lv-panel, .lv-actions, .stack-ended, aside.stack-venue'
+const cards = '.lv-header, .stack-viewer-venue, .lv-me, .lv-court, .lv-panel, .lv-actions, .rc-hero, .rc-find, .rc-panel, .rc-actions, aside.stack-venue'
 
 const HARD = ['Maria Consolacion dela Cruz-Villanueva', 'Juan dela Cruz', 'Jose Miguel de la Cruz', 'Bartholomew Christopher Santos III', 'Ma. Theresa Cruz', 'Ana']
 
@@ -96,6 +96,32 @@ for (const theme of themes) {
       await checkPage(page, testInfo, { name: `live-viewer-standings-${theme}`, cards: '.sb-sheet > *' })
     })
 
+    test('the recap with long names and 30 players (T10.6b)', async ({ page }, testInfo) => {
+      await open(page, theme, true, true)
+      const recap = page.getByRole('region', { name: 'Final standings' })
+      await expect(recap).toBeVisible()
+      await checkHard(page, '.stack-viewer')
+      await checkPage(page, testInfo, { name: `live-recap-hard-${theme}`, cards })
+      const find = recap.getByRole('searchbox', { name: 'Find your name' })
+      await find.fill('ma')
+      await checkHard(page, '.stack-viewer')
+      const found = recap.getByRole('listitem').getByRole('button').first()
+      const player = (await found.textContent())!
+      await found.click()
+      await expect(page.getByRole('dialog', { name: player, exact: true })).toBeVisible()
+      await checkHard(page, '.sb-sheet')
+      await checkPage(page, testInfo, { name: `live-recap-hard-player-${theme}`, cards: '.sb-sheet > *' })
+      await page.keyboard.press('Escape')
+      await find.fill('')
+      for (const name of ['Full standings', 'All games']) {
+        await recap.getByRole('button', { name, exact: true }).click()
+        await checkHard(page, '.sb-sheet')
+        await checkPage(page, testInfo, { name: `live-recap-hard-${name.split(' ')[1]}-${theme}`, cards: '.sb-sheet > *' })
+        await page.keyboard.press('Escape')
+        await expect(page.getByRole('dialog', { name })).toHaveCount(0)
+      }
+    })
+
     test('long names and 30 players (T10.6a)', async ({ page }, testInfo) => {
       await open(page, theme, false, true)
       const place = page.getByRole('region', { name: 'Your place' })
@@ -130,7 +156,11 @@ for (const theme of themes) {
 
     test('ended', async ({ page }, testInfo) => {
       await open(page, theme, true)
-      await expect(page.getByRole('heading', { name: 'Final standings' })).toBeVisible()
+      const recap = page.getByRole('region', { name: 'Final standings' })
+      await expect(recap.getByRole('searchbox', { name: 'Find your name' })).toBeVisible()
+      await expect(recap.getByRole('button', { name: 'Share standings' })).toBeEnabled()
+      // The board's own header goes with it, so the site's menu is back.
+      await expect(page.getByRole('navigation', { name: 'Main' })).toHaveCount(1)
       await checkPage(page, testInfo, { name: `live-viewer-ended-${theme}`, cards })
     })
 

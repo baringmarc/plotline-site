@@ -14,7 +14,7 @@ import { useLiveStack } from './live/useLiveStack'
 import { Message, type BoardMessage } from './Message'
 import { DEFAULT_TARGET, type ScoreTarget } from './score'
 import { SessionHeader } from './SessionHeader'
-import { ShareableStandings } from './StandingsPanel'
+import { Recap } from './Recap'
 import { StartForm } from './StartForm'
 import { clearStack, loadStack, loadVoicePref, saveStack, saveVoicePref, STACK_STORAGE_KEY, type StackState } from './storage'
 import { TvBoard } from './TvBoard'
@@ -24,6 +24,8 @@ import { announce, callOutText, canSpeak, requestWakeLock, swapText } from './vo
 
 const { board, ended: endedCopy, handoff: handoffCopy } = paddleStack
 
+/** The day a session was played: when its last game went on (T10.2); today for one saved without times. */
+const playedOn = (s: Session) => new Date(Math.max(0, ...s.games.map((g) => g.startedAt ?? 0)) || Date.now())
 /** How often the minutes on court are worked out again. */
 const CLOCK_MS = 15_000
 
@@ -344,8 +346,8 @@ export function StackPage() {
       ) : (
         !running && (
           <>
-            <h1>{paddleStack.title}</h1>
-            <p className="lead">{paddleStack.lead}</p>
+            <h1>{(state?.ended && state.session.title) || paddleStack.title}</h1>
+            {!state && <p className="lead">{paddleStack.lead}</p>}
           </>
         )
       )}
@@ -392,13 +394,11 @@ export function StackPage() {
         </>
       )}
       {state?.ended && (
-        <section className="stack-ended" aria-labelledby="stack-final">
-          <h2 id="stack-final">{endedCopy.title}</h2>
-          <ShareableStandings session={state.session} label={endedCopy.title} />
-          <button type="button" className="btn main" onClick={reset}>
+        <Recap session={state.session} date={playedOn(state.session)}>
+          <button type="button" className="btn ghost" onClick={reset}>
             {endedCopy.again}
           </button>
-        </section>
+        </Recap>
       )}
       {!running && (
         <>

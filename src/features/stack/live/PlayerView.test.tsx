@@ -1,11 +1,12 @@
 // T6.4 Player view (TASKS.md T6.4): `/paddle-stack/live/<code>`, view-only: the board, Up next, on a break and the
 // standings, with a "Last updated" line. A venue stack shows its logo, name and Book a court
-// (`https://<slug>.plotline.fit/book`). Ended shows the final standings; unknown or expired says "This stack has ended".
+// (`https://<slug>.plotline.fit/book`). Ended shows the recap (T10.6b), a region named `ended.title`; unknown or expired
+// says "This stack has ended".
 // Plan names: `PlayerView` in src/features/stack/live/PlayerView.tsx reads `code` from the route params and calls
 // `useLiveViewer(code)` (mocked here, so each state is set directly); the board is rebuilt with
 // `sessionFromSnapshot` and the standings come from the engine's `standings()`.
 // Copy: `paddleStack.viewer` (src/config/paddleStack.ts, re-exported by src/config/site.ts) with the keys
-// loading, notFound, error, notStarted, lastUpdated, bookCourt, finalStandings; the board's own copy is reused
+// loading, notFound, error, notStarted, lastUpdated, bookCourt; the board's own copy is reused
 // (`board.court`, `board.upNext`).
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
@@ -273,7 +274,9 @@ describe('PlayerView: an ended stack (T6.4)', () => {
     const s = midSession()
     useLiveViewer.mockReturnValue(readyState(viewOf(s, { ended: true })))
     renderAt()
-    expect(screen.getByRole('heading', { name: copy().finalStandings })).toBeInTheDocument()
+    // The recap, whose Full standings are in a sheet (T10.6b).
+    expect(screen.getByRole('heading', { name: paddleStack.ended.title })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: paddleStack.recap.standings }))
     const table = screen.getByRole('table')
     expect(within(table).getAllByRole('row').slice(1)).toHaveLength(standings(s).length)
     expect(screen.queryByRole('region', { name: board.upNext })).not.toBeInTheDocument()

@@ -2,12 +2,14 @@
 // Do: "Standings show the last five results as dots (with text for screen readers), W–L and +/−; tapping a player opens
 // their card, and Share is at the top." Acceptance: "no scores yet, 40 players".
 //
+// Once ended they are the recap's Full standings sheet (T10.6b: `recap.standings`, in the region `ended.title`), the same
+// table; the recap has Share standings, and says `recap.noGames` with no scored game.
 // Plan names (board and final alike): `share.button` above the table, with `standings.tip` once there are scores;
 // columns `standings.place`, `.player`, `.last`, `.record` ("6–0") and `.diff` (Points only); the dots are `aria-hidden`,
 // with `standings.recent(results)` as text for screen readers; the player's name is the button `share.cardButtonFor(name)`
 // (its card is in StackPage.share.test.tsx). Which results: `recentResults` (engine.recentResults.t103b.test.ts).
 // There is no `matchMedia` here, so the standings show without opening a tab.
-import { render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { paddleStack } from '../../config/site'
@@ -67,7 +69,14 @@ function renderWith(session: Session, isEnded = false) {
     </MemoryRouter>,
   )
 }
-const region = (isEnded = false) => screen.getByRole('region', { name: isEnded ? ended.title : copy.title })
+const recap = () => screen.getByRole('region', { name: ended.title })
+/** Where the standings are: the board's region, or the recap's sheet, opened once (T10.6b). */
+function region(isEnded = false): HTMLElement {
+  if (!isEnded) return screen.getByRole('region', { name: copy.title })
+  const name = paddleStack.recap.standings
+  if (!screen.queryByRole('dialog', { name })) fireEvent.click(within(recap()).getByRole('button', { name }))
+  return screen.getByRole('dialog', { name })
+}
 const table = (isEnded = false) => within(region(isEnded)).getByRole('table')
 const headers = (el: HTMLElement) => within(el).getAllByRole('columnheader').map((h) => h.textContent!.trim())
 /** What a screen reader gets from a cell: its text without anything `aria-hidden`. */
@@ -85,7 +94,7 @@ const row = (el: HTMLElement, name: string) => rows(el).find((r) => r[copy.playe
 
 const BOTH: [string, boolean][] = [
   ['the board', false],
-  ['the final standings', true],
+  ['the recap’s Full standings', true],
 ]
 
 // ---------- copy ----------
@@ -148,16 +157,6 @@ describe.each(BOTH)('the standings on %s (T10.3b)', (_, isEnded) => {
     expect(spoken(row(el, 'Ben')[copy.last])).toBe('Won, lost, won')
   })
 
-  it('Share standings and the tip are above the table', () => {
-    renderWith(after(singles(), ['Ana']), isEnded)
-    const el = table(isEnded)
-    const shareButton = within(region(isEnded)).getByRole('button', { name: share.button })
-    expect(shareButton).toBeEnabled()
-    for (const above of [shareButton, within(region(isEnded)).getByText(copy.tip)]) {
-      expect(above.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    }
-  })
-
   it('each player’s name is a button for their card, and the only button in the row', () => {
     renderWith(after(singles(['Ana', 'Ben', 'Cy']), ['Ana']), isEnded)
     for (const r of rows(table(isEnded))) {
@@ -167,17 +166,6 @@ describe.each(BOTH)('the standings on %s (T10.3b)', (_, isEnded) => {
     }
   })
 
-  it('no scores yet: says so, with no table and no tip, and nothing to share', () => {
-    // One game ended with no score, which is still no score.
-    renderWith(after(singles(), [null]), isEnded)
-    const el = within(region(isEnded))
-    expect(el.getByText(copy.empty)).toBeInTheDocument()
-    expect(el.queryByRole('table')).toBeNull()
-    expect(copy.tip).toBe('Tap a player for their card.')
-    expect(el.queryByText(copy.tip)).toBeNull()
-    expect(el.getByRole('button', { name: share.button })).toBeDisabled()
-  })
-
   it('40 players: every one is listed, in the engine’s order', () => {
     const names = Array.from({ length: 40 }, (_x, i) => `Player ${i + 1}`)
     let s = fillCourts(createSession({ format: 'fair', courts: 4, names }))
@@ -185,5 +173,45 @@ describe.each(BOTH)('the standings on %s (T10.3b)', (_, isEnded) => {
     s = fillCourts(s)
     renderWith(s, isEnded)
     expect(rows(table(isEnded)).map((r) => r[copy.player].textContent!.trim())).toEqual(standingsOf(s).map((r) => r.name))
+  })
+})
+
+// ---------- around the table ----------
+
+describe('around the standings (T10.3b, T10.6b)', () => {
+  it('on the board, Share standings and the tip are above the table', () => {
+    renderWith(after(singles(), ['Ana']))
+    const el = table()
+    const shareButton = within(region()).getByRole('button', { name: share.button })
+    expect(shareButton).toBeEnabled()
+    for (const above of [shareButton, within(region()).getByText(copy.tip)]) {
+      expect(above.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    }
+  })
+
+  it('once ended, the recap has Share standings, and the table only in its sheet', () => {
+    renderWith(after(singles(), ['Ana']), true)
+    expect(within(recap()).getByRole('button', { name: share.button })).toBeEnabled()
+    expect(screen.queryByRole('table')).toBeNull()
+    expect(table(true)).toBeInTheDocument()
+  })
+
+  it('no scores yet on the board: says so, with no table and no tip, and nothing to share', () => {
+    // One game ended with no score, which is still no score.
+    renderWith(after(singles(), [null]))
+    const el = within(region())
+    expect(el.getByText(copy.empty)).toBeInTheDocument()
+    expect(el.queryByRole('table')).toBeNull()
+    expect(copy.tip).toBe('Tap a player for their card.')
+    expect(el.queryByText(copy.tip)).toBeNull()
+    expect(el.getByRole('button', { name: share.button })).toBeDisabled()
+  })
+
+  it('ended with no scores: the recap says so, with no table and no tip, and nothing to share', () => {
+    renderWith(after(singles(), [null]), true)
+    expect(recap()).toHaveTextContent(paddleStack.recap.noGames)
+    expect(screen.queryByRole('table')).toBeNull()
+    expect(screen.queryByText(copy.tip)).toBeNull()
+    expect(within(recap()).getByRole('button', { name: share.button })).toBeDisabled()
   })
 })

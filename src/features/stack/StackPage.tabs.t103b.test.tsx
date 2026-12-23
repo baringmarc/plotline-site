@@ -203,7 +203,8 @@ describe('the board’s tabs on a phone (T10.3b)', () => {
     expect(screen.queryByRole('tablist')).toBeNull()
     unmount()
     renderWith(scored(), true)
-    expect(screen.getByRole('table', { name: ended.title })).toBeInTheDocument()
+    // The recap since T10.6b: the standings are in its sheet.
+    expect(screen.getByRole('region', { name: ended.title })).toBeInTheDocument()
     expect(screen.queryByRole('tablist')).toBeNull()
   })
 })

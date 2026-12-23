@@ -13,6 +13,8 @@ const PATHS = {
   share: 'M12 15V3M8 7l4-4 4 4M5 12v8h14v-8',
   pair: 'M5 9a3 3 0 106 0 3 3 0 10-6 0M13 9a3 3 0 106 0 3 3 0 10-6 0M3 19c0-3 2-5 5-5s4 1 4 2c0-1 1-2 4-2s5 2 5 5',
   pause: 'M9 6v12M15 6v12',
+  next: 'M9 5l7 7-7 7',
+  search: 'M4 11a7 7 0 1014 0 7 7 0 10-14 0M16.5 16.5L21 21',
 } as const
 
 export type IconName = keyof typeof PATHS | 'more'

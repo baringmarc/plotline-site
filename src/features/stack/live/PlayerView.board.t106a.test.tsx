@@ -7,13 +7,14 @@
 // (`tv.streak(n)`); a region `viewer.games.title` with the player's own games (only with a name; `games.empty`,
 // `games.record(won, lost)`); a region `board.upNext` with the line and who is on a break; the button
 // `viewer.fullStandings` opens a sheet named `standings.title` with the T10.3b table, names without buttons; once ended
-// the table is on the page. Make my card is in ShareMyCard.test.tsx, the place card in PlayerView.place.t106a.test.tsx.
+// the recap has it, with names that open a card (T10.6b). Make my card is in ShareMyCard.test.tsx, the place card in
+// PlayerView.place.t106a.test.tsx.
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Route, RouterProvider, Routes, createMemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { paddleStack } from '../../../config/site'
 import { Layout } from '../../../routes/Layout'
-import { createSession, fillCourts, recordScore, recordWinner, timeOut } from '../engine'
+import { createSession, fillCourts, recordScore, recordWinner, standings, timeOut } from '../engine'
 import type { Session } from '../types'
 import type { LiveStackView } from './api'
 import { clearMyName, saveMyName } from './myName'
@@ -346,11 +347,16 @@ describe('Full standings (T10.6a)', () => {
     expect(fullStandings()).toHaveFocus()
   })
 
-  it('once ended, are on the page as the final standings, with nothing to tap and no Full standings button', () => {
-    open(ready(score(start(8), 11, 7), { ended: true }))
-    const table = screen.getByRole('table', { name: copy().finalStandings })
+  it('once ended, are in the recap’s sheet, where a name opens that player’s card (T10.6b)', () => {
+    const s = score(start(8), 11, 7)
+    open(ready(s, { ended: true }))
+    expect(screen.queryByRole('table')).toBeNull()
+    const name = paddleStack.recap.standings
+    fireEvent.click(within(screen.getByRole('region', { name: paddleStack.ended.title })).getByRole('button', { name }))
+    const sheet = screen.getByRole('dialog', { name })
+    const table = within(sheet).getByRole('table')
     expect(within(table).getAllByRole('columnheader').map((h) => h.textContent!.trim())).toEqual([st.place, st.player, st.last, st.record, st.diff])
-    expect(within(table).queryByRole('button')).toBeNull()
-    expect(screen.queryByRole('button', { name: copy().fullStandings })).toBeNull()
+    expect(rows(sheet).map((r) => r[1])).toEqual(standings(s).map((r) => r.name))
+    for (const r of standings(s)) expect(within(table).getByRole('button', { name: share.cardButtonFor(r.name) })).toBeInTheDocument()
   })
 })

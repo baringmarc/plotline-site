@@ -12,7 +12,8 @@
 //   menu (`session.menu`), and while a session runs the lead and the venue block are hidden; "Up next" is a region named
 //   `board.upNext` with one listitem per waiting player, each with an Options button (`board.playerOptions(names)`,
 //   T10.3b) that opens a dialog named by the player: `board.takeBreak`, `board.leaves`;
-// - standings a table named `standings.title` (final: `ended.title`).
+// - standings a table named `standings.title`; once ended (T10.6b) the recap, a region named `ended.title`, whose button
+//   `recap.standings` opens the final ones in a sheet of that name.
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
@@ -139,6 +140,13 @@ async function standingsTable(user: User, name = standings.title) {
     table = screen.getByRole('table', { name })
   }
   return table
+}
+
+/** Opens the recap's Full standings (T10.6b): the final table. */
+async function finalTable(user: User) {
+  const name = paddleStack.recap.standings
+  await user.click(within(screen.getByRole('region', { name: ended.title })).getByRole('button', { name }))
+  return within(screen.getByRole('dialog', { name })).getByRole('table')
 }
 
 /** Reads a standings row as { column header → cell text }. */
@@ -517,7 +525,7 @@ describe('StackPage end session (T5.3)', () => {
     await user.click(screen.getByRole('button', { name: end.yes }))
 
     expect(screen.getByRole('heading', { name: ended.title })).toBeInTheDocument()
-    const table = screen.getByRole('table', { name: ended.title })
+    const table = await finalTable(user)
     expect(rowFor(table, 'Andrew')[standings.record]).toBe('1–0')
     expect(rowFor(table, 'Maria')[standings.record]).toBe('0–1')
     expect(screen.queryByRole('region', { name: `${board.court} 1` })).not.toBeInTheDocument()
@@ -536,7 +544,7 @@ describe('StackPage end session (T5.3)', () => {
     first.unmount()
 
     renderPage()
-    expect(screen.getByRole('table', { name: ended.title })).toBeInTheDocument()
+    expect(rowFor(await finalTable(user), 'Andrew')[standings.record]).toBe('1–0')
     expect(screen.queryByRole('region', { name: `${board.court} 1` })).not.toBeInTheDocument()
   })
 

@@ -11,7 +11,7 @@
 // - in the board's standings (the region named `standings.title`) and in the final standings (the region named
 //   `ended.title`): a button `share.button`, disabled until a game is scored (skipped games don't count), and no text
 //   box; in each standings row the player's name is a button named `share.cardButtonFor(name)` (T10.3b: it was a
-//   "Share card" button in a column of its own);
+//   "Share card" button in a column of its own); since T10.6b the final rows are in the recap's `recap.standings` sheet;
 // - "Share standings" opens `ShareCardDialog` for the group card (a dialog named `share.dialogTitle`), a row's button
 //   opens it for that player; nothing is shared until the dialog's `share.shareButton`; `share.close` closes it.
 // `./shareCards/drawCard` and `shareOrDownload` are mocked; the dialog and the card data are real.
@@ -335,12 +335,14 @@ describe('Sharing from the final standings (T5.5, T8.7)', () => {
     await waitFor(() => expect(shareOrDownloadMany).toHaveBeenCalledWith([{ blob: mocks.blob, fileName: share.groupFileName }]))
   })
 
-  it('each final standings row’s name is a button that opens that player’s card', async () => {
+  it('each final standings row’s name is a button that opens that player’s card (in the recap’s sheet since T10.6b)', async () => {
     const user = userEvent.setup()
     const session = seed({ scored: 3, ended: true })
     renderPage()
-    for (const r of standingsOf(session)) expect(cardButton(rowOf(finalStandings(), r.name), r.name), r.name).toBeInTheDocument()
-    await user.click(cardButton(rowOf(finalStandings(), 'Jose'), 'Jose'))
+    await user.click(within(finalStandings()).getByRole('button', { name: paddleStack.recap.standings }))
+    const sheet = screen.getByRole('dialog', { name: paddleStack.recap.standings })
+    for (const r of standingsOf(session)) expect(cardButton(rowOf(sheet, r.name), r.name), r.name).toBeInTheDocument()
+    await user.click(cardButton(rowOf(sheet, 'Jose'), 'Jose'))
     await waitFor(() => expect(drawPlayerCard).toHaveBeenCalled())
     expect(vi.mocked(drawPlayerCard).mock.calls[0][0].name).toBe('Jose')
   })

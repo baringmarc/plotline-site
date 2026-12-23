@@ -53,7 +53,7 @@ function renderView(view: LiveStackView) {
   )
 }
 
-/** T10.6a: the live board's standings are in a sheet; the final ones are on the page. */
+/** T10.6a: the live board's standings are in a sheet; the final ones are in the recap's (T10.6b). */
 const openStandings = () => fireEvent.click(screen.getByRole('button', { name: paddleStack.viewer.fullStandings }))
 const headers = () => within(screen.getByRole('table')).getAllByRole('columnheader').map((h) => h.textContent?.trim() ?? '')
 /** Each body row's cells as text. */
@@ -97,7 +97,9 @@ describe('PlayerView standings for a Winner only board (T9.3)', () => {
 
   it('has no +/− column in the final standings either', () => {
     renderView(viewOf(winnerPlayed(), { ended: true }))
-    expect(screen.getByRole('heading', { name: paddleStack.viewer.finalStandings })).toBeInTheDocument()
+    // In the recap's sheet since T10.6b.
+    const recap = within(screen.getByRole('region', { name: paddleStack.ended.title }))
+    fireEvent.click(recap.getByRole('button', { name: paddleStack.recap.standings }))
     expect(headers()).toEqual([st.place, st.player, st.last, st.record])
   })
 

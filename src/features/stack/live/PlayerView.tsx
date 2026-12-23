@@ -3,13 +3,14 @@
  * their name once and sees where they stand. It follows the stack live (`useLiveViewer`) and rebuilds the board from
  * the snapshot (SPEC §4 "Live stacks").
  */
-import { useEffect, useId, useMemo, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState, type RefObject } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { paddleStack } from '../../../config/paddleStack'
 import { useHideSiteChrome } from '../../../routes/siteChrome'
 import { standings } from '../engine'
 import { loadStackFonts } from '../fonts'
 import { minutesOnCourt } from '../gameTime'
+import { Recap } from '../Recap'
 import { Sheet } from '../Sheet'
 import { namer, teamLabel } from '../sides'
 import { StandingsTable } from '../StandingsPanel'
@@ -19,16 +20,20 @@ import { useWide } from '../useWide'
 import type { LiveStackView, LiveVenue } from './api'
 import { venueBookUrl, venueLogoUrl } from './handoff'
 import { clearMyName, loadMyName, saveMyName } from './myName'
+import { MyGamesList } from './MyGamesList'
 import { MyPlace } from './MyPlace'
 import { ShareMyCard } from './ShareMyCard'
 import { sessionFromSnapshot } from './snapshot'
 import { useLiveViewer } from './useLiveViewer'
+import { STACK_LIFE_MS } from './viewer'
 import { gamesOf, whereIs } from './whereIs'
 
 const { board, tv, viewer: copy, handoff } = paddleStack
 /** How often the minutes on court are worked out again. */
 const CLOCK_MS = 15_000
 
+/** A stack's last change, which is when an ended one was played. */
+const lastChange = (view: LiveStackView) => new Date(Date.parse(view.expiresAt) - STACK_LIFE_MS)
 const timeOf = (d: Date) => d.toLocaleTimeString('en-PH', { hour: 'numeric', minute: '2-digit' })
 
 export function PlayerView() {
@@ -89,6 +94,7 @@ function Ready({ code, view, mode, updatedAt }: { code: string; view: LiveStackV
   // One session per board, so an open share card redraws only when the board changes, not on every render.
   const session = useMemo(() => (view.snapshot ? sessionFromSnapshot(view.snapshot) : null), [view.snapshot])
   const wide = useWide()
+  const title = useRef<HTMLHeadingElement>(null)
   const [picked, setPicked] = useState(() => loadMyName(code))
   const where = session && picked !== null && !view.ended ? whereIs(session, picked, view.snapshot?.ahead) : null
   const me = where && session && picked !== null ? { id: picked, name: namer(session)(picked), where } : null
@@ -121,7 +127,9 @@ function Ready({ code, view, mode, updatedAt }: { code: string; view: LiveStackV
       <header className="lv-header">
         <img src="/logo.svg" alt="Plotline" width={36} height={36} />
         <div>
-          <h1>{view.title || copy.heading}</h1>
+          <h1 ref={title} tabIndex={-1}>
+            {view.title || copy.heading}
+          </h1>
           <p className="stack-viewer-status">
             <span aria-label={copy.statusLabel} role="status" className={`stack-viewer-dot ${view.ended ? 'ended' : mode}`}>
               {status}
@@ -137,10 +145,7 @@ function Ready({ code, view, mode, updatedAt }: { code: string; view: LiveStackV
         // An ended stack with no board says only that it has ended (the status line above).
         !view.ended && <p className="stack-note">{copy.notStarted}</p>
       ) : view.ended ? (
-        <section className="stack-ended" aria-labelledby="viewer-final">
-          <h2 id="viewer-final">{copy.finalStandings}</h2>
-          <Standings session={session} label={copy.finalStandings} />
-        </section>
+        <Recap session={session} date={lastChange(view)} />
       ) : (
         <div className="lv-board">
           <MyPlace session={session} me={me} onPick={pick} onChange={change} />
@@ -155,12 +160,12 @@ function Ready({ code, view, mode, updatedAt }: { code: string; view: LiveStackV
       )}
       {/* One spot for live and ended, so an open card stays open when the stack ends (it then shows the final stats). */}
       {session && (
-        <div className="lv-actions">
-          {!view.ended && <FullStandings session={session} />}
-          <ShareMyCard session={session} me={me?.id ?? null} onPick={pick} />
+        <div className={view.ended ? undefined : 'lv-actions'}>
+          {!view.ended && <FullStandings session={session} endedFocus={title} />}
+          <ShareMyCard session={session} me={me?.id ?? null} onPick={pick} ended={view.ended} endedFocus={title} />
         </div>
       )}
-      <p className="hint">{copy.viewOnly}</p>
+      {!view.ended && <p className="hint">{copy.viewOnly}</p>}
     </>
   )
 }
@@ -192,18 +197,7 @@ function MyGames({ session, playerId }: { session: Session; playerId: string }) 
       {games.length === 0 ? (
         <p className="hint">{copy.games.empty}</p>
       ) : (
-        <ul className="lv-games">
-          {games.map((g) => (
-            <li key={g.id}>
-              {g.score && <b>{`${g.score[0]}–${g.score[1]}`}</b>}
-              <span>
-                {g.with.length > 0 && <span>{copy.games.with(g.with.join(' & '))}</span>}
-                <span>{copy.games.against(g.against.join(' & '))}</span>
-              </span>
-              <em className={g.won ? 'won' : undefined}>{g.won ? copy.games.won : copy.games.lost}</em>
-            </li>
-          ))}
-        </ul>
+        <MyGamesList games={games} />
       )}
     </section>
   )
@@ -283,7 +277,8 @@ function Court({ number, game, session, now }: { number: number; game: Game | un
   )
 }
 
-function FullStandings({ session }: { session: Session }) {
+/** `endedFocus`: where focus goes when the stack ends with the sheet open, since the button goes too. */
+function FullStandings({ session, endedFocus }: { session: Session; endedFocus: RefObject<HTMLElement | null> }) {
   const [open, setOpen] = useState(false)
   return (
     <>
@@ -291,7 +286,7 @@ function FullStandings({ session }: { session: Session }) {
         {copy.fullStandings}
       </button>
       {open && (
-        <Sheet title={paddleStack.standings.title} onClose={() => setOpen(false)}>
+        <Sheet title={paddleStack.standings.title} onClose={() => setOpen(false)} fallbackFocus={() => endedFocus.current}>
           <Standings session={session} label={paddleStack.standings.title} />
         </Sheet>
       )}

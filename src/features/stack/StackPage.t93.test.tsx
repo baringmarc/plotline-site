@@ -160,11 +160,15 @@ describe('the board’s standings in a Winner only session (T9.3)', () => {
     for (const cell of cells.flat()) expect(cell).not.toMatch(/^[+−]\d+$/)
   })
 
-  it('the final standings of an ended Winner only session have no +/− column', () => {
+  it('the final standings of an ended Winner only session have no +/− column (in the recap’s sheet since T10.6b)', async () => {
+    const user = userEvent.setup()
     let s = winnerBoard()
     s = fillCourts(recordWinner(s, 'g1', 'A'))
     renderWith(s, true)
-    const table = screen.getByRole('table', { name: paddleStack.ended.title })
+    const name = paddleStack.recap.standings
+    await user.click(within(screen.getByRole('region', { name: paddleStack.ended.title })).getByRole('button', { name }))
+    const table = within(screen.getByRole('dialog', { name })).getByRole('table')
+    expect(headers(table)).toEqual([st.place, st.player, st.last, st.record])
     expect(headers(table)).not.toContain(st.diff)
   })
 
