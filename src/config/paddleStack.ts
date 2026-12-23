@@ -391,12 +391,20 @@ export const paddleStack = {
     sizeLabel: "Size",
     sizes: { story: "Story", post: "Post" },
     backgroundLabel: "Background",
-    /** The built-in backgrounds' names, by id (drawn in shareCards/drawCard.ts). */
+    /** The drawn courts' names, by id (colours in shareCards/backgrounds.ts). */
     backgrounds: {
       clay: "Clay",
-      night: "Night court",
-      sunset: "Sunset",
+      night: "Night",
+      sage: "Sage",
       sand: "Sand",
+    },
+    fontLabel: "Font",
+    /** The cards' typefaces, named by feel (T10.7a; files in shareCards/cardFonts.ts). */
+    fonts: {
+      stadium: "Stadium",
+      wide: "Wide",
+      speed: "Speed",
+      marker: "Marker",
     },
     photoLabel: "Use your own photo",
     photoNote: "Your photo stays on this device.",
@@ -410,33 +418,37 @@ export const paddleStack = {
       "This app’s browser can’t save or share images. Press and hold the card to save it, or open this page in Safari or Chrome (••• → Open in browser).",
     /** Under the preview on other touch screens. */
     holdHint: "You can also press and hold the card to save it.",
-    /** The player card's stat labels (with `record` and `diff` above). */
-    winRateLabel: "Win %",
+    /** The player card's labels (with `record` in the standings). */
+    winRateLabel: "Win rate",
     streakLabel: "Best streak",
+    points: "Points +/−",
+    /** Beside the dots: every game, or the last few of a longer night. */
+    results: "Wins and losses",
+    lastGames: "Last games",
+    noResults: "No games yet",
+    lastResults: (n: number) => `Last ${n} games`,
+    /** Under a podium paddle's W–L. */
+    place: (n: number) => ordinal(n),
     /** On the group card when the standings take more than one image (T9.1). */
     pageOf: (n: number, of: number) => `${n} of ${of}`,
-    /** Arranging the player card in the preview (T8.7b). */
+    /** Arranging the player card (T8.7b, T10.7a). */
     layout: {
-      hint: "Tap the card to pick it, then drag it to move it.",
-      itemSize: "Size of the picked item",
-      opacity: "Card background",
-      lookLabel: "Look",
-      looks: { default: "Default", compact: "Compact", list: "List" },
-      items: { player: "Player card" },
-      /** The parts of the card that can be removed; the logo and the link always stay (T8.7c). */
+      hint: "Drag the card in the preview to move it.",
+      size: "Card size",
+      lookLabel: "Layout",
+      looks: { big: "Big score", tiles: "Tiles", strip: "Strip" },
+      /** The picked box in the preview: arrow keys move it. */
+      move: "Move the card",
+      showLabel: "Show",
       parts: {
         name: "Name",
-        record: "W–L",
-        winRate: "Win %",
+        results: "Last games",
+        winRate: "Win rate",
         streak: "Best streak",
         diff: "+/−",
         title: "Title",
         date: "Date",
       },
-      select: (label: string) => `Pick ${label}`,
-      remove: (label: string) => `Remove ${label}`,
-      restore: (label: string) => `Add ${label} back`,
-      removedLabel: "Removed",
       reset: "Reset layout",
     },
     groupFileName: "paddle-stack-standings.png",

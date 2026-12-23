@@ -12,16 +12,33 @@
 // `CARD_SIZES[size]` and resolve with its PNG (`toBlob(…, 'image/png')`); they reject without a 2D context or when
 // toBlob gives null. A photo background is drawn with `drawImage`, covering the card without stretching, then a
 // full-card shade of effective alpha `overlayAlpha(darkness)`. Copy (the place line is gone since T8.7c):
-// `share.winRateLabel`, `share.streakLabel`, `share.record`, `share.diff`, `share.pageOf(n, of)` (T9.1),
-// `share.footer`.
-import { afterEach, describe, expect, it, vi } from 'vitest'
+// `share.winRateLabel`, `share.streakLabel`, `share.pageOf(n, of)` (T9.1), `share.footer`.
+//
+// T10.7a (TASKS.md Milestone 10, the user's calls, 2026-12-23): four card fonts in place of the Paddle Stack face
+// (T8.2), Stadium the default; "They load only when the share dialog opens, and a font that doesn't load falls back
+// without failing the card." So: drawing calls `loadCardFonts()` (../fonts, whose own tests are in fonts.t107a), then
+// waits for `document.fonts.load` of the picked font; a rejection still draws. The layouts, the podium, the geometry
+// and the contrast are in drawCard.layout.test.ts and drawCard.group.test.ts.
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { paddleStack } from '../../../config/site'
-import { STACK_DISPLAY } from '../fonts'
+import { loadCardFonts } from '../fonts'
 import { BACKGROUNDS, overlayAlpha, type CardBackground } from './backgrounds'
 import { CARD_SIZES, type CardSize, type GroupCardData, type PlayerCardData } from './cardData'
+import { CARD_FONT_IDS, CARD_FONTS } from './cardFonts'
 import { drawGroupCard, drawPlayerCard } from './drawCard'
+import { defaultLayout, setFont } from './layout'
+
+vi.mock('../fonts', async (importOriginal) => ({ ...(await importOriginal<typeof import('../fonts')>()), loadCardFonts: vi.fn() }))
 
 const { share } = paddleStack
+
+/** The stylesheet is in at once, unless a test says otherwise. */
+beforeEach(() => {
+  vi.mocked(loadCardFonts).mockReset().mockResolvedValue(undefined)
+})
+
+/** The face a card font asks for, without its quotes or fallbacks. */
+const faceOf = (id: (typeof CARD_FONT_IDS)[number]) => CARD_FONTS[id].family.split(',')[0].trim().replace(/^['"]|['"]$/g, '')
 
 // ---------- a recording canvas ----------
 
@@ -173,17 +190,21 @@ const playerData = (over: Partial<PlayerCardData> = {}): PlayerCardData => ({
   title: 'Saturday open play',
   date: 'Thu, 12 Nov 2026',
   footer: share.footer,
+  results: ['W', 'W', 'W', 'W', 'W', 'W', 'W', 'L'],
   ...over,
 })
 
 const groupData = (over: Partial<GroupCardData> = {}): GroupCardData => ({
   title: 'Saturday open play',
   date: 'Thu, 12 Nov 2026',
-  rows: [
+  podium: [
     { place: 1, name: 'Andrew Santos', record: '4–0', diff: '+18' },
     { place: 2, name: 'Maria Clara', record: '3–1', diff: '+6' },
     { place: 2, name: 'Juan dela Cruz', record: '3–1', diff: '+6' },
-    { place: 4, name: 'Jose Rizal', record: '0–4', diff: '−30' },
+  ],
+  rows: [
+    { place: 4, name: 'Jose Rizal', record: '1–3', diff: '−9' },
+    { place: 5, name: 'Ana Reyes', record: '0–4', diff: '−21' },
   ],
   columns: 1,
   rowHeight: 62,
@@ -233,7 +254,7 @@ describe('drawPlayerCard', () => {
     const fake = fakeCanvas()
     await drawPlayerCard(playerData(), { size: 'post', background: builtin(), darkness: 50 })
     const drawn = joined(fake)
-    for (const label of [share.winRateLabel, share.streakLabel, share.record, share.diff]) {
+    for (const label of [share.winRateLabel, share.streakLabel, share.points]) {
       expect(typeof label).toBe('string')
       expect(drawn, label).toContain(label)
     }
@@ -252,7 +273,7 @@ describe('drawPlayerCard', () => {
 
   it('draws a player with no scored games without NaN, null or undefined', async () => {
     const fake = fakeCanvas()
-    const data = playerData({ wins: 0, losses: 0, games: 0, record: '0–0', winRate: null, streak: 0, diff: '0' })
+    const data = playerData({ wins: 0, losses: 0, games: 0, record: '0–0', winRate: null, streak: 0, diff: '0', results: [] })
     const blob = await drawPlayerCard(data, { size: 'post', background: builtin(), darkness: 50 })
     expect(blob.type).toBe('image/png')
     const drawn = joined(fake)
@@ -262,14 +283,14 @@ describe('drawPlayerCard', () => {
     expect(drawn).not.toContain('0%')
   })
 
-  it('draws the name in the Paddle Stack face at a bold weight', async () => {
+  it('draws the W–L in Stadium by default, not in the page’s own face (T10.7a)', async () => {
     const fake = fakeCanvas()
     const data = playerData()
     await drawPlayerCard(data, { size: 'story', background: builtin(), darkness: 50 })
-    const name = fake.texts.find((t) => t.text === data.name)
-    expect(name, 'the name drawn on its own').toBeDefined()
-    expect(name!.font).toContain(STACK_DISPLAY)
-    expect(name!.font).toMatch(/^(700|800)\s/)
+    const record = fake.texts.find((t) => t.text === data.record)
+    expect(record, 'the W–L drawn on its own').toBeDefined()
+    expect(record!.font).toContain('Anton')
+    for (const t of fake.texts) expect(t.font, t.text).not.toMatch(/^[^,]*Bricolage/)
   })
 
   it('rejects when the browser gives no 2D context', async () => {
@@ -297,13 +318,18 @@ describe('drawGroupCard', () => {
     })
   }
 
-  it('draws the title, date, each row’s place, name, record and difference, and the footer', async () => {
+  it('draws the title, date, the podium, each row’s place, name, record and difference, and the footer', async () => {
     const fake = fakeCanvas()
     const data = groupData()
     await drawGroupCard(data, { size: 'post', background: builtin(), darkness: 50 })
     const drawn = joined(fake)
     expect(drawn).toContain(data.title)
     expect(drawn).toContain(data.date)
+    for (const r of data.podium) {
+      expect(drawn, r.name).toContain(r.name)
+      expect(drawn, `${r.name} record`).toContain(r.record)
+      expect(drawn, `${r.name} place`).toContain(share.place(r.place))
+    }
     for (const r of data.rows) {
       expect(drawn, r.name).toContain(r.name)
       expect(drawn, `${r.name} record`).toContain(r.record)
@@ -316,7 +342,7 @@ describe('drawGroupCard', () => {
   it('never draws a "+N more" line, even on a full two-column image that has a next image (T9.1)', async () => {
     const rows = Array.from({ length: 36 }, (_, i) => ({ place: i + 1, name: `Player ${i + 1}`, record: '1–1', diff: '0' }))
     const fake = fakeCanvas()
-    await drawGroupCard(groupData({ rows, columns: 2, rowHeight: 40, page: 1, pages: 2 }), { size: 'post', background: builtin(), darkness: 50 })
+    await drawGroupCard(groupData({ podium: [], rows, columns: 2, rowHeight: 40, page: 1, pages: 2 }), { size: 'post', background: builtin(), darkness: 50 })
     expect(joined(fake)).not.toMatch(/\+\s?\d+\s+more/i)
     expect(joined(fake)).not.toMatch(/\bmore\b/i)
     expect(share).not.toHaveProperty('more')
@@ -356,14 +382,17 @@ describe('drawGroupCard', () => {
     }
   })
 
-  it('draws the names in the Paddle Stack face', async () => {
-    const fake = fakeCanvas()
-    const data = groupData()
-    await drawGroupCard(data, { size: 'post', background: builtin(), darkness: 50 })
-    for (const r of data.rows) {
-      const t = fake.texts.find((x) => x.text === r.name)
-      expect(t, r.name).toBeDefined()
-      expect(t!.font, r.name).toContain(STACK_DISPLAY)
+  it('draws the names in the picked font, Stadium when none is picked (T10.7a)', async () => {
+    for (const font of [undefined, ...CARD_FONT_IDS]) {
+      const fake = fakeCanvas()
+      const data = groupData()
+      await drawGroupCard(data, { size: 'post', background: builtin(), darkness: 50, ...(font ? { font } : {}) })
+      for (const r of [...data.podium, ...data.rows]) {
+        const t = fake.texts.find((x) => x.text === r.name)
+        expect(t, r.name).toBeDefined()
+        expect(t!.font, r.name).toContain(faceOf(font ?? 'stadium'))
+      }
+      vi.mocked(document.createElement).mockRestore()
     }
   })
 
@@ -491,23 +520,68 @@ const flush = async () => {
   for (let i = 0; i < 10; i++) await Promise.resolve()
 }
 
-describe('the cards wait for the Paddle Stack face (T8.2)', () => {
-  it('asks document.fonts.load for the display face and draws no text before it loads (player card)', async () => {
-    const fonts = fakeFonts()
-    const fake = fakeCanvas()
-    let done = false
-    const p = drawPlayerCard(playerData(), { size: 'story', background: builtin(), darkness: 50 }).then((b) => {
-      done = true
-      return b
+describe('the cards wait for the picked font (T10.7a)', () => {
+  for (const id of CARD_FONT_IDS) {
+    it(`asks for ${id} as it is drawn, and draws no text before it loads (player card)`, async () => {
+      const fonts = fakeFonts()
+      const fake = fakeCanvas()
+      let done = false
+      const p = drawPlayerCard(playerData(), { size: 'story', background: builtin(), darkness: 50, layout: setFont(defaultLayout(), id) }).then((b) => {
+        done = true
+        return b
+      })
+      await flush()
+      const asked = fonts.load.mock.calls.map((c) => String(c[0])).find((f) => f.includes(faceOf(id)))
+      expect(asked, `${faceOf(id)} asked for`).toBeDefined()
+      expect(/\bitalic\b/.test(asked!), asked).toBe(id === 'speed')
+      if (id === 'wide' || id === 'speed') expect(asked).toMatch(/\b800\b/)
+      expect(fake.texts, 'text drawn before the font loaded').toHaveLength(0)
+      expect(done).toBe(false)
+      fonts.release()
+      expect((await p).type).toBe('image/png')
+      expect(fake.texts.length).toBeGreaterThan(0)
     })
-    await flush()
-    expect(fonts.load).toHaveBeenCalled()
-    expect(fonts.load.mock.calls.some((c) => String(c[0]).includes('Bricolage Grotesque'))).toBe(true)
-    expect(fake.texts, 'text drawn before the font loaded').toHaveLength(0)
-    expect(done).toBe(false)
-    fonts.release()
-    expect((await p).type).toBe('image/png')
-    expect(fake.texts.length).toBeGreaterThan(0)
+  }
+
+  it('waits for the stylesheet first, on both cards', async () => {
+    const cards = [
+      () => drawPlayerCard(playerData(), { size: 'post', background: builtin(), darkness: 50 }),
+      () => drawGroupCard(groupData(), { size: 'post', background: builtin(), darkness: 50 }),
+    ]
+    for (const card of cards) {
+      const fonts = fakeFonts()
+      fonts.release()
+      const fake = fakeCanvas()
+      let ready!: () => void
+      vi.mocked(loadCardFonts).mockClear().mockReturnValue(new Promise<void>((resolve) => (ready = resolve)))
+      const p = card()
+      await flush()
+      expect(loadCardFonts).toHaveBeenCalled()
+      expect(fake.texts, 'text drawn before the stylesheet was in').toHaveLength(0)
+      ready()
+      expect((await p).type).toBe('image/png')
+      expect(fake.texts.length).toBeGreaterThan(0)
+      vi.mocked(document.createElement).mockRestore()
+    }
+  })
+
+  it('a blocked stylesheet (the link’s error) still gives a card, and the next card asks again', async () => {
+    const { loadCardFonts: real } = await vi.importActual<typeof import('../fonts')>('../fonts')
+    vi.mocked(loadCardFonts).mockImplementation(real)
+    const links = () => [...document.head.querySelectorAll('link[data-card-fonts]')]
+    const fonts = fakeFonts()
+    fonts.fail()
+    for (const time of ['first', 'second']) {
+      const fake = fakeCanvas()
+      const p = drawPlayerCard(playerData(), { size: 'story', background: builtin(), darkness: 50 })
+      await flush()
+      expect(links(), `${time} card`).toHaveLength(1)
+      links()[0].dispatchEvent(new Event('error'))
+      expect((await p).type, `${time} card`).toBe('image/png')
+      expect(joined(fake)).toContain('9–3')
+      vi.mocked(document.createElement).mockRestore()
+    }
+    expect(links()).toHaveLength(0)
   })
 
   it('waits for the face on the group card too', async () => {

@@ -873,11 +873,6 @@ form.formcard > .btn { align-self: flex-start; }
 .stack-card-arrange .hint { margin: 0; font-size: 13px; }
 .stack-card-range { display: grid; gap: 6px; font-weight: 700; font-size: 14px; }
 .stack-card-range input { width: 100%; }
-.stack-chip-btn {
-  display: inline-flex; align-items: center; gap: 6px; min-height: 36px; border: 1px solid var(--line); border-radius: 999px;
-  padding: 6px 12px; font: inherit; font-size: 14px; cursor: pointer; background: var(--field); color: inherit; white-space: nowrap;
-}
-.stack-chip-btn:hover { border-color: var(--highlight); }
 .stack-card-options { display: grid; gap: 12px; align-content: start; }
 .stack-card-choices { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .stack-card-label, .stack-card-photo label, .stack-card-darkness { font-weight: 700; font-size: 14px; }

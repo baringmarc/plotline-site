@@ -6,6 +6,7 @@
 // T9.1 (SPEC §6 2026-12-07): the group card shows every player again (two columns, then more images past two full
 // columns), shared together through `shareOrDownloadMany` ({ blob, fileName } per image; `share.groupFileName` for one
 // image); the player card is unchanged (`shareOrDownload`).
+// T10.7a: on the group card the top three are a podium (`podium`) and everyone else is in `rows`.
 //
 // Structure the tests rely on (the plan's names):
 // - in the board's standings (the region named `standings.title`) and in the final standings (the region named
@@ -225,7 +226,10 @@ describe('Share standings on the board (T5.5, T8.7)', () => {
     await user.click(shareButton(boardStandings()))
     await waitFor(() => expect(drawGroupCard).toHaveBeenCalled())
     const [data, opts] = vi.mocked(drawGroupCard).mock.calls.at(-1)!
-    expect(data.rows.map((r) => r.name)).toEqual(standingsOf(session).map((r) => r.name))
+    // T10.7a: the first three are the podium, everyone else is in the rows; all 24 once, in standings order.
+    expect(data.podium).toHaveLength(3)
+    expect(data.rows).toHaveLength(21)
+    expect([...data.podium, ...data.rows].map((r) => r.name)).toEqual(standingsOf(session).map((r) => r.name))
     expect(data).toMatchObject({ columns: 2, page: 1, pages: 1 })
     expect(data).not.toHaveProperty('more')
     expect(data).toEqual(groupCardPages(session, { date: new Date(), size: opts.size })[0])

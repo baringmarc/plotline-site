@@ -1,22 +1,64 @@
 /**
- * Share card backgrounds (T8.7, SPEC §6 "T8.7 plan gate"): four drawn on the canvas in brand tones (no image files),
- * or the organizer's own photo under a darkness shade. The photo is decoded on the device and never uploaded.
+ * Share card backgrounds (T10.7a): four drawn courts in brand tones (no image files), or the organizer's own photo
+ * under a darkness shade. The photo is decoded on the device and never uploaded.
  */
 
 import { paddleStack } from '../../../config/paddleStack'
 
+export const BACKGROUND_IDS = ['clay', 'night', 'sage', 'sand'] as const
+export type BackgroundId = (typeof BACKGROUND_IDS)[number]
+
 export interface BuiltinBackground {
-  id: string
+  id: BackgroundId
   label: string
 }
 
-/** Drawn in drawCard.ts (`paintBuiltin`); the first is the default. */
-export const BACKGROUNDS: BuiltinBackground[] = (['clay', 'night', 'sunset', 'sand'] as const).map((id) => ({
-  id,
-  label: paddleStack.share.backgrounds[id],
-}))
+/** The first is the default. */
+export const BACKGROUNDS: BuiltinBackground[] = BACKGROUND_IDS.map((id) => ({ id, label: paddleStack.share.backgrounds[id] }))
+
+/** One card's colours. Every text colour reads at 4.5:1 or more on `bg` and on `court`, where small text goes. */
+export interface CardTheme {
+  /** Around the court, and every solid panel and band. */
+  bg: string
+  court: string
+  line: string
+  text: string
+  small: string
+  /** The W–L. */
+  accent: string
+  /** Behind small text over the court's lines or a photo, and the same colour gone clear. */
+  fade: string
+  clear: string
+  /** First, second and third on the standings card. */
+  paddles: { fill: string; text: string }[]
+}
+
+const onDark = [
+  { fill: '#b7c4a8', text: '#3b2f2a' },
+  { fill: '#e6d9c6', text: '#3b2f2a' },
+  { fill: '#e8c4b8', text: '#3b2f2a' },
+]
+const onLight = [
+  { fill: '#7a3f2c', text: '#fffaf3' },
+  { fill: '#3b2f2a', text: '#fffaf3' },
+  { fill: '#8f4d38', text: '#fffaf3' },
+]
+
+export const CARD_THEMES: Record<BackgroundId | 'photo', CardTheme> = {
+  clay: { bg: '#7a3f2c', court: '#8f4d38', line: 'rgba(232, 196, 184, 0.55)', text: '#fffaf3', small: '#f6e4dd', accent: '#e8c4b8', fade: 'rgba(122, 63, 44, 0.9)', clear: 'rgba(122, 63, 44, 0)', paddles: onDark },
+  night: { bg: '#1d1613', court: '#33271f', line: 'rgba(232, 196, 184, 0.4)', text: '#fffaf3', small: '#e6d9c6', accent: '#b7c4a8', fade: 'rgba(29, 22, 19, 0.85)', clear: 'rgba(29, 22, 19, 0)', paddles: onDark },
+  sage: { bg: '#b7c4a8', court: '#c9d3bd', line: 'rgba(255, 252, 247, 0.95)', text: '#2c2320', small: '#3b2f2a', accent: '#6a3323', fade: 'rgba(183, 196, 168, 0.85)', clear: 'rgba(183, 196, 168, 0)', paddles: onLight },
+  sand: { bg: '#f5efe6', court: '#ecdfcb', line: '#ffffff', text: '#3b2f2a', small: '#5a4a42', accent: '#7a3f2c', fade: 'rgba(245, 239, 230, 0.85)', clear: 'rgba(245, 239, 230, 0)', paddles: onLight },
+  photo: { bg: '#1d1613', court: '#33271f', line: 'rgba(0, 0, 0, 0)', text: '#fffaf3', small: '#e6d9c6', accent: '#fffaf3', fade: 'rgba(29, 22, 19, 0.7)', clear: 'rgba(29, 22, 19, 0)', paddles: onDark },
+}
+
+const isBackground = (id: string): id is BackgroundId => (BACKGROUND_IDS as readonly string[]).includes(id)
 
 export type CardBackground = { kind: 'builtin'; id: string } | { kind: 'photo'; image: CanvasImageSource }
+
+/** The background's colours; an id it doesn't know gets the first. */
+export const cardTheme = (bg: CardBackground): CardTheme =>
+  CARD_THEMES[bg.kind === 'photo' ? 'photo' : isBackground(bg.id) ? bg.id : BACKGROUND_IDS[0]]
 
 /** The slider's starting point: dark enough that white text reads on a bright photo. */
 export const DEFAULT_DARKNESS = 50

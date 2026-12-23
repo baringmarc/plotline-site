@@ -1,9 +1,9 @@
 /**
- * What the share cards show (T8.7, SPEC §6 "T8.7 plan gate"): the player card's stats and the group card's rows,
- * at story 1080×1920 or post 1080×1350. Pure: drawing is in drawCard.ts.
+ * What the share cards show (T8.7, T10.7a): the player card's stats and last games, and the standings card's podium
+ * and rows, at story 1080×1920 or post 1080×1350. Pure: drawing is in drawCard.ts.
  */
 import { paddleStack } from '../../../config/paddleStack'
-import { gameWinner, scoringOf, standings } from '../engine'
+import { gameWinner, recentResults, scoringOf, standings } from '../engine'
 import type { Game, Session } from '../types'
 
 const { share } = paddleStack
@@ -14,6 +14,9 @@ export const CARD_SIZES: Record<CardSize, { width: number; height: number }> = {
   story: { width: 1080, height: 1920 },
   post: { width: 1080, height: 1350 },
 }
+
+/** The most games the row of dots shows. */
+export const MAX_RESULTS = 8
 
 /** Longest name (in characters) a card prints whole; longer ones end in "…". */
 export const MAX_CARD_NAME = 24
@@ -26,6 +29,8 @@ export interface PlayerCardData {
   wins: number
   losses: number
   games: number
+  /** The last `MAX_RESULTS` games, oldest first. */
+  results: ('W' | 'L')[]
   /** "W–L". */
   record: string
   /** Whole percent, or null with no scored games. */
@@ -51,7 +56,9 @@ export interface GroupCardData {
   /** The session title, or `share.defaultTitle`. */
   title: string
   date: string
-  /** This image's rows, in place order (the left column first when there are two). */
+  /** Up to three players at the top of the standings, drawn as paddles: on the first image, once games have been played. */
+  podium: GroupCardRow[]
+  /** This image's rows after them, in place order (the left column first when there are two). */
   rows: GroupCardRow[]
   /** One column, or two once the rows don't fit one at the full row height (T9.1). */
   columns: 1 | 2
@@ -109,6 +116,7 @@ export function playerCardData(session: Session, playerId: string, opts: { date:
     wins: row.wins,
     losses: row.losses,
     games: row.games,
+    results: recentResults(session, playerId, MAX_RESULTS),
     record: `${row.wins}–${row.losses}`,
     winRate: row.games > 0 ? Math.round((row.wins / row.games) * 100) : null,
     streak: bestStreak(session, playerId),
@@ -119,53 +127,63 @@ export function playerCardData(session: Session, playerId: string, opts: { date:
   }
 }
 
+/** Where the standings card's pieces go, in card pixels (drawCard.ts draws from the same numbers). */
+export const GROUP_SPOTS = {
+  story: { pad: 72, logo: 120, logoSize: 90, title: 350, titleSize: 121, paddle: 1, podiumBottom: 883, rowsUnderPodium: 931, rowsTop: 433, panelBottom: 1722, link: 1812 },
+  post: { pad: 72, logo: 60, logoSize: 72, title: 240, titleSize: 96, paddle: 0.64, podiumBottom: 582, rowsUnderPodium: 618, rowsTop: 302, panelBottom: 1262, link: 1312 },
+} as const
+
 /**
- * The group card's rows (T9.1, SPEC §6 2026-12-07): every player is on it. One column at the full row height while it
- * fits; then two columns, the rows shrinking to `GROUP_MIN_ROW_HEIGHT`; past that, the standings go on to another image.
+ * The standings card's rows (T9.1, T10.7a): every player is on it. One column while its rows stay
+ * `GROUP_ONE_COLUMN_MIN` high or more, so names keep their room; then two, the rows shrinking to
+ * `GROUP_MIN_ROW_HEIGHT`; past that, the standings go on to another image.
+ * The podium takes the first image's top, so that one holds fewer rows.
  */
-export const GROUP_ROW_HEIGHT: Record<CardSize, number> = { story: 68, post: 62 }
+export const GROUP_ROW_HEIGHT: Record<CardSize, number> = { story: 69, post: 60 }
+export const GROUP_ONE_COLUMN_MIN = 46
 export const GROUP_MIN_ROW_HEIGHT = 40
 
-/** The rows' area in card pixels: under the column labels (drawCard.ts's `GROUP_ROWS_TOP`) to above the footer's rule. */
-export const GROUP_ROWS_TOP = 460
-const GROUP_ROWS_BOTTOM_GAP = 170
-const rowsArea = (size: CardSize) => CARD_SIZES[size].height - GROUP_ROWS_BOTTOM_GAP - GROUP_ROWS_TOP
-
-/** Rows one column holds at a row height. */
-const columnFit = (size: CardSize, rowHeight: number) => Math.floor(rowsArea(size) / rowHeight)
-
-/** The most players one image holds: two columns at the smallest row height (64 on a story, 36 on a post). */
-export function groupPageCapacity(size: CardSize): number {
-  return 2 * columnFit(size, GROUP_MIN_ROW_HEIGHT)
+/** Rows one column holds at a row height, under the podium or without one. */
+const columnFit = (size: CardSize, rowHeight: number, podium: boolean) => {
+  const at = GROUP_SPOTS[size]
+  return Math.floor((at.panelBottom - 12 - (podium ? at.rowsUnderPodium : at.rowsTop)) / rowHeight)
 }
+
+/** The most rows one image holds: two columns at the smallest row height. */
+export const groupPageCapacity = (size: CardSize, podium: boolean) => 2 * columnFit(size, GROUP_MIN_ROW_HEIGHT, podium)
 
 /** Columns and row height for an image of `count` rows (at most `groupPageCapacity`). */
-export function groupLayout(count: number, size: CardSize): { columns: 1 | 2; rowHeight: number } {
-  const full = GROUP_ROW_HEIGHT[size]
-  if (count <= columnFit(size, full)) return { columns: 1, rowHeight: full }
-  const perColumn = Math.ceil(count / 2)
-  return { columns: 2, rowHeight: Math.max(GROUP_MIN_ROW_HEIGHT, Math.min(full, Math.floor(rowsArea(size) / perColumn))) }
+export function groupLayout(count: number, size: CardSize, podium: boolean): { columns: 1 | 2; rowHeight: number } {
+  const columns = count <= columnFit(size, GROUP_ONE_COLUMN_MIN, podium) ? 1 : 2
+  let rowHeight = GROUP_ROW_HEIGHT[size]
+  while (rowHeight > GROUP_MIN_ROW_HEIGHT && columnFit(size, rowHeight, podium) < Math.ceil(count / columns)) rowHeight--
+  return { columns, rowHeight }
 }
 
-/** The group card's images, in order: one unless the standings outgrow two full columns. */
+/** The standings card's images, in order: one unless the rows outgrow two full columns. */
 export function groupCardPages(session: Session, opts: { date: Date; size: CardSize }): GroupCardData[] {
-  const all = standings(session).map((r) => ({
+  const table = standings(session)
+  const all = table.map((r) => ({
     place: r.place,
     name: cut(r.name),
     record: `${r.wins}–${r.losses}`,
     diff: signed(r.pointsFor - r.pointsAgainst),
   }))
-  const capacity = groupPageCapacity(opts.size)
-  const chunks: GroupCardRow[][] = []
-  for (let i = 0; i < all.length; i += capacity) chunks.push(all.slice(i, i + capacity))
-  if (chunks.length === 0) chunks.push([])
+  // Someone who has only waited can stand between two who have played.
+  const top = table.flatMap((r, i) => (r.games > 0 && r.place <= 3 ? [i] : [])).slice(0, 3)
+  const onPodium = top.length
+  const podium = top.map((i) => all[i])
+  const rest = all.filter((_, i) => !top.includes(i))
+  const chunks = [rest.splice(0, groupPageCapacity(opts.size, onPodium > 0))]
+  while (rest.length > 0) chunks.push(rest.splice(0, groupPageCapacity(opts.size, false)))
   const title = session.title.trim() || share.defaultTitle
   const date = formatDate(opts.date)
   return chunks.map((rows, i) => ({
     title,
     date,
+    podium: i === 0 ? podium : [],
     rows,
-    ...groupLayout(rows.length, opts.size),
+    ...groupLayout(rows.length, opts.size, i === 0 && onPodium > 0),
     page: i + 1,
     pages: chunks.length,
     points: scoringOf(session) === 'points',

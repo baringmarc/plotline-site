@@ -4,12 +4,80 @@
 //
 // Contract (the plan's names): `BACKGROUNDS` (four `{ id, label }`), `CardBackground`, `overlayAlpha(darkness)` with
 // darkness 0–100 clamped, `DEFAULT_DARKNESS`. How each background draws is in drawCard.test.ts.
+//
+// T10.7a (TASKS.md Milestone 10, the user's calls, 2026-12-23): "Backgrounds: Clay, Night, Sage and Sand, each a drawn
+// court, and the organizer's photo"; Sunset goes. Acceptance: "small text at 4.5:1 or more on every background".
+// Plan names: `CARD_THEMES[id | 'photo']` with `bg`, `court`, `text`, `small`, …; `cardTheme(background)`, clay for an
+// id it doesn't know. The colours the cards are really drawn in are checked in drawCard.layout and drawCard.group.
 import { describe, expect, it } from 'vitest'
-import { BACKGROUNDS, DEFAULT_DARKNESS, overlayAlpha, type CardBackground } from './backgrounds'
+import { BACKGROUNDS, CARD_THEMES, DEFAULT_DARKNESS, cardTheme, overlayAlpha, type CardBackground } from './backgrounds'
+
+/** Red, green, blue and alpha of a `#rgb`, `#rrggbb`, `#rrggbbaa` or `rgb()`/`rgba()` colour. */
+function rgba(colour: string): [number, number, number, number] {
+  const s = colour.trim().toLowerCase()
+  const hex = s.match(/^#([0-9a-f]{3,8})$/)?.[1]
+  if (hex && [3, 4, 6, 8].includes(hex.length)) {
+    const full = hex.length < 6 ? [...hex].map((c) => c + c).join('') : hex
+    const n = (i: number) => Number.parseInt(full.slice(i, i + 2), 16)
+    return [n(0), n(2), n(4), full.length === 8 ? n(6) / 255 : 1]
+  }
+  const parts = s.match(/^rgba?\((.*)\)$/)?.[1].split(/[\s,/]+/).filter(Boolean)
+  if (!parts || parts.length < 3) throw new Error(`Not a hex or rgb() colour: ${colour}`)
+  const [r, g, b, a = '1'] = parts
+  return [Number(r), Number(g), Number(b), a.endsWith('%') ? Number.parseFloat(a) / 100 : Number(a)]
+}
+
+/** WCAG contrast of `text` drawn on a solid `ground`. */
+function contrast(text: string, ground: string): number {
+  const [r, g, b, a] = rgba(text)
+  const under = rgba(ground)
+  expect(under[3], `${ground} is solid`).toBe(1)
+  const light = (c: number[]) => {
+    const [x, y, z] = c.map((v) => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4))
+    return 0.2126 * x + 0.7152 * y + 0.0722 * z
+  }
+  const over = light([r, g, b].map((v, i) => v * a + under[i] * (1 - a)))
+  const base = light(under.slice(0, 3))
+  return (Math.max(over, base) + 0.05) / (Math.min(over, base) + 0.05)
+}
+
+describe('CARD_THEMES: the colours on each background (T10.7a)', () => {
+  const IDS = ['clay', 'night', 'sage', 'sand', 'photo'] as const
+
+  it('has one for each background and for a photo', () => {
+    expect(Object.keys(CARD_THEMES).sort()).toEqual([...IDS].sort())
+  })
+
+  for (const id of IDS) {
+    for (const ground of ['bg', 'court'] as const) {
+      it(`${id}: text and small text at 4.5:1 or more on the ${ground === 'bg' ? 'background' : 'court'}`, () => {
+        const theme = CARD_THEMES[id]
+        for (const text of ['text', 'small'] as const) {
+          expect(contrast(theme[text], theme[ground]), `${text} ${theme[text]} on ${theme[ground]}`).toBeGreaterThanOrEqual(4.5)
+        }
+      })
+    }
+  }
+
+  it('the four look different', () => {
+    expect(new Set(['clay', 'night', 'sage', 'sand'].map((id) => cardTheme({ kind: 'builtin', id }).bg)).size).toBe(4)
+  })
+
+  it('cardTheme gives a background’s own colours, a photo’s, and Clay’s for one it doesn’t know', () => {
+    for (const { id } of BACKGROUNDS) expect(cardTheme({ kind: 'builtin', id }), id).toBe(CARD_THEMES[id as 'clay'])
+    expect(cardTheme({ kind: 'photo', image: {} as CanvasImageSource })).toBe(CARD_THEMES.photo)
+    for (const id of ['sunset', 'toString', '']) expect(cardTheme({ kind: 'builtin', id }), id).toBe(CARD_THEMES.clay)
+  })
+})
 
 describe('BACKGROUNDS (plan gate: four drawn on the canvas)', () => {
-  it('has four built-ins', () => {
-    expect(BACKGROUNDS).toHaveLength(4)
+  it('has four built-ins: Clay, Night, Sage and Sand; Sunset is gone (T10.7a)', () => {
+    expect(BACKGROUNDS.map((b) => [b.id, b.label])).toEqual([
+      ['clay', 'Clay'],
+      ['night', 'Night'],
+      ['sage', 'Sage'],
+      ['sand', 'Sand'],
+    ])
   })
 
   it('gives each a unique id and a visible label', () => {

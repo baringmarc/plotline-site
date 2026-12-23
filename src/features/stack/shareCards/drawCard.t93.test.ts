@@ -2,6 +2,8 @@
 // Do: "the points columns are hidden on the board, the TV, the player view and both share cards in a Winner only
 // session". Plan names: `drawGroupCard(data, opts)` draws no +/− column (neither the `share.diff` header nor the row
 // values) when `data.points` is false; absent or true draws it as before (T9.1's fixtures leave it out).
+// T10.7a (TASKS.md Milestone 10): the top three are a podium of paddles and the rows start at the fourth; the plan names
+// no column headers, so only the values are checked here ("no +/− in a Winner only session").
 // The recording canvas is copied from drawCard.group.test.ts (it follows the transform; text read in card pixels).
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { paddleStack } from '../../../config/site'
@@ -9,9 +11,9 @@ import { BACKGROUNDS, type CardBackground } from './backgrounds'
 import { groupLayout, type CardSize, type GroupCardData, type GroupCardRow } from './cardData'
 import { drawGroupCard } from './drawCard'
 
-const { share } = paddleStack
+vi.mock('../fonts', async (importOriginal) => ({ ...(await importOriginal<typeof import('../fonts')>()), loadCardFonts: vi.fn(() => Promise.resolve()) }))
 
-// ---------- a recording canvas that follows the transform ----------
+const { share } = paddleStack
 
 // ---------- a recording canvas that follows the transform ----------
 
@@ -131,8 +133,10 @@ function rows(n: number): GroupCardRow[] {
   })
 }
 
+/** The first three on the podium (T10.7a), the rest in the rows. */
 function page(r: GroupCardRow[], size: CardSize, over: Partial<GroupCardData> = {}): GroupCardData {
-  return { title: 'Friday Open Play', date: 'Mon, 7 Dec 2026', rows: r, ...groupLayout(r.length, size), page: 1, pages: 1, footer: share.footer, ...over }
+  const rows = r.slice(3)
+  return { title: 'Friday Open Play', date: 'Mon, 7 Dec 2026', podium: r.slice(0, 3), rows, ...groupLayout(rows.length, size, true), page: 1, pages: 1, footer: share.footer, ...over }
 }
 
 async function draw(data: GroupCardData, size: CardSize) {
@@ -146,18 +150,17 @@ async function draw(data: GroupCardData, size: CardSize) {
 
 describe('drawGroupCard without points (T9.3: a Winner only session)', () => {
   for (const size of SIZES) {
-    for (const count of [5, 30]) {
-      it(`draws no +/− header and no point differences (${size}, ${count} rows${count > 20 ? ', two columns' : ''})`, async () => {
+    for (const count of [5, 20]) {
+      it(`draws no +/− and no point differences, on the podium or in the rows (${size}, ${count} players)`, async () => {
         const r = rows(count)
         const texts = await draw(page(r, size, { points: false }), size)
-        expect(texts).not.toContain(share.diff)
+        for (const text of texts) expect(text).not.toContain('+/−')
         for (const row of r) expect(texts, `${row.name}'s ${row.diff}`).not.toContain(row.diff)
         // The rest of each row is still drawn: place, name and record.
         for (const row of r) {
           expect(texts, row.name).toContain(row.name)
           expect(texts, row.record).toContain(row.record)
         }
-        expect(texts).toContain(share.record)
       })
     }
   }
@@ -165,11 +168,10 @@ describe('drawGroupCard without points (T9.3: a Winner only session)', () => {
 
 describe('drawGroupCard with points (T9.3: Points sessions unchanged)', () => {
   for (const over of [{ points: true }, {}] as Partial<GroupCardData>[]) {
-    it(`draws the +/− header and every point difference (points ${'points' in over ? 'true' : 'absent'})`, async () => {
-      const r = rows(5)
+    it(`draws every row’s point difference (points ${'points' in over ? 'true' : 'absent'})`, async () => {
+      const r = rows(8)
       const texts = await draw(page(r, 'story', over), 'story')
-      expect(texts).toContain(share.diff)
-      for (const row of r) expect(texts, row.diff).toContain(row.diff)
+      for (const row of r.slice(3)) expect(texts, row.diff).toContain(row.diff)
     })
   }
 })

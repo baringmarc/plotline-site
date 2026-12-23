@@ -1,31 +1,95 @@
-// T9.1 Every player on the share standings card: drawing the group card (TASKS.md Milestone 9; SPEC §6 2026-12-07).
-// Do (the user's calls): "the group card always shows every player; "+N more" goes. Rows shrink as the list grows;
-// past what one column holds (today 18 on a story, 11 on a post) the list splits into two columns, left column first,
-// places in order … Only when two columns at the smallest size can't hold everyone does the list continue on a second
-// image (third, …), each with the header and footer". Acceptance: "every player drawn exactly once, in place order, one
-// or two columns as above, no "+N more" anywhere, … long names still cut with "…"".
+// The standings card, drawn (T9.1; the podium and the card fonts are T10.7a, TASKS.md Milestone 10, the user's calls,
+// 2026-12-23): "the top three as a podium of paddles, everyone else in rows under it, in the picked font, with every
+// player still on the card and the T9.1 rules for long lists (the podium on the first image only …)". Acceptance:
+// "3, 11, 24, 40 and 70 players on the standings card (each drawn once)"; nothing outside the card, no text over text;
+// "small text at 4.5:1 or more on every background". T9.1: rows in one or two columns, the left one first, one every
+// `rowHeight`; several images each with the header, "1 of 2" and the link; no "+N more"; long names cut with "…".
 //
-// Contract (the plan's names): `drawGroupCard(data: GroupCardData, { size, background, darkness })` draws `data.rows`
-// in `data.columns` columns (the left one filled first: ceil(rows / 2) rows in it), one row every `data.rowHeight`
-// card pixels, both columns starting at the same height; with `pages > 1` it draws `share.pageOf(page, pages)` near
-// the date; it never draws a "+N more" line. Rows sit between the date and the link. Names that don't fit their
-// column end in "…" (no text runs into another).
+// Contract: `drawGroupCard(page, { size, background, darkness, font? })` for a page of `groupCardPages`; each text is
+// drawn whole with one `fillText`. A podium paddle has the W–L and `share.place(n)` on it, the name by it.
 //
-// This fake canvas follows the context's transform (as in drawCard.layout.test.ts), so a column may be placed by its
-// coordinates or by a translate; text is read in card pixels. Text boxes are estimated like the other drawing tests:
-// half the font size per character wide, one font size tall (0.8 above the baseline, 0.2 below).
+// The fake canvas is drawCard.layout.test.ts's: it follows the transform and measures text with the real fonts'
+// metrics (from Google's files, 2026-12-23). Colours must be hex or rgb(), and shapes drawn on the context.
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { paddleStack } from '../../../config/site'
-import { BACKGROUNDS, type CardBackground } from './backgrounds'
-import { CARD_SIZES, groupLayout, groupPageCapacity, MAX_CARD_NAME, type CardSize, type GroupCardData, type GroupCardRow } from './cardData'
+import type { Game, Session } from '../types'
+import { BACKGROUNDS } from './backgrounds'
+import { CARD_SIZES, groupCardPages, type CardSize, type GroupCardData, type GroupCardRow } from './cardData'
+import { CARD_FONT_IDS, CARD_FONTS } from './cardFonts'
 import { drawGroupCard } from './drawCard'
 
-const { share } = paddleStack
+vi.mock('../fonts', async (importOriginal) => ({ ...(await importOriginal<typeof import('../fonts')>()), loadCardFonts: vi.fn(() => Promise.resolve()) }))
 
-// ---------- a recording canvas that follows the transform ----------
+const { share } = paddleStack
+type CardFontId = (typeof CARD_FONT_IDS)[number]
+
+// ---------- a canvas that remembers what was drawn where ----------
+
+/** In ems. `top` is capitals, digits and tall letters; `tail` is g, y, commas; `mid` the em box's middle. */
+interface Metrics {
+  digit: number
+  one: number
+  upper: number
+  lower: number
+  narrow: number
+  wide: number
+  space: number
+  dash: number
+  top: number
+  accent: number
+  tail: number
+  mid: number
+}
+const FACES: Record<string, Metrics> = {
+  Anton: { digit: 0.494, one: 0.331, upper: 0.475, lower: 0.485, narrow: 0.27, wide: 0.74, space: 0.234, dash: 0.32, top: 0.92, accent: 1.07, tail: 0.13, mid: 0.42 },
+  Unbounded: { digit: 0.86, one: 0.536, upper: 0.9, lower: 0.79, narrow: 0.4, wide: 1.25, space: 0.242, dash: 0.66, top: 0.84, accent: 0.99, tail: 0.18, mid: 0.38 },
+  Kanit: { digit: 0.57, one: 0.383, upper: 0.66, lower: 0.6, narrow: 0.36, wide: 0.83, space: 0.205, dash: 0.54, top: 0.69, accent: 0.86, tail: 0.24, mid: 0.35 },
+  'Permanent Marker': { digit: 0.58, one: 0.322, upper: 0.66, lower: 0.55, narrow: 0.45, wide: 0.88, space: 0.37, dash: 0.59, top: 0.76, accent: 0.99, tail: 0.18, mid: 0.4 },
+  'DM Sans': { digit: 0.61, one: 0.35, upper: 0.66, lower: 0.59, narrow: 0.28, wide: 0.92, space: 0.25, dash: 0.69, top: 0.73, accent: 0.88, tail: 0.23, mid: 0.34 },
+}
+/** The first of the faces a canvas font string names. */
+const faceOf = (font: string) =>
+  Object.keys(FACES)
+    .filter((f) => font.includes(f))
+    .sort((a, b) => font.indexOf(a) - font.indexOf(b))[0] ?? 'DM Sans'
+const pxOf = (font: string) => Number.parseFloat(font.match(/(\d+(?:\.\d+)?)px/)?.[1] ?? '10')
+
+function measure(text: string, font: string, spacing: number) {
+  const m = FACES[faceOf(font)]
+  const px = pxOf(font)
+  const width = (c: string) => {
+    if (c === ' ') return m.space
+    if (c === '1') return m.one
+    if (/\d/.test(c)) return m.digit
+    if (/[-–−—+]/.test(c)) return m.dash
+    if (/[iljtfrI.,:'’|()/·]/.test(c)) return m.narrow
+    if (/[mwMW%…]/.test(c)) return m.wide
+    return /\p{Lu}/u.test(c) ? m.upper : m.lower
+  }
+  const w = Array.from(text).reduce((sum, c) => sum + width(c) * px + spacing, 0)
+  return { w, up: (/[ÁÉÍÓÚÑ]/.test(text) ? m.accent : m.top) * px, down: (/[gjpqyQ,;()/]/.test(text) ? m.tail : 0.02) * px, mid: m.mid * px }
+}
 
 type M = [number, number, number, number, number, number]
-const ID: M = [1, 0, 0, 1, 0, 0]
+type Pt = [number, number]
+type Rgba = [number, number, number, number]
+interface Text {
+  text: string
+  font: string
+  px: number
+  colour: Rgba
+  /** How many layers were painted before it. */
+  under: number
+  x0: number
+  y0: number
+  x1: number
+  y1: number
+}
+interface Drawing {
+  texts: Text[]
+  layers: { shapes: Pt[][]; colours: Rgba[] }[]
+}
+
 const mul = (m: M, n: M): M => [
   m[0] * n[0] + m[2] * n[1],
   m[1] * n[0] + m[3] * n[1],
@@ -34,22 +98,29 @@ const mul = (m: M, n: M): M => [
   m[0] * n[4] + m[2] * n[5] + m[4],
   m[1] * n[4] + m[3] * n[5] + m[5],
 ]
-const apply = (m: M, x: number, y: number): [number, number] => [m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]]
+const apply = (m: M, x: number, y: number): Pt => [m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]]
 
-interface Text {
-  text: string
-  /** The anchor point in card pixels. */
-  x: number
-  y: number
-  /** Font size in card pixels. */
-  px: number
-  align: string
+function rgba(colour: string): Rgba {
+  const s = colour.trim().toLowerCase()
+  if (s === 'transparent') return [0, 0, 0, 0]
+  if (s === 'white') return [255, 255, 255, 1]
+  if (s === 'black') return [0, 0, 0, 1]
+  const hex = s.match(/^#([0-9a-f]{3,8})$/)?.[1]
+  if (hex && [3, 4, 6, 8].includes(hex.length)) {
+    const full = hex.length < 6 ? [...hex].map((c) => c + c).join('') : hex
+    const n = (i: number) => Number.parseInt(full.slice(i, i + 2), 16)
+    return [n(0), n(2), n(4), full.length === 8 ? n(6) / 255 : 1]
+  }
+  const parts = s.match(/^rgba?\((.*)\)$/)?.[1].split(/[\s,/]+/).filter(Boolean)
+  if (!parts || parts.length < 3) throw new Error(`Not a hex or rgb() colour: ${colour}`)
+  const [r, g, b, a = '1'] = parts
+  return [Number(r), Number(g), Number(b), a.endsWith('%') ? Number.parseFloat(a) / 100 : Number(a)]
 }
 
-function fakeCanvas(): { texts: Text[] } {
+function fakeCanvas(): Drawing {
   const realCreate = document.createElement.bind(document)
   const canvas = realCreate('canvas') as HTMLCanvasElement
-  const texts: Text[] = []
+  const out: Drawing = { texts: [], layers: [] }
   const state: Record<string | symbol, unknown> = {
     canvas,
     globalAlpha: 1,
@@ -58,50 +129,88 @@ function fakeCanvas(): { texts: Text[] } {
     font: '10px sans-serif',
     textAlign: 'start',
     textBaseline: 'alphabetic',
+    letterSpacing: '0px',
     lineWidth: 1,
   }
-  let m: M = [...ID]
+  let m: M = [1, 0, 0, 1, 0, 0]
+  let path: Pt[][] = []
   const saved: { s: Record<string | symbol, unknown>; m: M }[] = []
-  const KEEP = ['globalAlpha', 'fillStyle', 'strokeStyle', 'font', 'globalCompositeOperation', 'textAlign', 'textBaseline', 'lineWidth']
-  const fontPx = () => Number.parseFloat(String(state.font).match(/(\d+(?:\.\d+)?)px/)?.[1] ?? '40')
+  const paints = (): Rgba[] => {
+    const style = state.fillStyle as string | { stops?: string[] }
+    return (typeof style === 'string' ? [style] : (style.stops ?? [])).map(rgba).map(([r, g, b, a]) => [r, g, b, a * Number(state.globalAlpha)])
+  }
+  const corners = (x: number, y: number, w: number, h: number): Pt[] => [apply(m, x, y), apply(m, x + w, y), apply(m, x + w, y + h), apply(m, x, y + h)]
+  const add = (...pts: Pt[]) => {
+    if (path.length === 0) path.push([])
+    path[path.length - 1].push(...pts)
+  }
+  const ellipse = (x: number, y: number, rx: number, ry: number, from: number, to: number) =>
+    add(...Array.from({ length: 13 }, (_, i) => apply(m, x + rx * Math.cos(from + ((to - from) * i) / 12), y + ry * Math.sin(from + ((to - from) * i) / 12))))
+  const gradient = () => {
+    const stops: string[] = []
+    return { stops, addColorStop: (_: number, c: string) => stops.push(c) }
+  }
+  const spacing = () => Number.parseFloat(String(state.letterSpacing)) || 0
   const fns: Record<string, (...a: never[]) => unknown> = {
-    save: () => saved.push({ s: Object.fromEntries(KEEP.map((k) => [k, state[k]])), m: [...m] as M }),
+    save: () => saved.push({ s: { ...state }, m: [...m] as M }),
     restore: () => {
       const top = saved.pop()
-      if (top) {
-        Object.assign(state, top.s)
-        m = top.m
-      }
+      if (!top) return
+      Object.assign(state, top.s)
+      m = top.m
     },
     translate: (x: number, y: number) => (m = mul(m, [1, 0, 0, 1, x, y])),
     scale: (x: number, y: number) => (m = mul(m, [x, 0, 0, y, 0, 0])),
     rotate: (r: number) => (m = mul(m, [Math.cos(r), Math.sin(r), -Math.sin(r), Math.cos(r), 0, 0])),
-    transform: (a: number, b: number, c: number, d: number, e: number, f: number) => (m = mul(m, [a, b, c, d, e, f])),
-    setTransform: (...a: never[]) => {
-      const args = a as unknown[]
-      if (args.length === 0) m = [...ID]
-      else if (typeof args[0] === 'object' && args[0] !== null) {
-        const t = args[0] as { a?: number; b?: number; c?: number; d?: number; e?: number; f?: number }
-        m = [t.a ?? 1, t.b ?? 0, t.c ?? 0, t.d ?? 1, t.e ?? 0, t.f ?? 0]
-      } else m = (args as number[]).slice(0, 6) as M
+    transform: (...a: number[]) => (m = mul(m, a as M)),
+    setTransform: (...a: number[]) => (m = a.length === 6 ? (a as M) : [1, 0, 0, 1, 0, 0]),
+    resetTransform: () => (m = [1, 0, 0, 1, 0, 0]),
+    beginPath: () => (path = []),
+    moveTo: (x: number, y: number) => path.push([apply(m, x, y)]),
+    lineTo: (x: number, y: number) => add(apply(m, x, y)),
+    arcTo: (x: number, y: number) => add(apply(m, x, y)),
+    quadraticCurveTo: (cx: number, cy: number, x: number, y: number) => add(apply(m, cx, cy), apply(m, x, y)),
+    bezierCurveTo: (ax: number, ay: number, bx: number, by: number, x: number, y: number) => add(apply(m, ax, ay), apply(m, bx, by), apply(m, x, y)),
+    arc: (x: number, y: number, r: number, from: number, to: number) => ellipse(x, y, r, r, from, to),
+    ellipse: (x: number, y: number, rx: number, ry: number, _turn: number, from: number, to: number) => ellipse(x, y, rx, ry, from, to),
+    rect: (x: number, y: number, w: number, h: number) => path.push(corners(x, y, w, h), []),
+    roundRect: (x: number, y: number, w: number, h: number) => path.push(corners(x, y, w, h), []),
+    closePath: () => undefined,
+    fill: () => out.layers.push({ shapes: path.map((s) => [...s]), colours: paints() }),
+    fillRect: (x: number, y: number, w: number, h: number) => out.layers.push({ shapes: [corners(x, y, w, h)], colours: paints() }),
+    measureText: (text: string) => {
+      const { w, up, down } = measure(text, String(state.font), spacing())
+      const align = String(state.textAlign)
+      const left = align === 'center' ? w / 2 : align === 'right' || align === 'end' ? w : 0
+      return { width: w, actualBoundingBoxLeft: left, actualBoundingBoxRight: w - left, actualBoundingBoxAscent: up, actualBoundingBoxDescent: down, fontBoundingBoxAscent: up * 1.2, fontBoundingBoxDescent: pxOf(String(state.font)) * 0.3 }
     },
-    resetTransform: () => (m = [...ID]),
-    getTransform: () => ({ a: m[0], b: m[1], c: m[2], d: m[3], e: m[4], f: m[5] }),
-    fillText: (t: string, x: number, y: number) => {
-      const [dx, dy] = apply(m, x, y)
-      const k = Math.sqrt(Math.abs(m[0] * m[3] - m[1] * m[2]))
-      texts.push({ text: String(t), x: dx, y: dy, px: fontPx() * k, align: String(state.textAlign) })
+    fillText: (text: string, x: number, y: number, maxWidth?: number) => {
+      const font = String(state.font)
+      const { w: natural, up, down, mid } = measure(String(text), font, spacing())
+      const w = Math.min(natural, maxWidth ?? Infinity)
+      const align = String(state.textAlign)
+      const left = align === 'center' ? x - w / 2 : align === 'right' || align === 'end' ? x - w : x
+      const at = String(state.textBaseline)
+      const base = at === 'middle' ? y + mid : at === 'top' || at === 'hanging' ? y + up : at === 'bottom' || at === 'ideographic' ? y - down : y
+      const pts = corners(left, base - up, w, up + down)
+      const [xs, ys] = [pts.map((p) => p[0]), pts.map((p) => p[1])]
+      const colours = paints()
+      expect(colours, `"${text}" in one plain colour`).toHaveLength(1)
+      out.texts.push({
+        text: String(text),
+        font,
+        px: pxOf(font) * Math.sqrt(Math.abs(m[0] * m[3] - m[1] * m[2])),
+        colour: colours[0],
+        under: out.layers.length,
+        x0: Math.min(...xs),
+        x1: Math.max(...xs),
+        y0: Math.min(...ys),
+        y1: Math.max(...ys),
+      })
     },
-    // Like a real canvas, the width grows with the font size (half the size per character).
-    measureText: (t: string) => ({ width: String(t).length * fontPx() * 0.5, actualBoundingBoxAscent: 20, actualBoundingBoxDescent: 5 }),
-    createLinearGradient: () => ({ addColorStop: () => undefined }),
-    createRadialGradient: () => ({ addColorStop: () => undefined }),
-    createConicGradient: () => ({ addColorStop: () => undefined }),
-    createPattern: () => ({}),
-    getImageData: () => ({ data: new Uint8ClampedArray(4) }),
-    createImageData: () => ({ data: new Uint8ClampedArray(4) }),
-    isPointInPath: () => false,
-    isPointInStroke: () => false,
+    createLinearGradient: gradient,
+    createRadialGradient: gradient,
+    createConicGradient: gradient,
   }
   const ctx = new Proxy(state, {
     get(target, prop) {
@@ -115,244 +224,275 @@ function fakeCanvas(): { texts: Text[] } {
       return true
     },
   })
-  Object.defineProperty(canvas, 'getContext', { value: vi.fn((kind: string) => (kind === '2d' ? ctx : null)) })
-  Object.defineProperty(canvas, 'toBlob', { value: vi.fn((cb: BlobCallback) => setTimeout(() => cb(new Blob(['png'], { type: 'image/png' })), 0)) })
+  Object.defineProperty(canvas, 'getContext', { value: (kind: string) => (kind === '2d' ? ctx : null) })
+  Object.defineProperty(canvas, 'toBlob', { value: (cb: BlobCallback) => cb(new Blob(['png'], { type: 'image/png' })) })
   vi.spyOn(document, 'createElement').mockImplementation(((tag: string, o?: ElementCreationOptions) =>
     tag.toLowerCase() === 'canvas' ? canvas : realCreate(tag, o)) as typeof document.createElement)
-  return { texts }
+  return out
 }
 
 afterEach(() => {
   vi.restoreAllMocks()
-  vi.unstubAllGlobals()
 })
 
-// ---------- helpers ----------
+// ---------- reading a drawing ----------
 
-const SIZES: CardSize[] = ['story', 'post']
-const bg = (): CardBackground => ({ kind: 'builtin', id: BACKGROUNDS[0].id })
-
-/** `n` rows, places 1..n; names "Player 1".. unless `name` says otherwise. */
-function rows(n: number, name = (i: number) => `Player ${i}`): GroupCardRow[] {
-  return Array.from({ length: n }, (_, k) => {
-    const i = k + 1
-    return { place: i, name: name(i), record: `${Math.max(0, 12 - i)}–${i % 13}`, diff: i < 6 ? `+${30 - i}` : `−${i}` }
-  })
+/** Pairs of texts whose boxes touch (the logo's "km" is part of the logo). */
+function overlaps(texts: Text[]): string[] {
+  const list = texts.filter((t) => t.text !== 'km' && t.text.trim() !== '')
+  return list.flatMap((a, i) =>
+    list
+      .slice(i + 1)
+      .filter((b) => Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0) > 1 && Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0) > 1)
+      .map((b) => `"${a.text}" × "${b.text}"`),
+  )
 }
 
-function page(r: GroupCardRow[], size: CardSize, over: Partial<GroupCardData> = {}): GroupCardData {
-  return {
-    title: 'Sunday Open Play',
-    date: 'Sun, 6 Dec 2026',
-    rows: r,
-    ...groupLayout(r.length, size),
-    page: 1,
-    pages: 1,
-    footer: share.footer,
-    ...over,
+/** Ray casting. */
+const inShape = (shape: Pt[], x: number, y: number) =>
+  shape.reduce((inside, [ax, ay], i) => {
+    const [bx, by] = shape[(i + 1) % shape.length]
+    return ay > y !== by > y && x < ((bx - ax) * (y - ay)) / (by - ay) + ax ? !inside : inside
+  }, false)
+
+const over = (top: Rgba, base: number[]) => base.map((v, i) => top[i] * top[3] + v * (1 - top[3]))
+const light = (c: number[]) => {
+  const [r, g, b] = c.map((v) => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4))
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b
+}
+
+/** The worst contrast of a text with what is painted under it, at its left, middle and right. */
+function contrastOf(d: Drawing, t: Text): number {
+  let worst = Infinity
+  for (const at of [0.08, 0.5, 0.92]) {
+    const [x, y] = [t.x0 + (t.x1 - t.x0) * at, (t.y0 + t.y1) / 2]
+    let bases: number[][] = [[255, 255, 255]]
+    for (const layer of d.layers.slice(0, t.under)) {
+      if (layer.colours.length === 0 || !layer.shapes.some((s) => inShape(s, x, y))) continue
+      const next = bases.flatMap((base) => layer.colours.map((c) => over(c, base)))
+      bases = [...new Map(next.map((c) => [c.map(Math.round).join(), c])).values()]
+    }
+    for (const base of bases) {
+      const [a, b] = [light(over(t.colour, base)), light(base)]
+      worst = Math.min(worst, (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05))
+    }
   }
+  return worst
 }
 
-async function draw(data: GroupCardData, size: CardSize) {
-  const fake = fakeCanvas()
-  await drawGroupCard(data, { size, background: bg(), darkness: 50 })
-  vi.mocked(document.createElement).mockRestore()
-  return fake.texts
+/** A name, whole or cut further with "…"; each starts with a number of its own, so no two can be mixed up. */
+const isName = (t: Text, name: string) =>
+  t.text === name || (t.text.endsWith('…') && t.text.length > 4 && name.startsWith(t.text.slice(0, -1).trimEnd()))
+function onceName(texts: Text[], name: string): Text {
+  const found = texts.filter((t) => isName(t, name))
+  expect(found, `"${name}" drawn once`).toHaveLength(1)
+  return found[0]
 }
-
-const textOf = (texts: Text[], t: string) => {
-  const found = texts.filter((x) => x.text === t)
-  expect(found, `"${t}" drawn once`).toHaveLength(1)
+function once(texts: Text[], text: string): Text {
+  const found = texts.filter((t) => t.text === text)
+  expect(found, `"${text}" drawn once in ${JSON.stringify(texts.map((t) => t.text))}`).toHaveLength(1)
   return found[0]
 }
 
-/** The text's box in card pixels (see the header). */
-function box(t: Text) {
-  const w = t.text.length * t.px * 0.5
-  const x0 = t.align === 'right' || t.align === 'end' ? t.x - w : t.align === 'center' ? t.x - w / 2 : t.x
-  return { x0, x1: x0 + w, y0: t.y - t.px * 0.8, y1: t.y + t.px * 0.2 }
-}
+// ---------- sessions and cards ----------
 
-/** Pairs of drawn texts whose boxes overlap (the logo's "km" sits inside the logo tile and is left out). */
-function overlaps(texts: Text[]): string[] {
-  const list = texts.filter((t) => t.text !== 'km' && t.text.trim() !== '')
-  const bad: string[] = []
-  for (let i = 0; i < list.length; i++) {
-    for (let j = i + 1; j < list.length; j++) {
-      const a = box(list[i])
-      const b = box(list[j])
-      const ox = Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0)
-      const oy = Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0)
-      if (ox > 0.5 && oy > 0.5) bad.push(`"${list[i].text}" × "${list[j].text}"`)
+const SIZES: CardSize[] = ['story', 'post']
+const DATE = new Date('2026-12-23T04:00:00Z')
+const TITLE = 'Sunday Open Play (ALL LEVELS) at Claudex Courts, Quezon City' // 60 characters
+/** 24 characters with wide letters and an ñ, five words, a short one, a common one and one with accents. */
+const NAMES = ['Maximo Wenceslao Mañalac', 'Maria Clara de los Santos', 'Ng', 'Andrew Santos', 'Ma. Concepción Peña']
+
+/** `n` players; each beats everyone after them 11–5, so places run 1 to n and records reach 69–0. */
+function ladder(n: number, scoring?: 'winner'): Session {
+  const players = Array.from({ length: n }, (_, i) => ({ id: `p${i}`, name: `${String(i + 1).padStart(2, '0')} ${NAMES[i % NAMES.length]}`, status: 'waiting' as const }))
+  const games: Game[] = []
+  for (let a = 0; a < n; a++) {
+    for (let b = a + 1; b < n; b++) {
+      games.push({ id: `g${a}-${b}`, court: 1, teamA: [`p${a}`], teamB: [`p${b}`], status: 'scored', ...(scoring ? { winner: 'A' as const } : { scoreA: 11, scoreB: 5 }) })
     }
   }
-  return bad
+  return { title: TITLE, play: 'singles', format: 'fair', courts: 1, players, line: players.map((p) => p.id), games, ...(scoring ? { scoring } : {}) }
 }
 
-/** The drawn name for each row, by matching the row's own text, or a cut of it ending in "…". */
-function drawnNames(texts: Text[], r: GroupCardRow[]): Text[] {
-  return r.map((row) => {
-    const found = texts.filter((t) => t.text === row.name || (t.text.endsWith('…') && t.text.length > 1 && row.name.startsWith(t.text.slice(0, -1).trimEnd()) && t.text.slice(0, -1).trimEnd().length >= 4))
-    expect(found, `${row.name} drawn exactly once`).toHaveLength(1)
-    return found[0]
-  })
+async function draw(page: GroupCardData, size: CardSize, font?: CardFontId, background = 'clay') {
+  const d = fakeCanvas()
+  const options = { size, background: { kind: 'builtin' as const, id: background }, darkness: 50 }
+  await drawGroupCard(page, font ? { ...options, font } : options)
+  vi.mocked(document.createElement).mockRestore()
+  return d
 }
 
-/** Splits the drawn names into columns by their x (within 1 px). */
-function columnsOf(names: Text[]): Text[][] {
-  const xs: number[] = []
-  for (const n of names) if (!xs.some((x) => Math.abs(x - n.x) < 1)) xs.push(n.x)
-  xs.sort((a, b) => a - b)
-  return xs.map((x) => names.filter((n) => Math.abs(n.x - x) < 1))
+function expectClean(texts: Text[], size: CardSize, what: string) {
+  const { width, height } = CARD_SIZES[size]
+  expect(texts.filter((t) => t.x0 < -1 || t.y0 < -1 || t.x1 > width + 1 || t.y1 > height + 1).map((t) => t.text), `${what}: outside the card`).toEqual([])
+  expect(overlaps(texts), `${what}: text over text`).toEqual([])
+  const words = texts.map((t) => t.text).join('\n')
+  expect(words, what).not.toMatch(/NaN|null|undefined/)
+  expect(words, `${what}: no "+N more"`).not.toMatch(/\bmore\b/i)
 }
 
-function expectSteps(col: Text[], step: number, label: string) {
-  for (let i = 1; i < col.length; i++) expect(col[i].y - col[i - 1].y, `${label}: row ${i + 1}`).toBeCloseTo(step, 0)
-}
-
-// ---------- the layout ----------
-
-describe('drawGroupCard (T9.1): every player drawn exactly once, in place order, in one or two columns', () => {
-  const counts: Record<CardSize, number[]> = {
-    story: [1, 11, 12, 18, 19, 24, 40, 64],
-    post: [1, 11, 12, 18, 19, 24, 36],
-  }
-
-  for (const size of SIZES) {
-    for (const n of counts[size]) {
-      const { columns, rowHeight } = groupLayout(n, size)
-      it(`${n} player${n === 1 ? '' : 's'} on a ${size}: ${columns} column${columns === 1 ? '' : 's'}, a row every ${Math.round(rowHeight)} px, places in order`, async () => {
-        const r = rows(n)
-        const data = page(r, size)
-        const texts = await draw(data, size)
-        const names = drawnNames(texts, r)
-        for (const row of r) expect(texts.some((t) => t.text === String(row.place)), `place ${row.place}`).toBe(true)
-
-        const cols = columnsOf(names)
-        expect(cols, 'columns drawn').toHaveLength(columns)
-        if (columns === 2) {
-          const left = Math.ceil(n / 2)
-          // Left column first: places 1..ceil(n/2) on the left, the rest on the right, each top to bottom.
-          expect(cols[0].map((t) => t.text), 'left column').toEqual(r.slice(0, left).map((x) => x.name))
-          expect(cols[1].map((t) => t.text), 'right column').toEqual(r.slice(left).map((x) => x.name))
-          expect(cols[1][0].y, 'both columns start at the top').toBeCloseTo(cols[0][0].y, 0)
-          expect(cols[0][0].x, 'left column on the left half').toBeLessThan(CARD_SIZES[size].width * 0.3)
-          expect(cols[1][0].x, 'right column on the right half').toBeGreaterThan(CARD_SIZES[size].width * 0.4)
-        } else {
-          expect(cols[0].map((t) => t.text), 'one column, in place order').toEqual(r.map((x) => x.name))
-        }
-        cols.forEach((col, i) => expectSteps(col, data.rowHeight, `column ${i + 1}`))
-      })
-    }
-  }
-
-  it('follows the data’s columns and row height, not its own count: 10 rows in two columns at 50 px', async () => {
-    const r = rows(10)
-    const data = page(r, 'story', { columns: 2, rowHeight: 50 })
-    const texts = await draw(data, 'story')
-    const cols = columnsOf(drawnNames(texts, r))
-    expect(cols).toHaveLength(2)
-    expect(cols[0]).toHaveLength(5)
-    expect(cols[1]).toHaveLength(5)
-    cols.forEach((col, i) => expectSteps(col, 50, `column ${i + 1}`))
-  })
-
-  it('puts the extra row of an odd count in the left column (19 → 10 and 9)', async () => {
-    const r = rows(19)
-    const texts = await draw(page(r, 'post'), 'post')
-    const cols = columnsOf(drawnNames(texts, r))
-    expect(cols.map((c) => c.length)).toEqual([10, 9])
-    expect(cols[0][9].text).toBe('Player 10')
-    expect(cols[1][0].text).toBe('Player 11')
-  })
-})
-
-describe('drawGroupCard (T9.1): rows stay on the card and nothing overlaps', () => {
-  for (const size of SIZES) {
-    const H = CARD_SIZES[size].height
-    const W = CARD_SIZES[size].width
-    // One image's worth at most (40 is past a post's capacity, so a post's 40 is two images: cardData.test.ts).
-    for (const n of [18, 24, 40, groupPageCapacity(size)].filter((c) => c <= groupPageCapacity(size))) {
-      it(`${n} players on a ${size}: every row between the date and the link, no text over another, all inside the card`, async () => {
-        const r = rows(n)
-        const data = page(r, size)
-        const texts = await draw(data, size)
-        const names = drawnNames(texts, r)
-        const date = textOf(texts, data.date)
-        const link = textOf(texts, share.footer)
-        for (const t of names) {
-          expect(t.y, `${t.text} below the date`).toBeGreaterThan(date.y)
-          expect(box(t).y1, `${t.text} above the link`).toBeLessThan(box(link).y0)
-        }
-        expect(overlaps(texts), 'overlapping texts').toEqual([])
-        for (const t of texts) {
-          const b = box(t)
-          expect(b.x0, `${t.text} inside the left edge`).toBeGreaterThanOrEqual(0)
-          expect(b.x1, `${t.text} inside the right edge`).toBeLessThanOrEqual(W)
-          expect(b.y1, `${t.text} inside the bottom edge`).toBeLessThanOrEqual(H)
-        }
-      })
-    }
-  }
-})
-
-describe('drawGroupCard (T9.1): long names still cut with "…"', () => {
-  // Names already cut to MAX_CARD_NAME by the card data, each with its own start so the drawn text can be matched.
-  const longName = (i: number) => {
-    const full = `${String(i).padStart(2, '0')} Maria Clara de los Santos Villanueva`
-    return `${Array.from(full).slice(0, MAX_CARD_NAME - 1).join('').trimEnd()}…`
-  }
-
-  for (const size of SIZES) {
-    for (const n of [1, 24, groupPageCapacity(size)]) {
-      it(`${n} long name${n === 1 ? '' : 's'} on a ${size}: each drawn once, whole or cut with "…", inside its column`, async () => {
-        const r = rows(n, longName)
-        const texts = await draw(page(r, size), size)
-        const names = drawnNames(texts, r)
-        for (const t of names) {
-          expect(t.text.endsWith('…'), t.text).toBe(true)
-          expect(Array.from(t.text).length, t.text).toBeLessThanOrEqual(MAX_CARD_NAME)
-        }
-        expect(overlaps(texts), 'overlapping texts').toEqual([])
-        for (const t of texts) expect(box(t).x1, `${t.text} inside the card`).toBeLessThanOrEqual(CARD_SIZES[size].width)
-      })
-    }
-  }
-})
-
-describe('drawGroupCard (T9.1): several images', () => {
-  for (const size of SIZES) {
-    it(`${size}: draws "page of pages" in the header with the date, above the rows, clear of the title and date`, async () => {
-      const r = rows(4)
-      const data = page(r, size, { page: 2, pages: 2 })
-      const texts = await draw(data, size)
-      const label = textOf(texts, share.pageOf(2, 2))
-      const date = textOf(texts, data.date)
-      const names = drawnNames(texts, r)
-      expect(label.y, 'above the first row').toBeLessThan(names[0].y)
-      expect(date.y, 'the date is above the rows too').toBeLessThan(names[0].y)
-      expect(overlaps(texts), 'overlapping texts').toEqual([])
+/** The rows' names where they should be: `columns` columns, the left one full first, a row every `rowHeight`. */
+function expectColumns(texts: Text[], page: GroupCardData) {
+  const names = page.rows.map((r) => onceName(texts, r.name))
+  const perColumn = page.columns === 2 ? Math.ceil(names.length / 2) : names.length
+  const columns = [names.slice(0, perColumn), names.slice(perColumn)].filter((c) => c.length > 0)
+  /** Where a text stands on its line, whatever letters it has. */
+  const line = (t: Text) => t.y1 - (measure(t.text, t.font, 0).down * t.px) / pxOf(t.font)
+  for (const column of columns) {
+    column.forEach((t, i) => {
+      expect(t.x0, `${t.text}: its column's edge`).toBeCloseTo(column[0].x0, 0)
+      if (i > 0) expect(line(t) - line(column[i - 1]), `${t.text}: a row below the last`).toBeCloseTo(page.rowHeight, 0)
     })
+  }
+  if (columns.length === 2) {
+    expect(columns[1][0].x0, 'the second column is to the right').toBeGreaterThan(CARD_SIZES.story.width * 0.4)
+    expect(line(columns[1][0]), 'both start at the top').toBeCloseTo(line(columns[0][0]), 0)
+  }
+}
 
-    it(`${size}: a full first image and its next image both carry the header and the footer, and no "+N more"`, async () => {
-      const cap = groupPageCapacity(size)
-      const all = rows(cap + 3)
-      const first = await draw(page(all.slice(0, cap), size, { page: 1, pages: 2 }), size)
-      const second = await draw(page(all.slice(cap), size, { page: 2, pages: 2 }), size)
-      for (const [texts, n] of [
-        [first, 1],
-        [second, 2],
-      ] as const) {
-        const words = texts.map((t) => t.text)
-        expect(words, `image ${n}`).toContain('Sunday Open Play')
-        expect(words, `image ${n}`).toContain('Sun, 6 Dec 2026')
-        expect(words, `image ${n}`).toContain(share.footer)
-        expect(words, `image ${n}`).toContain(share.pageOf(n, 2))
-        expect(words.join('\n'), `image ${n}`).not.toMatch(/\+\s?\d+\s+more/i)
+// ---------- every player ----------
+
+describe('drawGroupCard: every player, each drawn once (T9.1, T10.7a)', () => {
+  for (const n of [3, 11, 24, 40, 70]) {
+    for (const size of SIZES) {
+      it(`${n} players on a ${size}, in each font: nothing outside the card, no text over text`, async () => {
+        const session = ladder(n)
+        const pages = groupCardPages(session, { date: DATE, size })
+        for (const font of CARD_FONT_IDS) {
+          const drawn: { page: GroupCardData; texts: Text[] }[] = []
+          for (const page of pages) drawn.push({ page, texts: (await draw(page, size, font)).texts })
+
+          const everyone = pages.flatMap((p) => [...p.podium, ...p.rows])
+          expect(everyone).toHaveLength(n)
+          const texts = drawn.flatMap((d) => d.texts)
+          for (const row of everyone) onceName(texts, row.name)
+
+          for (const { page, texts } of drawn) {
+            const what = `${font}, image ${page.page}`
+            expectClean(texts, size, what)
+            expectColumns(texts, page)
+            const words = texts.map((t) => t.text)
+            for (const row of [...page.podium, ...page.rows]) expect(words, `${what}: ${row.name}`).toContain(row.record)
+            for (const row of page.rows) {
+              expect(words, `${what}: ${row.name}`).toContain(String(row.place))
+              expect(words, `${what}: ${row.name}`).toContain(row.diff)
+            }
+            once(texts, page.date)
+            once(texts, share.footer)
+            onceName(texts, page.title)
+            if (pages.length > 1) once(texts, share.pageOf(page.page, pages.length))
+            else expect(words).not.toContain(share.pageOf(1, 1))
+          }
+        }
+      })
+    }
+  }
+
+  it('without a font it draws in Stadium', async () => {
+    const [page] = groupCardPages(ladder(11), { date: DATE, size: 'post' })
+    expect((await draw(page, 'post')).texts).toEqual((await draw(page, 'post', 'stadium')).texts)
+  })
+})
+
+// ---------- the podium ----------
+
+const row = (place: number, name: string, record: string, diff = '+6'): GroupCardRow => ({ place, name, record, diff })
+const card = (podium: GroupCardRow[], rows: GroupCardRow[] = [], over: Partial<GroupCardData> = {}): GroupCardData => ({
+  title: 'Sunday Open Play',
+  date: 'Wed, 23 Dec 2026',
+  podium,
+  rows,
+  columns: 1,
+  rowHeight: 60,
+  page: 1,
+  pages: 1,
+  points: true,
+  footer: share.footer,
+  ...over,
+})
+const TOP = [row(1, '01 Maximo Wenceslao Mañalac', '12–0'), row(2, '02 Maria Clara de los Sant…', '10–12'), row(3, '03 Ma. Concepción Peña', '9–3')]
+
+describe('drawGroupCard: the podium (T10.7a)', () => {
+  for (const font of CARD_FONT_IDS) {
+    it(`${font}: the paddles’ W–L and the names in it, "1st", "2nd" and "3rd" under each W–L, over the rows`, async () => {
+      for (const size of SIZES) {
+        const { texts } = await draw(card(TOP, [row(4, '04 Ng', '8–4'), row(5, '05 Andrew Santos', '7–5')]), size, font)
+        expectClean(texts, size, size)
+        const firstRow = onceName(texts, '04 Ng')
+        for (const { place, name, record } of TOP) {
+          const [score, label, who] = [once(texts, record), once(texts, share.place(place)), onceName(texts, name)]
+          expect(label.y0, `${label.text} under ${record}`).toBeGreaterThanOrEqual(score.y1 - 1)
+          expect(Math.abs((label.x0 + label.x1) / 2 - (score.x0 + score.x1) / 2), `${label.text} centred under ${record}`).toBeLessThan(2)
+          expect(Math.abs((who.x0 + who.x1) / 2 - (score.x0 + score.x1) / 2), `${name} with their paddle`).toBeLessThan(40)
+          for (const t of [score, label, who]) expect(t.y1, `${t.text} over the rows`).toBeLessThanOrEqual(firstRow.y0 + 1)
+          for (const t of [score, who]) expect(faceOf(t.font), t.text).toBe(faceOf(CARD_FONTS[font].family))
+        }
+        expect(faceOf(firstRow.font), 'the rows too').toBe(faceOf(CARD_FONTS[font].family))
+        expect(faceOf(once(texts, share.footer).font), 'the link stays DM Sans').toBe('DM Sans')
       }
-      drawnNames(first, all.slice(0, cap))
-      drawnNames(second, all.slice(cap))
-      expect(first.some((t) => t.text === `Player ${cap + 1}`), 'the next image’s players are not on the first').toBe(false)
+    })
+  }
+
+  it('one or two players on it, after the first game: each drawn once, clean', async () => {
+    for (const size of SIZES) {
+      for (const n of [1, 2]) {
+        const waiting = [row(4, '04 Ng', '0–0', '0'), row(4, '05 Andrew Santos', '0–0', '0')]
+        const { texts } = await draw(card(TOP.slice(0, n), waiting), size, 'wide')
+        expectClean(texts, size, `${n} on a ${size}`)
+        for (const r of [...TOP.slice(0, n), ...waiting]) onceName(texts, r.name)
+        expect(texts.map((t) => t.text)).not.toContain(share.place(3))
+      }
+    }
+  })
+
+  it('players sharing a place have the same one under their W–L', async () => {
+    const tied = TOP.map((r) => ({ ...r, place: 1 }))
+    const { texts } = await draw(card(tied), 'story')
+    expect(texts.filter((t) => t.text === share.place(1))).toHaveLength(3)
+    expectClean(texts, 'story', 'tied')
+  })
+
+  it('is only on the first image: the next has rows, and no paddles', async () => {
+    const pages = groupCardPages(ladder(70), { date: DATE, size: 'post' })
+    expect(pages.length).toBeGreaterThan(1)
+    const next = (await draw(pages[1], 'post')).texts.map((t) => t.text)
+    for (const place of [1, 2, 3]) expect(next).not.toContain(share.place(place))
+  })
+
+  it('leaves the rows to a card with nobody on the podium', async () => {
+    for (const size of SIZES) {
+      const { texts } = await draw(card([], [row(1, '01 Ng', '0–0', '0'), row(1, '02 Andrew Santos', '0–0', '0')]), size)
+      expectClean(texts, size, size)
+      expect(texts.map((t) => t.text)).not.toContain(share.place(1))
+      onceName(texts, '01 Ng')
+    }
+  })
+})
+
+// ---------- Winner only and contrast ----------
+
+describe('drawGroupCard: a Winner only session (T9.3) and small text (T10.7a)', () => {
+  it('has no +/− anywhere, and stays clean', async () => {
+    for (const size of SIZES) {
+      const [page] = groupCardPages(ladder(24, 'winner'), { date: DATE, size })
+      expect(page.points).toBe(false)
+      // A difference nothing else on the card spells.
+      const marked = { ...page, podium: page.podium.map((r) => ({ ...r, diff: '+777' })), rows: page.rows.map((r) => ({ ...r, diff: '−888' })) }
+      const { texts } = await draw(marked, size)
+      expectClean(texts, size, size)
+      for (const t of texts) expect(t.text).not.toMatch(/777|888|\+\/−/)
+    }
+  })
+
+  for (const { id } of BACKGROUNDS) {
+    it(`${id}: small text at 4.5:1 or more, on the paddles too`, async () => {
+      for (const size of SIZES) {
+        const [page] = groupCardPages(ladder(24), { date: DATE, size })
+        const d = await draw(page, size, 'stadium', id)
+        const small = d.texts.filter((t) => t.text !== 'km' && (faceOf(t.font) === 'DM Sans' || t.px < 48))
+        expect(small.length).toBeGreaterThan(24)
+        expect(small.filter((t) => contrastOf(d, t) < 4.5).map((t) => `"${t.text}" ${contrastOf(d, t).toFixed(2)}`), size).toEqual([])
+      }
     })
   }
 })

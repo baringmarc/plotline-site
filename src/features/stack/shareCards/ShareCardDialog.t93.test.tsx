@@ -1,19 +1,30 @@
 // T9.3 Winner-only scoring: the share card preview (TASKS.md Milestone 9; SPEC §6 rows of 2026-12-07).
 // Do: "the points columns are hidden … on both share cards in a Winner only session".
-// Plan names: `ShareCardDialog` for a Winner only session draws the player card with the 'diff' part removed (not
-// saved to the stored layout) and doesn't offer it among the removable/restorable parts; the group card is drawn from
-// `groupCardPages`, whose pages carry `points: false`. Setup as in ShareCardDialog.layout.test.tsx (./drawCard
-// mocked, ./layout real; the remove chips are `share.layout.remove(share.layout.parts[part])`, the restore chips
-// `share.layout.restore(…)` in the group `share.layout.removedLabel`).
-import { render, screen, waitFor, within } from '@testing-library/react'
+// Plan names: `ShareCardDialog` for a Winner only session draws the player card with the 'diff' part hidden (not
+// saved to the stored layout) and doesn't offer it; the group card is drawn from `groupCardPages`, whose pages carry
+// `points: false`. Setup as in ShareCardDialog.layout.test.tsx (./drawCard mocked, ./layout real).
+// T10.7a (TASKS.md Milestone 10): the ✕ and Removed chips are a checkbox per part, `share.layout.parts[part]`, in the
+// group `share.layout.showLabel`; "A Winner only session has no +/− checkbox".
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { paddleStack } from '../../../config/site'
 import { createSession, fillCourts, recordScore, recordWinner } from '../engine'
 import type { Session } from '../types'
-import type { GroupCardData } from './cardData'
+import { CARD_SIZES, type GroupCardData } from './cardData'
 import { drawGroupCard, drawPlayerCard } from './drawCard'
-import { CARD_LAYOUT_KEY, defaultLayout, saveCardLayout, type CardLayout, type CardPartId } from './layout'
+import {
+  cardBox,
+  defaultLayout,
+  loadCardLayout,
+  partShown,
+  resizeCard,
+  saveCardLayout,
+  setLook,
+  showPart,
+  type CardLayout,
+  type CardPartId,
+} from './layout'
 import { ShareCardDialog } from './ShareCardDialog'
 
 const mocks = vi.hoisted(() => ({ blob: new Blob(['png'], { type: 'image/png' }) }))
@@ -71,20 +82,13 @@ const lastLayout = (): CardLayout | undefined => {
   const calls = vi.mocked(drawPlayerCard).mock.calls
   return calls.length ? (calls[calls.length - 1][1] as { layout?: CardLayout }).layout : undefined
 }
-const partChip = (p: CardPartId) => within(dialog()).queryByRole('button', { name: L.remove(L.parts[p]) })
-const restoreChip = (p: CardPartId) => within(dialog()).queryByRole('button', { name: L.restore(L.parts[p]) })
-const storedLayout = (size: 'story' | 'post'): CardLayout | undefined => {
-  const raw = localStorage.getItem(CARD_LAYOUT_KEY)
-  return raw ? (JSON.parse(raw) as Record<string, CardLayout>)[size] : undefined
-}
+const partBox = (p: CardPartId) => within(within(dialog()).getByRole('group', { name: L.showLabel })).queryByRole('checkbox', { name: L.parts[p] })
+const drawsDiff = (l: CardLayout) => partShown(l, 'diff', { hasTitle: true })
 
 async function openPlayer(s: Session) {
   const user = userEvent.setup()
   render(<ShareCardDialog session={s} playerId={idOf(s, 'Andrew')} onClose={() => {}} />)
   await waitFor(() => expect(lastLayout()).toBeDefined())
-  const btn = within(dialog()).getByRole('button', { name: L.select(L.items.player) })
-  await user.click(btn)
-  await waitFor(() => expect(btn).toHaveAttribute('aria-pressed', 'true'))
   return user
 }
 
@@ -107,44 +111,123 @@ afterEach(() => {
 })
 
 describe('the player card in a Winner only session (T9.3): no +/−', () => {
-  it("draws the card with the 'diff' part removed", async () => {
-    await openPlayer(winnerPlayed())
-    await waitFor(() => expect(lastLayout()!.removedParts).toContain('diff'))
-    for (const call of vi.mocked(drawPlayerCard).mock.calls) {
-      expect((call[1] as { layout?: CardLayout }).layout!.removedParts, 'every draw').toContain('diff')
-    }
-  })
-
-  it('offers no +/− chip to remove, and none to restore, while the other parts keep theirs', async () => {
-    await openPlayer(winnerPlayed())
-    expect(partChip('diff')).toBeNull()
-    expect(restoreChip('diff')).toBeNull()
-    for (const p of ['name', 'record', 'winRate', 'streak', 'date', 'title'] as CardPartId[]) expect(partChip(p), p).not.toBeNull()
-  })
-
-  it("doesn't save the removed 'diff' to the stored layout", async () => {
+  it('draws the card without it, every time', async () => {
     const user = await openPlayer(winnerPlayed())
-    await user.click(partChip('streak')!)
-    await waitFor(() => expect(lastLayout()!.removedParts).toEqual(expect.arrayContaining(['streak', 'diff'])))
-    const stored = storedLayout('story')
-    expect(stored).toBeDefined()
-    expect(stored!.removedParts).toEqual(['streak'])
-    // Restoring the streak brings it back; still no +/−.
-    expect(restoreChip('streak')).not.toBeNull()
-    expect(restoreChip('diff')).toBeNull()
+    await user.click(within(dialog()).getByRole('radio', { name: L.looks.tiles }))
+    await waitFor(() => expect(lastLayout()!.look).toBe('tiles'))
+    const draws = vi.mocked(drawPlayerCard).mock.calls.map((call) => call[1].layout!)
+    expect(draws.map(drawsDiff), 'every draw').toEqual(draws.map(() => false))
   })
 
-  it('a stored layout from a Points session that removed +/− offers no +/− restore chip here', async () => {
-    saveCardLayout('story', { ...defaultLayout('story'), removedParts: ['diff'] })
+  it('offers no +/− box, while the other parts keep theirs', async () => {
     await openPlayer(winnerPlayed())
-    expect(restoreChip('diff')).toBeNull()
-    expect(lastLayout()!.removedParts).toContain('diff')
+    expect(partBox('diff')).toBeNull()
+    for (const p of ['name', 'results', 'winRate', 'streak', 'date', 'title'] as CardPartId[]) expect(partBox(p), p).toBeChecked()
   })
 
-  it('a Points session still offers the +/− chip and draws it', async () => {
+  it("doesn't save it as hidden, so the next Points session's card has it", async () => {
+    const user = await openPlayer(winnerPlayed())
+    await user.click(partBox('streak')!)
+    await waitFor(() => expect(lastLayout()!.hidden).toContain('streak'))
+    expect(drawsDiff(lastLayout()!)).toBe(false)
+    expect(loadCardLayout().hidden).toEqual(['streak'])
+    expect(partBox('diff')).toBeNull()
+  })
+
+  it('a layout that already hides it changes nothing here, and keeps it hidden', async () => {
+    saveCardLayout(showPart(defaultLayout(), 'diff', false))
+    const user = await openPlayer(winnerPlayed())
+    expect(partBox('diff')).toBeNull()
+    expect(drawsDiff(lastLayout()!)).toBe(false)
+    await user.click(partBox('date')!)
+    await waitFor(() => expect([...loadCardLayout().hidden].sort()).toEqual(['date', 'diff']))
+  })
+
+  it('a Points session still offers the +/− box and draws it', async () => {
     await openPlayer(pointsPlayed())
-    expect(partChip('diff')).not.toBeNull()
-    expect(lastLayout()!.removedParts).not.toContain('diff')
+    expect(partBox('diff')).toBeChecked()
+    expect(drawsDiff(lastLayout()!)).toBe(true)
+  })
+})
+
+// Round 1 review of T10.7a: Tiles with Win rate hidden and Best streak shown has two rows of tiles with the +/− and one
+// without it, so a Winner only card is shorter than the saved layout, and has that much further to go.
+describe.each(['story', 'post'] as const)('Tiles in a Winner only session, shorter without the +/− (T10.7a), %s', (size) => {
+  const { width: W, height: H } = CARD_SIZES[size]
+  const START = showPart(setLook(defaultLayout(), 'tiles'), 'winRate', false)
+  const moveButton = () => within(dialog()).getByRole('button', { name: L.move })
+  const slider = () => within(dialog()).getByRole('slider', { name: L.size })
+  /** The card's box as it stands over the preview, in card pixels. */
+  const onScreen = () => {
+    const { left, top, width, height } = moveButton().style
+    const of = (v: string, all: number) => (Number.parseFloat(v) / 100) * all
+    return { x: of(left, W), y: of(top, H), w: of(width, W), h: of(height, H) }
+  }
+  const bottom = () => onScreen().y + onScreen().h
+
+  async function open(start: CardLayout) {
+    saveCardLayout(start)
+    const user = await openPlayer(winnerPlayed())
+    if (size === 'post') await user.click(within(dialog()).getByRole('radio', { name: share.sizes.post }))
+    await waitFor(() => expect(vi.mocked(drawPlayerCard).mock.calls.at(-1)![1].size).toBe(size))
+    await within(dialog()).findByRole('button', { name: L.move })
+    return user
+  }
+  /** The preview is drawn where the box stands, and the +/− isn't saved as hidden. */
+  async function expectDrawnAndSaved() {
+    const box = onScreen()
+    await waitFor(() => expect(cardBox(lastLayout()!, size)!.y).toBeCloseTo(box.y, 2))
+    expect(cardBox(lastLayout()!, size)!.h).toBeCloseTo(box.h, 2)
+    expect(drawsDiff(lastLayout()!)).toBe(false)
+    expect(loadCardLayout().hidden).toEqual(['winRate'])
+  }
+
+  it('is shorter on screen than the saved layout with the +/−', async () => {
+    await open(START)
+    expect(onScreen().h).toBeCloseTo(cardBox(showPart(START, 'diff', false), size)!.h, 2)
+    expect(onScreen().h).toBeLessThan(cardBox(START, size)!.h - 100)
+    await expectDrawnAndSaved()
+  })
+
+  it('drags down to the bottom edge', async () => {
+    await open(START)
+    const common = { pointerId: 7, pointerType: 'touch', isPrimary: true, button: 0 }
+    fireEvent.pointerDown(moveButton(), { ...common, buttons: 1, clientX: 200, clientY: 300 })
+    fireEvent.pointerMove(moveButton(), { ...common, buttons: 1, clientX: 200, clientY: 2300 })
+    expect(bottom(), 'while dragging').toBeCloseTo(H, 2)
+    fireEvent.pointerUp(moveButton(), { ...common, buttons: 0, clientX: 200, clientY: 2300 })
+    expect(bottom(), 'let go').toBeCloseTo(H, 2)
+    await expectDrawnAndSaved()
+  })
+
+  it('moves down to the bottom edge with the arrow keys, a step at a time', async () => {
+    const user = await open(START)
+    moveButton().focus()
+    for (let presses = 0; bottom() < H - 0.01; presses++) {
+      expect(presses, 'stuck before the edge').toBeLessThan(100)
+      const before = onScreen().y
+      await user.keyboard('{Shift>}{ArrowDown}{/Shift}')
+      expect(onScreen().y - before, `step ${presses + 1}`).toBeCloseTo(Math.min(40, H - onScreen().h - before), 2)
+    }
+    expect(bottom()).toBeCloseTo(H, 2)
+    await user.keyboard('{ArrowUp}')
+    expect(bottom(), 'one step back').toBeCloseTo(H - 10, 2)
+    await expectDrawnAndSaved()
+  })
+
+  it('stays on the bottom edge as it grows, and its top stays put as it shrinks', async () => {
+    const user = await open(resizeCard(START, size, 0.5))
+    moveButton().focus()
+    for (let presses = 0; bottom() < H - 0.01 && presses < 100; presses++) await user.keyboard('{Shift>}{ArrowDown}{/Shift}')
+    expect(bottom(), 'half size, at the edge').toBeCloseTo(H, 2)
+    fireEvent.change(slider(), { target: { value: '1' } })
+    expect(bottom(), 'full size, at the edge').toBeCloseTo(H, 2)
+    const { y } = onScreen()
+    fireEvent.change(slider(), { target: { value: '0.75' } })
+    expect(onScreen().y, 'smaller: the top stays').toBeCloseTo(y, 2)
+    fireEvent.change(slider(), { target: { value: '1' } })
+    expect(bottom(), 'and back to the edge').toBeCloseTo(H, 2)
+    await expectDrawnAndSaved()
   })
 })
 

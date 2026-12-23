@@ -97,6 +97,7 @@ for (const theme of themes) {
     })
 
     test('the recap with long names and 30 players (T10.6b)', async ({ page }, testInfo) => {
+      test.slow() // many axe runs: about 10 s alone, over 30 s on a busy machine
       await open(page, theme, true, true)
       const recap = page.getByRole('region', { name: 'Final standings' })
       await expect(recap).toBeVisible()
@@ -167,7 +168,7 @@ for (const theme of themes) {
     // T6.5, T10.6a: a player picks their name and their card is made on the phone, with nothing sent anywhere.
     test('make my card', async ({ page }, testInfo) => {
       await open(page, theme, false)
-      // The page's own typeface (added on mount) finishes loading first; the card must fetch nothing more.
+      // The page's own typeface (added on mount) finishes loading first; the card then fetches only its fonts (T10.7a).
       await expect(page.locator('link[href*="Bricolage"]')).toHaveCount(1)
       await page.evaluate(async () => {
         const link = document.querySelector<HTMLLinkElement>('link[href*="Bricolage"]')!
@@ -179,7 +180,7 @@ for (const theme of themes) {
       // The viewer's own reads (a poll, Realtime) aren't the card's; anything else is.
       page.on('request', (r) => {
         const url = r.url()
-        if (url.startsWith('blob:') || url.startsWith('data:') || /get_live_stack|\/realtime\//.test(url)) return
+        if (/^(blob:|data:|https:\/\/fonts\.(googleapis|gstatic)\.com\/)|get_live_stack|\/realtime\//.test(url)) return
         requests.push(`${r.method()} ${url}`)
       })
       await page.getByRole('button', { name: 'Make my card' }).click()

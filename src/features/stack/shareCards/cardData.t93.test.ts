@@ -57,7 +57,8 @@ describe('groupCardPages: points (T9.3)', () => {
 
   it('the rows of a Winner only session carry the right records (Ana 4–1, Ben 1–2, Cy 0–2)', () => {
     const [page] = groupCardPages(winnerSession(), { date: DATE, size: 'story' })
-    expect(page.rows.map((r) => [r.place, r.name, r.record])).toEqual([
+    // T10.7a: the top three are on the podium.
+    expect([...page.podium, ...page.rows].map((r) => [r.place, r.name, r.record])).toEqual([
       [1, 'Ana', '4–1'],
       [2, 'Ben', '1–2'],
       [3, 'Cy', '0–2'],

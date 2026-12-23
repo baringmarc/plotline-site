@@ -1,6 +1,6 @@
 // T8.7 share cards in every device-matrix project, both themes: the preview dialog for a player's card and the group
 // card (no sideways scroll, no overlap, no console errors, a screenshot each), and the network log while making and
-// sharing a card with an uploaded photo: nothing may leave the page (TASKS.md T8.7 Acceptance).
+// sharing a card with an uploaded photo: nothing but the cards' fonts may be fetched (TASKS.md T8.7 and T10.7a Acceptance).
 import { fileURLToPath } from 'node:url'
 import { expect, test, type Page, type Request } from '@playwright/test'
 import { checkPage, setTheme, stubNetwork, watch } from './helpers.ts'
@@ -33,6 +33,22 @@ async function previewReady(page: Page) {
   // Encoding a 1080×1920 PNG takes about a second in headless browsers, longer with the matrix running in parallel.
   await expect(img).toHaveAttribute('src', /^blob:/, { timeout: 20_000 })
   await expect.poll(() => img.evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth > 0), { timeout: 20_000 }).toBe(true)
+}
+
+/** Opens one of the studio's tabs; before T10.7b every choice is on the page at once. */
+async function openTab(page: Page, name: 'Font' | 'Court' | 'Layout' | 'Show') {
+  const tab = page.getByRole('dialog', { name: 'Share a card' }).getByRole('tab', { name })
+  if (await tab.count()) await tab.click()
+}
+
+/** Every request from now on but the page's own blobs and the cards' fonts, which come from Google Fonts (T10.7a). */
+function otherRequests(page: Page): string[] {
+  const requests: string[] = []
+  page.on('request', (r: Request) => {
+    const url = r.url()
+    if (!/^(blob:|data:|https:\/\/fonts\.(googleapis|gstatic)\.com\/)/.test(url)) requests.push(`${r.method()} ${url}`)
+  })
+  return requests
 }
 
 // T9.1: a long session's standings are all on the card (two columns), or on more than one image.
@@ -78,7 +94,7 @@ for (const theme of themes) {
   })
 }
 
-test('no network request while making and sharing a card, uploaded photo included', async ({ page }) => {
+test('nothing but fonts is fetched while making and sharing a card, uploaded photo included', async ({ page }) => {
   // Download, not the share sheet, so the run ends the same way in every engine.
   await page.addInitScript(() => {
     Object.defineProperty(navigator, 'canShare', { value: undefined, configurable: true })
@@ -86,16 +102,12 @@ test('no network request while making and sharing a card, uploaded photo include
   await scoredBoard(page, 'light')
   await page.evaluate(() => document.fonts.ready.then(() => undefined))
 
-  const requests: string[] = []
-  const onRequest = (r: Request) => {
-    const url = r.url()
-    if (!url.startsWith('blob:') && !url.startsWith('data:')) requests.push(`${r.method()} ${url}`)
-  }
-  page.on('request', onRequest)
+  const requests = otherRequests(page)
 
   await page.getByRole('button', { name: /^Share card for / }).first().click()
   await previewReady(page)
-  await page.getByLabel('Use your own photo').setInputFiles(PHOTO)
+  await openTab(page, 'Court')
+  await page.getByLabel(/own photo/).setInputFiles(PHOTO)
   await expect(page.getByRole('radio', { name: 'Your photo' })).toBeChecked()
   await page.getByRole('slider', { name: 'Darken the photo' }).fill('70')
   await page.getByRole('radio', { name: 'Post' }).check()
@@ -108,50 +120,54 @@ test('no network request while making and sharing a card, uploaded photo include
   await page.getByRole('button', { name: 'Share standings' }).click()
   await previewReady(page)
 
-  page.off('request', onRequest)
   expect(requests).toEqual([])
 })
 
-// T8.7b: arranging the player card with a real pointer (mouse here; touch is the user's by-eye check), in every
-// project and both themes: drag the card, pick the List look, remove a part, and the layout comes back on reopening.
-// No network request throughout (TASKS.md T8.7b Acceptance). T8.7c: the card is the only item; the title and the date
-// are parts inside it.
+// T10.7a: arranging the player card with a real pointer (mouse here; touch is the user's by-eye check), in every
+// project and both themes: pick a font and a layout, drag the card, leave a part out, and it all comes back on
+// reopening, for the next player too. Nothing but the cards' own fonts is fetched.
 for (const theme of themes) {
   test(`arrange the player card, ${theme}`, async ({ page }, testInfo) => {
     await scoredBoard(page, theme)
-    const requests: string[] = []
-    page.on('request', (r: Request) => {
-      const url = r.url()
-      if (!url.startsWith('blob:') && !url.startsWith('data:')) requests.push(`${r.method()} ${url}`)
-    })
+    const requests = otherRequests(page)
     await page.getByRole('button', { name: /^Share card for / }).first().click()
     const dialog = page.getByRole('dialog', { name: 'Share a card' })
     await previewReady(page)
+    await expect(dialog.getByRole('radio', { name: 'Stadium' })).toBeChecked()
+    await dialog.getByRole('radio', { name: 'Marker' }).check()
 
-    const card = dialog.getByRole('button', { name: 'Pick Player card' })
-    await expect(dialog.getByRole('button', { name: 'Pick Date' })).toHaveCount(0)
+    await openTab(page, 'Layout')
+    // Big score fills the image, so there's nothing to move until Tiles or Strip is picked.
+    const card = dialog.getByRole('button', { name: 'Move the card' })
+    await expect(dialog.getByRole('radio', { name: 'Big score' })).toBeChecked()
+    await expect(card).toHaveCount(0)
+    await dialog.getByRole('radio', { name: 'Tiles' }).check()
+    await expect(card).toBeVisible({ timeout: 20_000 })
     const before = (await card.boundingBox())!
-    await page.mouse.move(before.x + before.width / 2, before.y + before.height / 2)
+    const at = { x: before.x + before.width / 2, y: before.y + before.height / 2 }
+    await page.mouse.move(at.x, at.y)
     await page.mouse.down()
-    await page.mouse.move(before.x + before.width / 2, before.y + before.height / 2 + 60, { steps: 6 })
+    await page.mouse.move(at.x, at.y - 40, { steps: 6 })
     await page.mouse.up()
-    await expect(card).toHaveAttribute('aria-pressed', 'true')
-    await expect.poll(async () => (await card.boundingBox())!.y).toBeGreaterThan(before.y + 20)
+    await expect.poll(async () => (await card.boundingBox())!.y).toBeLessThan(before.y - 15)
+    await dialog.getByRole('slider', { name: 'Card size' }).fill('0.8')
 
-    await dialog.getByRole('button', { name: 'Remove Best streak' }).click()
-    await expect(dialog.getByRole('button', { name: 'Remove Player card' })).toHaveCount(0)
-    await dialog.getByRole('radio', { name: 'List' }).check()
-    await dialog.getByRole('slider', { name: 'Card background' }).fill('80')
+    await openTab(page, 'Show')
+    await dialog.getByRole('checkbox', { name: 'Best streak' }).uncheck()
     await previewReady(page)
     await checkPage(page, testInfo, { name: `stack-card-arranged-${theme}`, cards: dialogCards })
 
     await dialog.getByRole('button', { name: 'Close', exact: true }).click()
     await page.getByRole('button', { name: /^Share card for / }).nth(1).click()
     await previewReady(page)
-    await expect(dialog.getByRole('radio', { name: 'List' })).toBeChecked()
-    await expect(dialog.getByRole('group', { name: 'Removed' }).getByRole('button', { name: 'Add Best streak back' })).toBeVisible()
+    await expect(dialog.getByRole('radio', { name: 'Marker' })).toBeChecked()
+    await openTab(page, 'Show')
+    await expect(dialog.getByRole('checkbox', { name: 'Best streak' })).not.toBeChecked()
+    await openTab(page, 'Layout')
+    await expect(dialog.getByRole('radio', { name: 'Tiles' })).toBeChecked()
+    await expect(dialog.getByRole('slider', { name: 'Card size' })).toHaveValue('0.8')
     await dialog.getByRole('button', { name: 'Reset layout' }).click()
-    await expect(dialog.getByRole('radio', { name: 'Default' })).toBeChecked()
+    await expect(dialog.getByRole('slider', { name: 'Card size' })).toHaveValue('1')
     expect(requests).toEqual([])
   })
 }

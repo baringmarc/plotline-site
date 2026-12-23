@@ -434,6 +434,7 @@ for (const theme of themes) {
     })
 
     test('the menus (T10.3a)', async ({ page }, testInfo) => {
+      test.slow() // many axe runs: about 10 s alone, over 30 s on a busy machine
       await open(page, theme)
       await startStack(page)
       await page.getByRole('button', { name: 'Session menu' }).click()
@@ -485,6 +486,7 @@ for (const theme of themes) {
 
     for (const format of ['Americano (Round Robin)', 'Mexicano'])
       test(`${format}: a court that finishes takes its next game while the other plays on (T10.6c)`, async ({ page }, testInfo) => {
+        test.slow() // many axe runs: about 10 s alone, over 30 s on a busy machine
         await open(page, theme)
         await page.getByRole('radio', { name: format }).check()
         await startStack(page)
@@ -621,6 +623,7 @@ for (const theme of themes) {
     })
 
     test('the recap after the session (T10.6b)', async ({ page }, testInfo) => {
+      test.slow() // many axe runs: about 10 s alone, over 30 s on a busy machine
       await open(page, theme)
       await startStack(page, { title: TITLE })
       await twoTaps(page, 1, 7)

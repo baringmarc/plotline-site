@@ -1,42 +1,19 @@
-// T8.7b Arrange the player card: saving the layout on the device (TASKS.md T8.7b). Do: "The layout (positions,
-// sizes, removed parts, opacity, look) is saved on the device per size (story, post) and used for every player's card,
-// with a 'Reset layout' button; if storage fails it works for the visit." Acceptance: "saving and loading per size
-// (bad or missing data falls back to the default), Reset layout".
+// The player card's layout, saved on the device (T8.7b; one layout for both sizes since T10.7a, TASKS.md Milestone 10).
+// Acceptance: "old saved layouts". Do: "A saved layout with an old look opens as Big score." Plan: "`default` was
+// today's Tiles, so it opens as Tiles where it stood; `compact` and `list` open as Big score; its removed parts stay
+// hidden (a removed W–L comes back); nonsense gives the default."
 //
-// Contract (the plan's names, `./layout`): `CARD_LAYOUT_KEY = 'plotline.paddle-stack.card-layout'` holds one JSON
-// object keyed by size (`{ story?: CardLayout, post?: CardLayout }`); `loadCardLayout(size)` returns
-// `defaultLayout(size)` for missing, unparsable or invalid data and when storage throws; `saveCardLayout(size, layout)`
-// returns false when storage throws and keeps the other size's layout; `clearCardLayout(size)` drops that size only and
-// never throws. T8.7c: the layout has one item (the player card); a T8.7b layout (three items and a place part) still
-// loads: the place is dropped and a removed title or date item becomes a removed part.
+// Contract (`./layout`): `CARD_LAYOUT_KEY` (unchanged); `loadCardLayout()` never throws; `saveCardLayout(layout)`
+// returns false when storage fails. The old saves below are written out as the T8.7b and T8.7c code wrote them:
+// `{ story?, post? }`, each { items: { player: { x, y, scale } }, removedParts, opacity, look }.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { CARD_SIZES, type CardSize } from './cardData'
-import {
-  CARD_LAYOUT_KEY,
-  SAFE_AREA,
-  clearCardLayout,
-  defaultLayout,
-  itemRects,
-  loadCardLayout,
-  moveItem,
-  removePart,
-  resizeItem,
-  saveCardLayout,
-  setLook,
-  setOpacity,
-  type CardLayout,
-} from './layout'
+import { CARD_LAYOUT_KEY, cardBox, defaultLayout, loadCardLayout, moveCard, resizeCard, saveCardLayout, setFont, setLook, showPart } from './layout'
 
 // Node 25's own (file-less) `localStorage` global shadows jsdom's in this test environment and has no methods,
 // so each test gets a fresh in-memory Storage on both `globalThis` and `window`. Spies go on the instance.
 class MemoryStorage {
   #items = new Map<string, string>()
-  get length() {
-    return this.#items.size
-  }
-  key(i: number) {
-    return [...this.#items.keys()][i] ?? null
-  }
   getItem(k: string) {
     return this.#items.has(k) ? this.#items.get(k)! : null
   }
@@ -45,9 +22,6 @@ class MemoryStorage {
   }
   removeItem(k: string) {
     this.#items.delete(k)
-  }
-  clear() {
-    this.#items.clear()
   }
 }
 
@@ -61,177 +35,149 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-/** A layout unlike the default in every field. */
-function arranged(size: CardSize): CardLayout {
-  let l = defaultLayout(size)
-  l = moveItem(l, size, 'player', 20, 40)
-  l = resizeItem(l, size, 'player', 0.8)
-  l = removePart(l, 'date')
-  l = removePart(l, 'streak')
-  l = setOpacity(l, 35)
-  l = setLook(l, 'list')
-  return l
+const SIZES: CardSize[] = ['story', 'post']
+const store = (data: unknown) => localStorage.setItem(CARD_LAYOUT_KEY, typeof data === 'string' ? data : JSON.stringify(data))
+
+/** A layout unlike the default in every way. */
+const arranged = () => {
+  let l = showPart(showPart(setFont(setLook(defaultLayout(), 'tiles'), 'speed'), 'date', false), 'streak', false)
+  l = moveCard(resizeCard(l, 'story', 0.8), 'story', 20, 40)
+  return moveCard(resizeCard(l, 'post', 0.6), 'post', 10, 30)
 }
 
-const stored = () => {
-  const raw = localStorage.getItem(CARD_LAYOUT_KEY)
-  return raw === null ? null : (JSON.parse(raw) as Record<string, unknown>)
-}
+/** A layout as saved before T10.7a. */
+const old = (look: string, over: { x?: number; y?: number; scale?: number; removedParts?: string[]; items?: object } = {}) => ({
+  items: { player: { x: over.x ?? 80, y: over.y ?? 528, scale: over.scale ?? 1 }, ...over.items },
+  removedParts: over.removedParts ?? [],
+  opacity: 60,
+  look,
+})
 
-describe('card layout storage (T8.7b)', () => {
-  it('uses the key plotline.paddle-stack.card-layout', () => {
+describe('saving the card’s layout (T10.7a: one for both sizes)', () => {
+  it('keeps the key older layouts were saved under', () => {
     expect(CARD_LAYOUT_KEY).toBe('plotline.paddle-stack.card-layout')
   })
 
-  it('loads the default layout when nothing is saved', () => {
-    expect(loadCardLayout('story')).toEqual(defaultLayout('story'))
-    expect(loadCardLayout('post')).toEqual(defaultLayout('post'))
+  it('gives the default when nothing is saved', () => {
+    expect(loadCardLayout()).toEqual(defaultLayout())
   })
 
-  it('saves a layout and loads it back: position, size, removed parts, opacity and look', () => {
-    const l = arranged('story')
-    expect(saveCardLayout('story', l)).toBe(true)
-    const back = loadCardLayout('story')
+  it('brings back the layout, the font, the hidden parts and where the card stands on each size', () => {
+    const l = arranged()
+    expect(saveCardLayout(l)).toBe(true)
+    const back = loadCardLayout()
     expect(back).toEqual(l)
-    expect(back.look).toBe('list')
-    expect(back.opacity).toBe(35)
-    expect(back.removedParts).toEqual(['date', 'streak'])
-    expect(back.items.player.scale).toBeCloseTo(0.8, 5)
+    expect(back).toMatchObject({ look: 'tiles', font: 'speed', hidden: ['date', 'streak'] })
+    for (const size of SIZES) expect(cardBox(back, size), size).toEqual(cardBox(l, size))
   })
 
-  it('keeps one JSON object in the key, by size', () => {
-    saveCardLayout('story', arranged('story'))
-    const data = stored()
-    expect(data).not.toBeNull()
-    expect(Object.keys(data!)).toEqual(['story'])
-    expect(data!.story).toEqual(arranged('story'))
-  })
-
-  it('keeps a layout per size: saving one size keeps the other’s', () => {
-    const story = arranged('story')
-    const post = setLook(defaultLayout('post'), 'compact')
-    expect(saveCardLayout('story', story)).toBe(true)
-    expect(saveCardLayout('post', post)).toBe(true)
-    expect(loadCardLayout('story')).toEqual(story)
-    expect(loadCardLayout('post')).toEqual(post)
-    expect(Object.keys(stored()!).sort()).toEqual(['post', 'story'])
-  })
-
-  it('loads the default for a size that was never saved, even when the other size was', () => {
-    saveCardLayout('story', arranged('story'))
-    expect(loadCardLayout('post')).toEqual(defaultLayout('post'))
-  })
-
-  describe('falls back to the default layout for bad data', () => {
-    const bad: [string, string][] = [
-      ['unparsable JSON', '{not json'],
-      ['a number', '42'],
-      ['null', 'null'],
-      ['an array', '[]'],
-      ['a string for the size', JSON.stringify({ story: 'layout' })],
-      ['a layout without items', JSON.stringify({ story: { removedParts: [], opacity: 50, look: 'default' } })],
-      [
-        'an item whose x is not a number',
-        JSON.stringify({ story: { ...defaultLayout('story'), items: { ...defaultLayout('story').items, player: { x: 'left', y: 300, scale: 1, removed: false } } } }),
-      ],
-      ['the player card missing', JSON.stringify({ story: { ...defaultLayout('story'), items: {} } })],
-      ['an unknown look', JSON.stringify({ story: { ...defaultLayout('story'), look: 'grid' } })],
-      ['an opacity that is not a number', JSON.stringify({ story: { ...defaultLayout('story'), opacity: 'half' } })],
-      ['removedParts that is not a list', JSON.stringify({ story: { ...defaultLayout('story'), removedParts: 'name' } })],
-      ['an unknown part', JSON.stringify({ story: { ...defaultLayout('story'), removedParts: ['shoes'] } })],
-    ]
-    for (const [what, raw] of bad) {
-      it(what, () => {
-        localStorage.setItem(CARD_LAYOUT_KEY, raw)
-        expect(loadCardLayout('story')).toEqual(defaultLayout('story'))
-      })
-    }
-  })
-
-  it('never loads the card off the card', () => {
-    const l = defaultLayout('post')
-    for (const [x, y] of [
-      [5000, -5000],
-      [-5000, 99999],
-    ]) {
-      localStorage.setItem(CARD_LAYOUT_KEY, JSON.stringify({ post: { ...l, items: { player: { ...l.items.player, x, y } } } }))
-      const r = itemRects(loadCardLayout('post'), 'post', { hasTitle: true }).player
-      const { width } = CARD_SIZES.post
-      expect(r.x, `${x},${y}`).toBeGreaterThanOrEqual(-0.5)
-      expect(r.x + r.w, `${x},${y}`).toBeLessThanOrEqual(width + 0.5)
-      expect(r.y, `${x},${y}`).toBeGreaterThanOrEqual(SAFE_AREA.post.top - 0.5)
-      expect(r.y + r.h, `${x},${y}`).toBeLessThanOrEqual(SAFE_AREA.post.bottom + 0.5)
-    }
-  })
-
-  it('loads a layout saved before T8.7c: the place dropped, a removed title or date item now a removed part', () => {
-    const old = {
-      items: {
-        player: { x: 80, y: 600, scale: 0.9, removed: false },
-        title: { x: 80, y: 230, scale: 1, removed: true },
-        date: { x: 80, y: 300, scale: 1, removed: false },
-      },
-      removedParts: ['place', 'streak'],
-      opacity: 60,
-      look: 'compact',
-    }
-    localStorage.setItem(CARD_LAYOUT_KEY, JSON.stringify({ story: old }))
-    const back = loadCardLayout('story')
-    expect(back.items).toEqual({ player: { x: 80, y: 600, scale: 0.9 } })
-    expect(back.removedParts).toEqual(['streak', 'title'])
-    expect(back.opacity).toBe(60)
-    expect(back.look).toBe('compact')
-  })
-
-  it('loads the default when reading storage throws', () => {
-    vi.spyOn(localStorage, 'getItem').mockImplementation(() => {
-      throw new DOMException('denied', 'SecurityError')
-    })
-    expect(() => loadCardLayout('story')).not.toThrow()
-    expect(loadCardLayout('story')).toEqual(defaultLayout('story'))
-  })
-
-  it('returns false from save when storage throws (private mode, quota)', () => {
-    vi.spyOn(localStorage, 'setItem').mockImplementation(() => {
-      throw new DOMException('quota', 'QuotaExceededError')
-    })
-    expect(() => saveCardLayout('story', arranged('story'))).not.toThrow()
-    expect(saveCardLayout('story', arranged('story'))).toBe(false)
-  })
-
-  it('still saves over unparsable data, and keeps a good layout of the other size', () => {
-    localStorage.setItem(CARD_LAYOUT_KEY, '{not json')
-    expect(saveCardLayout('post', arranged('post'))).toBe(true)
-    expect(loadCardLayout('post')).toEqual(arranged('post'))
-  })
-
-  it('Reset: clearCardLayout drops that size’s layout, so it loads the default again', () => {
-    saveCardLayout('story', arranged('story'))
-    saveCardLayout('post', arranged('post'))
-    clearCardLayout('story')
-    expect(loadCardLayout('story')).toEqual(defaultLayout('story'))
-    expect(loadCardLayout('post')).toEqual(arranged('post'))
-    expect(stored()?.story).toBeUndefined()
-  })
-
-  it('clearCardLayout does not throw when storage throws', () => {
-    saveCardLayout('story', arranged('story'))
+  it('works for the visit when storage fails: loading gives the default, saving says so, neither throws', () => {
     for (const method of ['getItem', 'setItem', 'removeItem'] as const) {
       vi.spyOn(localStorage, method).mockImplementation(() => {
         throw new DOMException('denied', 'SecurityError')
       })
     }
-    expect(() => clearCardLayout('story')).not.toThrow()
+    expect(loadCardLayout()).toEqual(defaultLayout())
+    expect(saveCardLayout(arranged())).toBe(false)
+  })
+})
+
+describe('a layout saved before T10.7a', () => {
+  it('Default was today’s Tiles: it opens as Tiles where it stood, on each size, at its size', () => {
+    store({ story: old('default', { x: 80, y: 600, scale: 0.9 }), post: old('default', { x: 120, y: 300, scale: 0.7 }) })
+    const l = loadCardLayout()
+    expect(l).toMatchObject({ look: 'tiles', font: 'stadium', hidden: [] })
+    const start = setLook(defaultLayout(), 'tiles')
+    for (const [size, x, y, scale] of [
+      ['story', 80, 600, 0.9],
+      ['post', 120, 300, 0.7],
+    ] as const) {
+      const box = cardBox(l, size)!
+      expect(box.x, size).toBeCloseTo(x, 0)
+      expect(box.y, size).toBeCloseTo(y, 0)
+      expect(box.w / cardBox(start, size)!.w, size).toBeCloseTo(scale, 2)
+    }
   })
 
-  it('keeps the saved layout when saving fails (the visit goes on with it in memory)', () => {
-    const first = arranged('story')
-    saveCardLayout('story', first)
-    vi.spyOn(localStorage, 'setItem').mockImplementation(() => {
-      throw new DOMException('quota', 'QuotaExceededError')
+  it('a Default saved for a post only opens as Tiles too, and the story’s card starts where it starts', () => {
+    store({ post: old('default', { x: 120, y: 300, scale: 0.7 }) })
+    const l = loadCardLayout()
+    expect(l.look).toBe('tiles')
+    expect(cardBox(l, 'post')!.y).toBeCloseTo(300, 0)
+    expect(cardBox(l, 'story')).toEqual(cardBox(setLook(defaultLayout(), 'tiles'), 'story'))
+  })
+
+  it.each(['compact', 'list'])('%s, which is gone, opens as Big score', (look) => {
+    store({ story: old(look, { removedParts: ['winRate'] }) })
+    expect(loadCardLayout()).toMatchObject({ look: 'big', font: 'stadium', hidden: ['winRate'] })
+  })
+
+  it('its removed parts stay hidden, but the W–L comes back (it always shows)', () => {
+    store({ story: old('default', { removedParts: ['record', 'streak', 'title'] }) })
+    expect([...loadCardLayout().hidden].sort()).toEqual(['streak', 'title'])
+  })
+
+  it('one from before T8.7c too: the place is dropped, a removed title or date is a hidden part', () => {
+    store({
+      story: old('default', {
+        y: 600,
+        removedParts: ['place', 'diff'],
+        items: { title: { x: 80, y: 230, scale: 1, removed: true }, date: { x: 80, y: 300, scale: 1, removed: false } },
+      }),
     })
-    expect(saveCardLayout('story', setLook(first, 'compact'))).toBe(false)
-    vi.restoreAllMocks()
-    expect(loadCardLayout('story')).toEqual(first)
+    const l = loadCardLayout()
+    expect(l.look).toBe('tiles')
+    expect([...l.hidden].sort()).toEqual(['diff', 'title'])
+  })
+
+  it('once saved again it loads as it was', () => {
+    store({ story: old('default', { y: 600, scale: 0.9, removedParts: ['streak'] }) })
+    const l = loadCardLayout()
+    expect(saveCardLayout(l)).toBe(true)
+    expect(loadCardLayout()).toEqual(l)
+  })
+})
+
+describe('nonsense gives the default (T10.7a)', () => {
+  const fresh = defaultLayout()
+  const bad: [string, unknown][] = [
+    ['unparsable JSON', '{not json'],
+    ['an empty string', '""'],
+    ['a number', 42],
+    ['null', 'null'],
+    ['an array', []],
+    ['an empty object', {}],
+    ['an unknown layout', { ...fresh, look: 'grid' }],
+    ['an unknown font', { ...fresh, font: 'comic' }],
+    ['hidden parts that aren’t a list', { ...fresh, hidden: 'name' }],
+    ['a hidden part it doesn’t know', { ...fresh, hidden: ['shoes'] }],
+    ['no places', { ...fresh, spots: null }],
+    ['an old size that is a string', { story: 'layout' }],
+    ['an old layout without its card', { story: { ...old('default'), items: {} } }],
+    ['an old look nobody made', { story: old('grid') }],
+    ['an old card whose x is a word', { story: { ...old('default'), items: { player: { x: 'left', y: 300, scale: 1 } } } }],
+  ]
+  it.each(bad)('%s', (_, data) => {
+    store(data)
+    expect(loadCardLayout()).toEqual(defaultLayout())
+  })
+
+  it('a card saved off the card or at a mad size comes back onto it', () => {
+    // Every number in the saved places replaced, whatever `spots` looks like.
+    const spoil = (v: unknown, n: number): unknown =>
+      typeof v === 'number' ? n : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, spoil(x, n)])) : v
+    for (const n of [99999, -99999, 0]) {
+      const l = arranged()
+      store({ ...l, spots: spoil(l.spots, n) })
+      const back = loadCardLayout()
+      for (const size of SIZES) {
+        const box = cardBox(setLook(back, 'tiles'), size)!
+        expect(box.w, `${n} ${size}`).toBeGreaterThan(0)
+        expect(box.x, `${n} ${size}`).toBeGreaterThanOrEqual(-0.5)
+        expect(box.y, `${n} ${size}`).toBeGreaterThanOrEqual(-0.5)
+        expect(box.x + box.w, `${n} ${size}`).toBeLessThanOrEqual(CARD_SIZES[size].width + 0.5)
+        expect(box.y + box.h, `${n} ${size}`).toBeLessThanOrEqual(CARD_SIZES[size].height + 0.5)
+      }
+    }
   })
 })
