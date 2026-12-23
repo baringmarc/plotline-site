@@ -47,6 +47,12 @@ export function watchConsole(page: Page): () => string[] {
 /** The site follows `prefers-color-scheme`; there is no theme switch. */
 export async function setTheme(page: Page, theme: Theme): Promise<void> {
   await page.emulateMedia({ colorScheme: theme })
+  // No smooth scrolling: filling a box scrolls to it, and a click measured on the way lands where the button was.
+  await page.addInitScript(() => {
+    const still = () => document.documentElement.style.setProperty('scroll-behavior', 'auto')
+    if (document.documentElement) still()
+    else document.addEventListener('DOMContentLoaded', still)
+  })
 }
 
 const consoles = new WeakMap<Page, () => string[]>()

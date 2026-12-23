@@ -2,14 +2,14 @@
 // card (no sideways scroll, no overlap, no console errors, a screenshot each), and the network log while making and
 // sharing a card with an uploaded photo: nothing but the cards' fonts may be fetched (TASKS.md T8.7 and T10.7a Acceptance).
 import { fileURLToPath } from 'node:url'
+import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page, type Request } from '@playwright/test'
 import { checkPage, setTheme, stubNetwork, watch } from './helpers.ts'
 import { themes } from './matrix.ts'
 
 const NAMES = ['Ana', 'Ben', 'Carla', 'Dante', 'Ella', 'Felix', 'Gia', 'Hugo', 'Ines', 'Jun'].join('\n')
 const PHOTO = fileURLToPath(new URL('../public/demo/court-1.jpg', import.meta.url))
-// The Share/Close bar is left out: it sticks to the bottom over the options on a phone, on purpose (opaque background).
-const dialogCards = '.stack-card-preview, .stack-card-options'
+const dialogCards = '.sc-studio > .sb-sheet-head, .sc-preview, .sc-panel'
 
 async function scoredBoard(page: Page, theme: (typeof themes)[number], names = NAMES) {
   watch(page)
@@ -35,10 +35,23 @@ async function previewReady(page: Page) {
   await expect.poll(() => img.evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth > 0), { timeout: 20_000 }).toBe(true)
 }
 
-/** Opens one of the studio's tabs; before T10.7b every choice is on the page at once. */
+/** No accessibility violations in the studio, and every control in it at least 44 px high (T10.7b). */
+async function checkStudio(page: Page) {
+  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => {}))))
+  const axe = await new AxeBuilder({ page }).include('.sc-studio').analyze()
+  expect(axe.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(', ')}`)).toEqual([])
+  const small = await page.locator('.sc-studio :is(button, label)').evaluateAll((els) =>
+    els
+      .map((el) => ({ r: el.getBoundingClientRect(), name: el.getAttribute('aria-label') ?? el.textContent }))
+      .filter(({ r }) => r.width > 0 && (r.width < 43.5 || r.height < 43.5))
+      .map(({ r, name }) => `${name} ${Math.round(r.width)}×${Math.round(r.height)}`),
+  )
+  expect(small).toEqual([])
+}
+
+/** Opens one of the studio's tabs (T10.7b). */
 async function openTab(page: Page, name: 'Font' | 'Court' | 'Layout' | 'Show') {
-  const tab = page.getByRole('dialog', { name: 'Share a card' }).getByRole('tab', { name })
-  if (await tab.count()) await tab.click()
+  await page.getByRole('dialog', { name: 'Share a card' }).getByRole('tab', { name }).click()
 }
 
 /** Every request from now on but the page's own blobs and the cards' fonts, which come from Google Fonts (T10.7a). */
@@ -61,6 +74,45 @@ for (const theme of themes) {
       await page.getByRole('button', { name: /^Share card for / }).first().click()
       await previewReady(page)
       await checkPage(page, testInfo, { name: `stack-card-player-${theme}`, cards: dialogCards })
+    })
+
+    // T10.7b: Save and Share stay on screen whatever the tab, everything is at least 44 px, and axe finds nothing.
+    test('the card studio, tab by tab', async ({ page }, testInfo) => {
+      test.slow() // four axe runs and a redraw: about 5 s alone, over 30 s on a busy machine
+      await scoredBoard(page, theme)
+      await page.getByRole('button', { name: /^Share card for / }).first().click()
+      const dialog = page.getByRole('dialog', { name: 'Share a card' })
+      await previewReady(page)
+      for (const name of ['Font', 'Court', 'Layout', 'Show'] as const) {
+        await openTab(page, name)
+        for (const button of ['Save', 'Share']) await expect(dialog.getByRole('button', { name: button, exact: true })).toBeInViewport({ ratio: 1 })
+        await checkStudio(page)
+        await checkPage(page, testInfo, { name: `stack-studio-${name.toLowerCase()}-${theme}`, cards: dialogCards })
+      }
+      // Tab goes round inside the studio, past the last control and the other tabs' hidden ones.
+      for (let i = 0; i < 9; i++) {
+        await page.keyboard.press('Tab')
+        expect(await dialog.evaluate((el) => el.contains(document.activeElement)), `Tab ${i + 1}`).toBe(true)
+      }
+      await openTab(page, 'Layout')
+      await dialog.getByRole('radio', { name: 'Sticker' }).check()
+      await expect(dialog.getByRole('radio', { name: 'Post' })).toHaveCount(0)
+      // The sticker is drawn on a clear canvas: its corners are see-through.
+      await expect
+        .poll(
+          () =>
+            dialog.getByRole('img', { name: 'Preview of the card' }).evaluate((img: HTMLImageElement) => {
+              const canvas = document.createElement('canvas')
+              canvas.width = img.naturalWidth
+              canvas.height = img.naturalHeight
+              const ctx = canvas.getContext('2d')!
+              ctx.drawImage(img, 0, 0)
+              return [canvas.width, ctx.getImageData(1, 1, 1, 1).data[3], ctx.getImageData(canvas.width / 2, canvas.height / 2, 1, 1).data[3]]
+            }),
+          { timeout: 20_000 },
+        )
+        .toEqual([1000, 0, 255])
+      await checkPage(page, testInfo, { name: `stack-studio-sticker-${theme}`, cards: dialogCards })
     })
 
     test('group card preview, post size', async ({ page }, testInfo) => {

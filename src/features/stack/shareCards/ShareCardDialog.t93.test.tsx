@@ -5,7 +5,9 @@
 // `points: false`. Setup as in ShareCardDialog.layout.test.tsx (./drawCard mocked, ./layout real).
 // T10.7a (TASKS.md Milestone 10): the ✕ and Removed chips are a checkbox per part, `share.layout.parts[part]`, in the
 // group `share.layout.showLabel`; "A Winner only session has no +/− checkbox".
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+// T10.7b (the card studio): the parts are in the tab `share.tabs.show`, the layouts and the size slider in
+// `share.tabs.layout`; "a Winner only card left at the bottom edge reopens there".
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { paddleStack } from '../../../config/site'
@@ -85,10 +87,12 @@ const lastLayout = (): CardLayout | undefined => {
 const partBox = (p: CardPartId) => within(within(dialog()).getByRole('group', { name: L.showLabel })).queryByRole('checkbox', { name: L.parts[p] })
 const drawsDiff = (l: CardLayout) => partShown(l, 'diff', { hasTitle: true })
 
-async function openPlayer(s: Session) {
+/** The studio on the tab asked for, with its first card being drawn. */
+async function openPlayer(s: Session, tab: 'layout' | 'show' = 'show') {
   const user = userEvent.setup()
   render(<ShareCardDialog session={s} playerId={idOf(s, 'Andrew')} onClose={() => {}} />)
   await waitFor(() => expect(lastLayout()).toBeDefined())
+  await user.click(within(dialog()).getByRole('tab', { name: share.tabs[tab] }))
   return user
 }
 
@@ -112,7 +116,7 @@ afterEach(() => {
 
 describe('the player card in a Winner only session (T9.3): no +/−', () => {
   it('draws the card without it, every time', async () => {
-    const user = await openPlayer(winnerPlayed())
+    const user = await openPlayer(winnerPlayed(), 'layout')
     await user.click(within(dialog()).getByRole('radio', { name: L.looks.tiles }))
     await waitFor(() => expect(lastLayout()!.look).toBe('tiles'))
     const draws = vi.mocked(drawPlayerCard).mock.calls.map((call) => call[1].layout!)
@@ -167,7 +171,7 @@ describe.each(['story', 'post'] as const)('Tiles in a Winner only session, short
 
   async function open(start: CardLayout) {
     saveCardLayout(start)
-    const user = await openPlayer(winnerPlayed())
+    const user = await openPlayer(winnerPlayed(), 'layout')
     if (size === 'post') await user.click(within(dialog()).getByRole('radio', { name: share.sizes.post }))
     await waitFor(() => expect(vi.mocked(drawPlayerCard).mock.calls.at(-1)![1].size).toBe(size))
     await within(dialog()).findByRole('button', { name: L.move })
@@ -227,6 +231,18 @@ describe.each(['story', 'post'] as const)('Tiles in a Winner only session, short
     expect(onScreen().y, 'smaller: the top stays').toBeCloseTo(y, 2)
     fireEvent.change(slider(), { target: { value: '1' } })
     expect(bottom(), 'and back to the edge').toBeCloseTo(H, 2)
+    await expectDrawnAndSaved()
+  })
+
+  it('left on the bottom edge, it opens there the next time (T10.7b)', async () => {
+    const user = await open(START)
+    moveButton().focus()
+    for (let presses = 0; bottom() < H - 0.01 && presses < 100; presses++) await user.keyboard('{Shift>}{ArrowDown}{/Shift}')
+    await expectDrawnAndSaved()
+    cleanup()
+    vi.mocked(drawPlayerCard).mockClear()
+    await open(loadCardLayout())
+    expect(bottom()).toBeCloseTo(H, 2)
     await expectDrawnAndSaved()
   })
 })

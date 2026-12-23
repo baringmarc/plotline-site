@@ -82,6 +82,30 @@ describe('saving the card’s layout (T10.7a: one for both sizes)', () => {
   })
 })
 
+describe('a saved place is kept as it was left (T10.7b)', () => {
+  it('a Sticker comes back as a Sticker, and Tiles still stands where it stood', () => {
+    const l = setLook(arranged(), 'sticker')
+    expect(saveCardLayout(l)).toBe(true)
+    expect(loadCardLayout()).toEqual(l)
+    for (const size of SIZES) expect(cardBox(setLook(loadCardLayout(), 'tiles'), size), size).toEqual(cardBox(arranged(), size))
+  })
+
+  // The dialog hides a Winner only card's +/− without saving it, so the saved layout is a taller card than the one left
+  // at the bottom. T10.7a: "reopens a little higher, as the saved place has to fit the card with its +/− too".
+  it.each(SIZES)('a Winner only card left at the bottom edge of a %s reopens there', (size) => {
+    const height = CARD_SIZES[size].height
+    const hidden = showPart(setLook(defaultLayout(), 'tiles'), 'winRate', false)
+    const left = moveCard(showPart(hidden, 'diff', false), size, 0, 5000)
+    saveCardLayout({ ...left, hidden: hidden.hidden })
+    const points = cardBox(loadCardLayout(), size)!
+    expect(points.y + points.h, 'with the +/−: on the card').toBeLessThanOrEqual(height + 0.5)
+    const winner = cardBox(showPart(loadCardLayout(), 'diff', false), size)!
+    expect(points.h, 'taller with the +/−').toBeGreaterThan(winner.h + 100)
+    expect(winner.y + winner.h, 'without it: on the edge').toBeCloseTo(height, 3)
+    expect(winner).toEqual(cardBox(left, size))
+  })
+})
+
 describe('a layout saved before T10.7a', () => {
   it('Default was today’s Tiles: it opens as Tiles where it stood, on each size, at its size', () => {
     store({ story: old('default', { x: 80, y: 600, scale: 0.9 }), post: old('default', { x: 120, y: 300, scale: 0.7 }) })

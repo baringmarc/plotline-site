@@ -7,7 +7,7 @@ const FOCUSABLE = 'button:not(:disabled), input:not(:disabled), select:not(:disa
 
 /** The controls Tab stops at: in a group of radios only the picked one (or, with none picked, any of them). */
 const tabStops = (panel: HTMLElement) => {
-  const items = [...panel.querySelectorAll<HTMLElement>(FOCUSABLE)]
+  const items = [...panel.querySelectorAll<HTMLElement>('*')].filter((el) => el.matches(FOCUSABLE) && el.tabIndex >= 0 && !el.closest('[hidden]'))
   const picked = new Set(items.flatMap((el) => (el instanceof HTMLInputElement && el.type === 'radio' && el.checked ? [el.name] : [])))
   return items.filter((el) => !(el instanceof HTMLInputElement && el.type === 'radio' && !el.checked && picked.has(el.name)))
 }
@@ -24,13 +24,16 @@ interface SheetProps {
   lead?: ReactNode
   /** A line under the title. */
   note?: string
+  /** Beside Close. */
+  actions?: ReactNode
+  className?: string
 }
 
 /**
  * The board's dialog (T10.3a): a sheet from the bottom of a phone, a centred card on a wide screen. Focus moves in and
  * stays in, Escape and the backdrop close it, and focus goes back to the control that opened it.
  */
-export function Sheet({ title, onClose, children, role = 'dialog', fallbackFocus, lead, note }: SheetProps) {
+export function Sheet({ title, onClose, children, role = 'dialog', fallbackFocus, lead, note, actions, className }: SheetProps) {
   const titleId = useId()
   const panel = useRef<HTMLDivElement>(null)
 
@@ -68,13 +71,14 @@ export function Sheet({ title, onClose, children, role = 'dialog', fallbackFocus
   // On the body, so the page's own styles for sections and headings don't reach it.
   return createPortal(
     <div className="sb-backdrop stack-sheet" onClick={(e) => e.target === e.currentTarget && onClose()}>
-      <div ref={panel} className="sb-sheet" role={role} aria-modal="true" aria-labelledby={titleId} tabIndex={-1}>
+      <div ref={panel} className={className ? `sb-sheet ${className}` : 'sb-sheet'} role={role} aria-modal="true" aria-labelledby={titleId} tabIndex={-1}>
         <div className="sb-sheet-head">
           {lead}
           <div className="sb-sheet-title">
             <h2 id={titleId}>{title}</h2>
             {note && <p>{note}</p>}
           </div>
+          {actions}
           {role === 'dialog' && (
             <button type="button" className="sb-icon-btn" aria-label={paddleStack.board.score.close} onClick={onClose}>
               <Icon name="close" />

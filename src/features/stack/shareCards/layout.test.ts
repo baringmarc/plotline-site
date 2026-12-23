@@ -8,6 +8,10 @@
 // `resizeCard(layout, size, scale)`, `resetCard(layout, size)`, `setLook`, `setFont`, `showPart(layout, part, show)`
 // return a new layout and never mutate; one with no effect gives back the same layout. The W–L, the logo and the link
 // aren't parts: they always show. What `spots` holds is up to the code; the tests read positions with `cardBox`.
+//
+// T10.7b (the card studio) adds a fourth layout, `sticker` (parts name, results, winRate; it can't be moved), and keeps
+// the box where the person left it: "It is fitted onto the card only when it's shown (`cardBox`), moved, resized or
+// drawn, for the parts showing then."
 import { describe, expect, it } from 'vitest'
 import { CARD_SIZES, type CardSize } from './cardData'
 import { CARD_FONT_IDS } from './cardFonts'
@@ -53,8 +57,8 @@ function expectOnCard(l: CardLayout, size: CardSize, what: string) {
 const copyOf = (l: CardLayout) => JSON.parse(JSON.stringify(l)) as CardLayout
 
 describe('the card’s layouts and parts (T10.7a)', () => {
-  it('has Big score, Tiles and Strip; Compact and List are gone', () => {
-    expect([...CARD_LOOKS]).toEqual(['big', 'tiles', 'strip'])
+  it('has Big score, Tiles, Strip and Sticker (T10.7b); Compact and List are gone', () => {
+    expect([...CARD_LOOKS]).toEqual(['big', 'tiles', 'strip', 'sticker'])
   })
 
   it('starts as Big score in Stadium with everything shown', () => {
@@ -75,6 +79,10 @@ describe('the card’s layouts and parts (T10.7a)', () => {
     expect([...LOOK_PARTS.big].sort()).toEqual([...CARD_PARTS].sort())
     expect([...LOOK_PARTS.tiles].sort()).toEqual([...CARD_PARTS].sort())
     expect([...LOOK_PARTS.strip].sort()).toEqual(['name', 'results', 'title'])
+  })
+
+  it('Sticker has the name, the last games and the win rate (T10.7b)', () => {
+    expect([...LOOK_PARTS.sticker].sort()).toEqual(['name', 'results', 'winRate'])
   })
 
   it('has no opacity any more', async () => {
@@ -128,6 +136,17 @@ describe('setLook and setFont (T10.7a)', () => {
 describe('cardBox: where the card stands (T10.7a)', () => {
   it('is null for Big score, which is fixed in place', () => {
     for (const size of SIZES) expect(cardBox(defaultLayout(), size)).toBeNull()
+  })
+
+  it('is null for a Sticker, which is moved in Instagram, not here (T10.7b)', () => {
+    const sticker = picked('sticker')
+    expect(sticker.look).toBe('sticker')
+    for (const size of SIZES) {
+      expect(cardBox(sticker, size)).toBeNull()
+      expect(moveCard(sticker, size, 40, 40)).toBe(sticker)
+      expect(resizeCard(sticker, size, 0.6)).toBe(sticker)
+      expect(resetCard(sticker, size)).toBe(sticker)
+    }
   })
 
   it.each(CASES)('%s starts on the %s card, whole', (look, size) => {
@@ -215,6 +234,49 @@ describe('resetCard (T10.7a)', () => {
     expect(cardBox(back, size)).toEqual(cardBox(picked(look), size))
     expect(cardBox(back, other), 'the other size stays').toEqual(cardBox(l, other))
     expect(back).toMatchObject({ look, font: 'marker', hidden: ['title'] })
+  })
+})
+
+// T10.7a's review, settled in T10.7b's Plan: "leaving a part out and bringing it back doesn't move the box".
+describe.each(SIZES)('the box stays where it was left, whatever shows (T10.7b), %s', (size) => {
+  const { height } = CARD_SIZES[size]
+  const expectBox = (l: CardLayout, at: { x: number; y: number; w: number; h: number }, what: string) => {
+    const b = box(l, size)
+    for (const k of ['x', 'y', 'w', 'h'] as const) expect(b[k], `${what}: ${k}`).toBeCloseTo(at[k], 3)
+  }
+  /** Without the name the panel is shorter; left on the bottom edge like that. */
+  const atEdge = moveCard(showPart(picked('tiles'), 'name', false), size, 0, 5000)
+  const taller = showPart(atEdge, 'name', true)
+
+  it('a part brought back shows the box whole, and leaving it out again puts it back on the edge', () => {
+    const left = box(atEdge, size)
+    expect(left.y + left.h).toBeCloseTo(height, 3)
+    expectOnCard(taller, size, 'with the name')
+    expect(box(taller, size).h).toBeGreaterThan(left.h + 100)
+    expectBox(showPart(taller, 'name', false), left, 'without it again')
+  })
+
+  it('a part left out and brought back leaves the box where it was, in any order', () => {
+    const start = moveCard(resizeCard(picked('tiles'), size, 0.7), size, 30, 5000)
+    let l = start
+    for (const p of ['streak', 'name', 'winRate', 'results'] as const) l = showPart(l, p, false)
+    for (const p of ['winRate', 'results', 'streak', 'name'] as const) l = showPart(l, p, true)
+    expectBox(l, box(start, size), 'all back')
+  })
+
+  it('moves and resizes from where it is shown', () => {
+    const shown = box(taller, size)
+    expectBox(moveCard(taller, size, 0, -10), { ...shown, y: shown.y - 10 }, 'one step up')
+    expectBox(moveCard(taller, size, 0, 10), shown, 'no further down')
+    expectBox(resizeCard(taller, size, 0.5), { ...shown, w: shown.w / 2, h: shown.h / 2 }, 'half size')
+  })
+
+  it('moving it on one size leaves the other size’s place alone', () => {
+    const other: CardSize = size === 'story' ? 'post' : 'story'
+    const both = moveCard(atEdge, other, 0, 5000)
+    const moved = moveCard(showPart(both, 'name', true), size, 0, -30)
+    const back = box(showPart(moved, 'name', false), other)
+    expect(back.y + back.h).toBeCloseTo(CARD_SIZES[other].height, 3)
   })
 })
 

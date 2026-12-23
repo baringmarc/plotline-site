@@ -13,8 +13,8 @@ describe('paddleStack.share: the card fonts, layouts and backgrounds (T10.7a)', 
     expect(share().fontLabel.trim()).not.toBe('')
   })
 
-  it('names the three layouts, and Compact and List are gone', () => {
-    expect(share().layout.looks).toEqual({ big: 'Big score', tiles: 'Tiles', strip: 'Strip' })
+  it('names the three layouts and the Sticker (T10.7b), and Compact and List are gone', () => {
+    expect(share().layout.looks).toEqual({ big: 'Big score', tiles: 'Tiles', strip: 'Strip', sticker: 'Sticker' })
   })
 
   it('names the four backgrounds, and Sunset is gone', () => {

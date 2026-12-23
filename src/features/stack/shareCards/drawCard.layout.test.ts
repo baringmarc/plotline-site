@@ -20,7 +20,6 @@ import { CARD_SIZES, type CardSize, type PlayerCardData } from './cardData'
 import { CARD_FONT_IDS, CARD_FONTS } from './cardFonts'
 import { drawPlayerCard } from './drawCard'
 import {
-  CARD_LOOKS,
   CARD_PARTS,
   LOOK_PARTS,
   MAX_SCALE,
@@ -40,6 +39,9 @@ import {
 vi.mock('../fonts', async (importOriginal) => ({ ...(await importOriginal<typeof import('../fonts')>()), loadCardFonts: vi.fn(() => Promise.resolve()) }))
 
 const { share } = paddleStack
+
+/** The layouts that fill a story or a post. The Sticker (T10.7b) has a canvas of its own: drawCard.sticker.t107b.test.ts. */
+const LOOKS = ['big', 'tiles', 'strip'] as const
 
 // ---------- a canvas that remembers what was drawn where ----------
 
@@ -420,7 +422,7 @@ function expectClean(d: Drawing, layout: CardLayout, size: CardSize, what: strin
 
 describe('drawPlayerCard: each font, layout and size (T10.7a)', () => {
   for (const font of CARD_FONT_IDS) {
-    for (const look of CARD_LOOKS) {
+    for (const look of LOOKS) {
       for (const size of SIZES) {
         it(`${font}, ${look}, ${size}: nothing outside the card, no text over text, the W–L in the picked font`, async () => {
           const layout = setFont(picked(look), font)
@@ -461,7 +463,7 @@ describe('drawPlayerCard: each font, layout and size (T10.7a)', () => {
 
   it('draws the three layouts and the four fonts differently', async () => {
     const logs = new Set<string>()
-    for (const look of CARD_LOOKS) for (const font of CARD_FONT_IDS) logs.add((await draw('post', setFont(picked(look), font))).log.join('\n'))
+    for (const look of LOOKS) for (const font of CARD_FONT_IDS) logs.add((await draw('post', setFont(picked(look), font))).log.join('\n'))
     expect(logs.size).toBe(12)
   })
 })
@@ -480,7 +482,7 @@ const PART_TEXTS: Record<Exclude<CardPartId, 'results'>, string[]> = {
 const TEXT_PARTS = Object.keys(PART_TEXTS) as (keyof typeof PART_TEXTS)[]
 
 describe('drawPlayerCard: the parts (T10.7a)', () => {
-  for (const look of CARD_LOOKS) {
+  for (const look of LOOKS) {
     it(`${look}: draws its own parts and none of the others`, async () => {
       const d = await draw('story', picked(look))
       for (const part of TEXT_PARTS) {
@@ -516,7 +518,7 @@ describe('drawPlayerCard: the parts (T10.7a)', () => {
   }
 
   it('never says the place, or "plotline" as a word (T8.7c)', async () => {
-    for (const look of CARD_LOOKS) {
+    for (const look of LOOKS) {
       const d = await draw('story', picked(look))
       expect(has(d, 'of 14'), look).toBe(false)
       expect(all(d).some((t) => /^2nd\b/.test(t)), look).toBe(false)
@@ -538,7 +540,7 @@ describe('drawPlayerCard: the parts (T10.7a)', () => {
   })
 
   it('a session with no title has no line for it, nor the standings’ heading', async () => {
-    for (const look of CARD_LOOKS) {
+    for (const look of LOOKS) {
       const d = await draw('story', picked(look), NEW)
       expect(has(d, share.defaultTitle), look).toBe(false)
       once(d, share.footer)
@@ -557,7 +559,7 @@ describe('drawPlayerCard: the parts (T10.7a)', () => {
 // ---------- the last games ----------
 
 describe('drawPlayerCard: the row of dots (T10.7a)', () => {
-  for (const look of CARD_LOOKS) {
+  for (const look of LOOKS) {
     it(`${look}: a dot for each of the last games, inside the card and clear of the text`, async () => {
       for (const size of SIZES) {
         for (const results of [PLAIN.results, PLAIN.results.slice(0, 3)]) {
@@ -629,6 +631,15 @@ describe('drawPlayerCard: the row of dots (T10.7a)', () => {
 // ---------- moved and resized ----------
 
 describe('drawPlayerCard: Tiles and Strip where they were dragged (T10.7a)', () => {
+  it.each(SIZES)('a card left on the bottom edge of a %s, then made taller, is drawn whole, and goes back when it is short again (T10.7b)', async (size) => {
+    const left = moveCard(showPart(picked('tiles'), 'name', false), size, 0, 5000)
+    const taller = showPart(left, 'name', true)
+    const { y, h } = cardBox(taller, size)!
+    expect(y + h).toBeLessThanOrEqual(CARD_SIZES[size].height + 0.5)
+    expectClean(await draw(size, taller, LONG), taller, size, 'with the name')
+    expect((await draw(size, showPart(taller, 'name', false), LONG)).log).toEqual((await draw(size, left, LONG)).log)
+  })
+
   for (const look of ['tiles', 'strip'] as const) {
     for (const size of SIZES) {
       it(`${look}, ${size}: clean at its smallest and largest, in each corner and in each font`, async () => {
@@ -668,7 +679,7 @@ describe('drawPlayerCard: Tiles and Strip where they were dragged (T10.7a)', () 
 describe('drawPlayerCard: small text reads on every background (T10.7a: 4.5:1 or more)', () => {
   for (const { id } of BACKGROUNDS) {
     it(`${id}: on every layout and size`, async () => {
-      for (const look of CARD_LOOKS) {
+      for (const look of LOOKS) {
         for (const size of SIZES) {
           for (const data of [PLAIN, NEW]) expect(faint(await draw(size, picked(look), data, { kind: 'builtin', id })), `${look} ${size}`).toEqual([])
         }

@@ -1,5 +1,5 @@
 /**
- * Draws the share cards on a canvas: the player card (Big score, Tiles or Strip) and the standings card (the top three
+ * Draws the share cards on a canvas: the player card (Big score, Tiles, Strip or a sticker) and the standings card (the top three
  * as paddles, everyone else in rows), in the picked font (T10.7a), at story or post size, on a drawn court or the
  * organizer's photo under a shade. Small text is DM Sans. The Plotline logo is drawn as shapes, so no image is loaded:
  * making a card fetches only the fonts' stylesheet and files, once.
@@ -12,6 +12,7 @@ import {
   CARD_SIZES,
   GROUP_ROW_HEIGHT,
   GROUP_SPOTS,
+  STICKER_SIZE,
   type CardSize,
   type GroupCardData,
   type GroupCardRow,
@@ -123,11 +124,13 @@ async function loadFonts(font: CardFont, sample: string) {
   clearTimeout(timer)
 }
 
+export { STICKER_SIZE }
+
 // ---------- the canvas and its background ----------
 
-/** A canvas of the card's size with the background on it, once the fonts are in. Rejects without a 2D context. */
-async function start(opts: DrawOptions, font: CardFont, sample: string) {
-  const { width: W, height: H } = CARD_SIZES[opts.size]
+/** A canvas with the background on it, or a clear one for a sticker, once the fonts are in. Rejects without a 2D context. */
+async function start(opts: DrawOptions, font: CardFont, sample: string, clear = false) {
+  const { width: W, height: H } = clear ? STICKER_SIZE : CARD_SIZES[opts.size]
   const canvas = document.createElement('canvas')
   canvas.width = W
   canvas.height = H
@@ -136,6 +139,7 @@ async function start(opts: DrawOptions, font: CardFont, sample: string) {
   await loadFonts(font, sample)
   const theme = cardTheme(opts.background)
   ctx.textBaseline = 'alphabetic'
+  if (clear) return { canvas, ctx, theme, W, H }
   if (opts.background.kind === 'photo') photo(ctx, opts.background.image, opts.darkness, theme, W, H)
   else court(ctx, theme, W, H)
   return { canvas, ctx, theme, W, H }
@@ -312,10 +316,11 @@ const statsOf = (data: PlayerCardData, shown: Shown): { value: string; label: st
 export async function drawPlayerCard(data: PlayerCardData, opts: DrawOptions): Promise<Blob> {
   const layout = fitLayout(opts.layout ?? defaultLayout())
   const font = CARD_FONTS[layout.font]
-  const { canvas, ctx, theme, W, H } = await start(opts, font, `${data.name}${data.title}0123456789–+−%`)
+  const { canvas, ctx, theme, W, H } = await start(opts, font, `${data.name}${data.title}0123456789–+−%`, layout.look === 'sticker')
   const shown: Shown = (part) => partShown(layout, part, { hasTitle: data.title !== '' })
   const rect = cardBox(layout, opts.size)
-  if (!rect) bigScore(ctx, data, opts.size, font, shown, theme, W, H)
+  if (layout.look === 'sticker') sticker(ctx, data, font, shown, theme)
+  else if (!rect) bigScore(ctx, data, opts.size, font, shown, theme, W, H)
   else {
     ctx.save()
     ctx.translate(rect.x, rect.y)
@@ -451,6 +456,48 @@ function strip(ctx: Ctx, data: PlayerCardData, font: CardFont, shown: Shown, the
   logo(ctx, padX, y, STRIP.foot)
   line(ctx, data.footer, sans(500), 36, { x: at.w - padX, y: base, width: w, align: 'right', colour: theme.small })
   if (shown('title')) line(ctx, data.title, sans(500), 36, { x: padX + 90, y: base, width: w - 90 - linkW - 36, colour: theme.small, min: 30 })
+}
+
+// ---------- the sticker ----------
+
+/** The card alone, tilted, on a clear background, to lay over a photo in another app (T10.7b). */
+function sticker(ctx: Ctx, data: PlayerCardData, font: CardFont, shown: Shown, theme: CardTheme) {
+  const w = 900
+  const pad = 72
+  const inner = w - 2 * pad
+  const named = shown('name')
+  const wins = shown('winRate') && data.winRate !== null ? share.winsPercent(data.winRate) : ''
+  const row = shown('results') || wins !== ''
+  const h = 66 + (named ? 120 : 0) + 270 + (row ? 100 : 0) + 42 + 66 + 60
+  ctx.translate(STICKER_SIZE.width / 2, STICKER_SIZE.height / 2)
+  ctx.rotate((-4 * Math.PI) / 180)
+  ctx.translate(-w / 2, -h / 2)
+  ctx.fillStyle = theme.bg
+  box(ctx, 0, 0, w, h, 90)
+  ctx.fill()
+
+  let y = 66
+  if (named) {
+    line(ctx, data.name, font, font.name * 0.65 * U, { x: pad, y: y + 84, width: inner, colour: theme.text, min: 48 })
+    y += 120
+  }
+  // Centred in its row, so every font sits the same distance from the name and the dots.
+  const hero = fitSize(ctx, data.record, font, Math.min(font.hero * 0.53 * U, 252 / font.cap), inner, 60)
+  line(ctx, data.record, font, hero, { x: pad - 6, y: y + 135 + (hero * font.cap) / 2, width: inner, colour: theme.accent })
+  y += 270
+  if (row) {
+    const mid = y + 58
+    const winsW = wins ? widthOf(ctx, wins, sans(700), 45) : 0
+    if (shown('results')) {
+      if (data.results.length === 0) line(ctx, share.noResults, sans(700), 42, { x: pad, y: mid + 15, width: inner - winsW - 24, colour: theme.small, min: 30 })
+      else dots(ctx, data.results, pad, mid, Math.min(42, (inner - winsW - 36) / (1.4 * data.results.length)), theme.text)
+    }
+    if (wins) line(ctx, wins, sans(700), 45, { x: w - pad, y: mid + 16, width: inner, align: 'right', colour: theme.text })
+    y += 100
+  }
+  y += 42
+  logo(ctx, pad, y, 66)
+  line(ctx, data.footer, sans(500), 39, { x: pad + 90, y: y + 47, width: inner - 90, colour: theme.small, min: 30 })
 }
 
 // ---------- the standings card ----------

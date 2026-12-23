@@ -377,8 +377,6 @@ export const paddleStack = {
     button: "Share standings",
     /** The image's heading when the session has no title. */
     defaultTitle: "Open play standings",
-    record: "W–L",
-    diff: "+/−",
     /** The link on both share cards, bottom right (T8.7c). */
     footer: "plotline.fit/paddle-stack",
     failed: "Couldn’t make the image. Try again.",
@@ -387,10 +385,11 @@ export const paddleStack = {
     dialogTitle: "Share a card",
     previewAlt: "Preview of the card",
     /** Each image's preview when the standings take more than one (T9.1). */
+    pagesLabel: (n: number) => `The ${n} images, side by side`,
     pageAlt: (n: number, of: number) => `Preview of image ${n} of ${of}`,
     sizeLabel: "Size",
     sizes: { story: "Story", post: "Post" },
-    backgroundLabel: "Background",
+    backgroundLabel: "Court",
     /** The drawn courts' names, by id (colours in shareCards/backgrounds.ts). */
     backgrounds: {
       clay: "Clay",
@@ -398,7 +397,11 @@ export const paddleStack = {
       sage: "Sage",
       sand: "Sand",
     },
+    /** The studio's tabs (T10.7b). */
+    tabs: { font: "Font", court: "Court", layout: "Layout", show: "Show" },
     fontLabel: "Font",
+    /** A score drawn in each font on its tile. */
+    fontSample: "11–7",
     /** The cards' typefaces, named by feel (T10.7a; files in shareCards/cardFonts.ts). */
     fonts: {
       stadium: "Stadium",
@@ -406,12 +409,13 @@ export const paddleStack = {
       speed: "Speed",
       marker: "Marker",
     },
-    photoLabel: "Use your own photo",
+    photoLabel: "Your own photo",
     photoNote: "Your photo stays on this device.",
     photoChoice: "Your photo",
+    photoChange: "Change photo",
     darknessLabel: "Darken the photo",
+    saveButton: "Save",
     shareButton: "Share",
-    close: "Close",
     drawing: "Making the card…",
     /** Inside Messenger, Facebook or Instagram, whose browser blocks downloads and sharing (T8.7). */
     inAppNote:
@@ -426,6 +430,7 @@ export const paddleStack = {
     results: "Wins and losses",
     lastGames: "Last games",
     noResults: "No games yet",
+    winsPercent: (n: number) => `${n}% wins`,
     lastResults: (n: number) => `Last ${n} games`,
     /** Under a podium paddle's W–L. */
     place: (n: number) => ordinal(n),
@@ -436,7 +441,13 @@ export const paddleStack = {
       hint: "Drag the card in the preview to move it.",
       size: "Card size",
       lookLabel: "Layout",
-      looks: { big: "Big score", tiles: "Tiles", strip: "Strip" },
+      looks: {
+        big: "Big score",
+        tiles: "Tiles",
+        strip: "Strip",
+        sticker: "Sticker",
+      },
+      stickerHint: "A clear background, to put over a photo in your story.",
       /** The picked box in the preview: arrow keys move it. */
       move: "Move the card",
       showLabel: "Show",

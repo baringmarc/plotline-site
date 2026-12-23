@@ -3,22 +3,28 @@
 // "Goes: the Compact and List looks, the Sunset background and the card background slider." So the tests of the looks,
 // the panel's opacity slider, the item buttons and the ✕ and Removed chips went, each replaced by the new control.
 //
+// T10.7b (the card studio) put the controls in tabs and added a fourth layout, the Sticker (its own tests are in
+// ShareCardDialog.studio.t107b.test.tsx). The box over the preview shows "once the picture showing is the picked layout
+// and size". "The font, layout and hidden parts are remembered on the device."
+//
 // Contract (the plan's names; ./drawCard mocked, ./layout real):
-// - radios in the group `share.fontLabel`, named `share.fonts[id]`, on the standings card too;
-// - radios in the group `share.layout.lookLabel`, named `share.layout.looks[look]`;
-// - checkboxes in the group `share.layout.showLabel`, named `share.layout.parts[part]`, one per part of the layout;
+// - tab `share.tabs.font`: radios in the group `share.fontLabel`, named `share.fonts[id]`, on the standings card too;
+// - tab `share.tabs.layout`: radios in the group `share.layout.lookLabel`, named `share.layout.looks[look]`; for Tiles and
+//   Strip a slider `share.layout.size` and a button `share.layout.reset`;
+// - tab `share.tabs.show`: checkboxes in the group `share.layout.showLabel`, named `share.layout.parts[part]`, one per part
+//   of the layout;
 // - for Tiles and Strip only: a button `share.layout.move` over the card's box in the preview (drag it, or arrow keys,
-//   10 card pixels, 40 with Shift), a slider `share.layout.size` and a button `share.layout.reset`;
+//   10 card pixels, 40 with Shift), whichever tab is open;
 // - one layout for both sizes, loaded with `loadCardLayout()`, saved with `saveCardLayout(layout)` after each change; every
 //   `drawPlayerCard` gets it as `opts.layout`, and `drawGroupCard` its font as `opts.font`.
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { paddleStack } from '../../../config/site'
 import { createSession, fillCourts, recordScore } from '../engine'
-import { shareOrDownload } from '../shareImage'
+import { shareOrDownloadMany } from '../shareImage'
 import type { Session } from '../types'
-import type { CardSize } from './cardData'
+import { CARD_SIZES, type CardSize } from './cardData'
 import { CARD_FONT_IDS } from './cardFonts'
 import { drawGroupCard, drawPlayerCard } from './drawCard'
 import {
@@ -51,7 +57,7 @@ vi.mock('./drawCard', () => ({
 
 vi.mock('../shareImage', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../shareImage')>()
-  return { ...actual, shareOrDownload: vi.fn(() => Promise.resolve('shared' as const)) }
+  return { ...actual, saveImages: vi.fn(), shareOrDownloadMany: vi.fn(() => Promise.resolve('shared' as const)) }
 })
 
 const { share } = paddleStack
@@ -73,7 +79,7 @@ class MemoryStorage {
 }
 
 function played(title = 'Saturday open play'): Session {
-  let s = fillCourts(createSession({ format: 'fair', courts: 1, names: ['Andrew', 'Maria', 'Juan', 'Jose', 'Ana', 'Ben'], title }))
+  let s = fillCourts(createSession({ format: 'fair', courts: 1, names: ['Maximo Wenceslao Mañalac', 'Maria Clara de los Santos', 'Juan', 'Jose', 'Ana', 'Ben'], title }))
   for (const [a, b] of [
     [11, 5],
     [7, 11],
@@ -84,7 +90,10 @@ function played(title = 'Saturday open play'): Session {
   return s
 }
 
+type User = ReturnType<typeof userEvent.setup>
 const dialog = () => within(screen.getByRole('dialog', { name: share.dialogTitle }))
+/** Opens one of the studio's tabs; the controls below are found only in the open one. */
+const openTab = (user: User, tab: 'font' | 'court' | 'layout' | 'show') => user.click(dialog().getByRole('tab', { name: share.tabs[tab] }))
 const radio = (group: string, name: string) => within(dialog().getByRole('radiogroup', { name: group })).getByRole('radio', { name })
 const partBox = (part: CardPartId) => within(dialog().getByRole('group', { name: L.showLabel })).queryByRole('checkbox', { name: L.parts[part] })
 const moveButton = () => dialog().getByRole('button', { name: L.move })
@@ -95,12 +104,20 @@ const lastDraw = () => vi.mocked(drawPlayerCard).mock.calls.at(-1)?.[1]
 const lastLayout = () => lastDraw()?.layout as CardLayout
 const drawnWith = (check: (l: CardLayout) => void) => waitFor(() => check(lastLayout()))
 const drawnBox = (l: CardLayout, size: CardSize = 'story') => waitFor(() => expect(cardBox(lastLayout(), size)).toEqual(cardBox(l, size)))
+/** The box as it stands over the preview, in card pixels. */
+function boxOnScreen(size: CardSize = 'story') {
+  const { left, top, width, height } = moveButton().style
+  const of = (v: string, all: number) => (Number.parseFloat(v) / 100) * all
+  const { width: W, height: H } = CARD_SIZES[size]
+  return { x: of(left, W), y: of(top, H), w: of(width, W), h: of(height, H) }
+}
 
+/** The studio with its first card drawn. */
 async function openPlayer(s = played(), start?: CardLayout) {
   if (start) saveCardLayout(start)
   const user = userEvent.setup()
   render(<ShareCardDialog session={s} playerId={s.players[0].id} onClose={() => {}} />)
-  await waitFor(() => expect(lastLayout()).toBeDefined())
+  await dialog().findByRole('img', { name: share.previewAlt })
   return user
 }
 
@@ -123,7 +140,7 @@ beforeEach(() => {
   Object.defineProperty(Element.prototype, 'hasPointerCapture', { configurable: true, writable: true, value: vi.fn(() => false) })
   vi.mocked(drawPlayerCard).mockImplementation(() => Promise.resolve(mocks.blob))
   vi.mocked(drawGroupCard).mockImplementation(() => Promise.resolve(mocks.blob))
-  vi.mocked(shareOrDownload).mockImplementation(() => Promise.resolve('shared'))
+  vi.mocked(shareOrDownloadMany).mockImplementation(() => Promise.resolve('shared'))
 })
 afterEach(() => {
   vi.clearAllMocks()
@@ -133,11 +150,12 @@ afterEach(() => {
 
 describe('ShareCardDialog: the player card’s font and layout (T10.7a)', () => {
   it('opens as Big score in Stadium, with nothing to move, size or reset', async () => {
-    await openPlayer()
+    const user = await openPlayer()
     expect(lastLayout()).toEqual(defaultLayout())
     expect(radio(share.fontLabel, share.fonts.stadium)).toBeChecked()
-    expect(radio(L.lookLabel, L.looks.big)).toBeChecked()
     expect(dialog().queryByRole('button', { name: L.move })).toBeNull()
+    await openTab(user, 'layout')
+    expect(radio(L.lookLabel, L.looks.big)).toBeChecked()
     expect(dialog().queryByRole('slider')).toBeNull()
     expect(dialog().queryByRole('button', { name: L.reset })).toBeNull()
   })
@@ -152,22 +170,26 @@ describe('ShareCardDialog: the player card’s font and layout (T10.7a)', () => 
     }
   })
 
-  it('offers the three layouts and redraws with the one picked', async () => {
+  it('offers the four layouts and redraws with the one picked; only Tiles and Strip have a box, a size and a reset', async () => {
     const user = await openPlayer()
-    expect(within(dialog().getByRole('radiogroup', { name: L.lookLabel })).getAllByRole('radio')).toHaveLength(3)
-    for (const look of ['tiles', 'strip', 'big'] as const) {
+    await openTab(user, 'layout')
+    expect(within(dialog().getByRole('radiogroup', { name: L.lookLabel })).getAllByRole('radio')).toHaveLength(4)
+    for (const look of ['tiles', 'strip', 'sticker', 'big'] as const) {
       await user.click(radio(L.lookLabel, L.looks[look]))
       expect(radio(L.lookLabel, L.looks[look])).toBeChecked()
       await drawnWith((l) => expect(l.look).toBe(look))
-      expect(dialog().queryAllByRole('button', { name: L.move }), look).toHaveLength(look === 'big' ? 0 : 1)
-      expect(dialog().queryAllByRole('button', { name: L.reset }), look).toHaveLength(look === 'big' ? 0 : 1)
+      const n = look === 'tiles' || look === 'strip' ? 1 : 0
+      await waitFor(() => expect(dialog().queryAllByRole('button', { name: L.move }), look).toHaveLength(n))
+      expect(dialog().queryAllByRole('button', { name: L.reset }), look).toHaveLength(n)
+      expect(dialog().queryAllByRole('slider', { name: L.size }), look).toHaveLength(n)
     }
   })
 })
 
 describe('ShareCardDialog: what the card shows (T10.7a)', () => {
   it.each(CARD_LOOKS)('%s has a ticked box for each of its parts, and none for the W–L, the logo or the link', async (look) => {
-    await openPlayer(played(), setLook(defaultLayout(), look))
+    const user = await openPlayer(played(), setLook(defaultLayout(), look))
+    await openTab(user, 'show')
     const boxes = within(dialog().getByRole('group', { name: L.showLabel })).getAllByRole('checkbox')
     expect(boxes).toHaveLength(LOOK_PARTS[look].length)
     for (const part of LOOK_PARTS[look]) expect(partBox(part), part).toBeChecked()
@@ -175,6 +197,7 @@ describe('ShareCardDialog: what the card shows (T10.7a)', () => {
 
   it('unticking a part redraws without it, ticking brings it back', async () => {
     const user = await openPlayer()
+    await openTab(user, 'show')
     await user.click(partBox('winRate')!)
     await drawnWith((l) => expect(l.hidden).toEqual(['winRate']))
     expect(partBox('winRate')).not.toBeChecked()
@@ -185,7 +208,8 @@ describe('ShareCardDialog: what the card shows (T10.7a)', () => {
   })
 
   it('a session with no title has no box for it', async () => {
-    await openPlayer(played(''))
+    const user = await openPlayer(played(''))
+    await openTab(user, 'show')
     expect(partBox('title')).toBeNull()
     expect(partBox('date')).toBeChecked()
   })
@@ -223,11 +247,44 @@ describe('ShareCardDialog: moving and sizing Tiles and Strip (T10.7a)', () => {
     await user.keyboard('{ArrowRight}{Shift>}{ArrowLeft}{/Shift}')
     now = moveCard(moveCard(now, 'story', 10, 0), 'story', -40, 0)
     await drawnBox(now)
+    // The arrows moved the box, not the tabs.
+    expect(dialog().getByRole('tab', { name: share.tabs.font })).toHaveAttribute('aria-selected', 'true')
+    expect(moveButton(), 'still there to press again after a redraw').toHaveFocus()
+  })
+
+  it('shows the box only once the picture is the picked layout and size (T10.7b)', async () => {
+    const user = await openPlayer()
+    await openTab(user, 'layout')
+    // Drawn only when the test says so.
+    let done: (b: Blob) => void = () => {}
+    const slow = () => new Promise<Blob>((resolve) => (done = resolve))
+    const finish = () => act(async () => done(new Blob(['next'], { type: 'image/png' })))
+    vi.mocked(drawPlayerCard).mockImplementation(slow)
+
+    await user.click(radio(L.lookLabel, L.looks.tiles))
+    await drawnWith((l) => expect(l.look).toBe('tiles'))
+    expect(dialog().getByRole('img', { name: share.previewAlt }), 'Big score until then').toBeInTheDocument()
+    expect(dialog().queryByRole('button', { name: L.move }), 'no box over Big score').toBeNull()
+    await finish()
+    expect(await dialog().findByRole('button', { name: L.move })).toBeInTheDocument()
+
+    await user.click(radio(share.sizeLabel, share.sizes.post))
+    await waitFor(() => expect(lastDraw()!.size).toBe('post'))
+    expect(dialog().queryByRole('button', { name: L.move }), 'no post box over a story').toBeNull()
+    await finish()
+    expect(await dialog().findByRole('button', { name: L.move })).toBeInTheDocument()
+
+    // Moving it is another picture of the same layout and size, so the box stays under the finger.
+    moveButton().focus()
+    await user.keyboard('{ArrowUp}')
+    await waitFor(() => expect(cardBox(lastLayout(), 'post')!.y).toBeCloseTo(cardBox(setLook(defaultLayout(), 'tiles'), 'post')!.y - 10, 3))
+    expect(moveButton()).toHaveFocus()
   })
 
   it.each(['tiles', 'strip'] as const)('sizes %s with the slider, between its smallest and its largest', async (look) => {
     const start = setLook(defaultLayout(), look)
-    await openPlayer(played(), start)
+    const user = await openPlayer(played(), start)
+    await openTab(user, 'layout')
     expect(Number(slider().min)).toBe(MIN_SCALE)
     expect(Number(slider().max)).toBe(MAX_SCALE[look])
     expect(Number(slider().value)).toBe(1)
@@ -239,11 +296,28 @@ describe('ShareCardDialog: moving and sizing Tiles and Strip (T10.7a)', () => {
   it('Reset puts the card back where it starts, on this size only, and keeps the font and what’s hidden', async () => {
     const start = showPart(setFont(moveCard(moveCard(small('tiles'), 'story', 90, 90), 'post', 90, 90), 'marker'), 'date', false)
     const user = await openPlayer(played(), start)
+    await openTab(user, 'layout')
     await user.click(dialog().getByRole('button', { name: L.reset }))
     await drawnBox(setLook(defaultLayout(), 'tiles'))
     expect(lastLayout()).toMatchObject({ look: 'tiles', font: 'marker', hidden: ['date'] })
     await waitFor(() => expect(cardBox(loadCardLayout(), 'story')).toEqual(cardBox(setLook(defaultLayout(), 'tiles'), 'story')))
     expect(cardBox(loadCardLayout(), 'post')).toEqual(cardBox(start, 'post'))
+  })
+
+  it('leaving a part out and bringing it back doesn’t move the box, nor does a part that made it taller (T10.7b)', async () => {
+    const left = moveCard(showPart(setLook(defaultLayout(), 'tiles'), 'name', false), 'story', 0, 5000)
+    const user = await openPlayer(played(), left)
+    const before = boxOnScreen()
+    expect(before.y + before.h, 'on the bottom edge').toBeCloseTo(1920, 1)
+    await openTab(user, 'show')
+    await user.click(partBox('name')!)
+    const taller = boxOnScreen()
+    expect(taller.h).toBeGreaterThan(before.h + 100)
+    expect(taller.y + taller.h, 'whole on the card').toBeLessThanOrEqual(1920.5)
+    await user.click(partBox('name')!)
+    const after = boxOnScreen()
+    for (const k of ['x', 'y', 'w', 'h'] as const) expect(after[k], k).toBeCloseTo(before[k], 1)
+    await drawnBox(left)
   })
 })
 
@@ -253,7 +327,9 @@ describe('ShareCardDialog: the saved layout (T10.7a: one for both sizes)', () =>
     const user = await openPlayer(played(), saved)
     expect(lastLayout()).toEqual(saved)
     expect(radio(share.fontLabel, share.fonts.speed)).toBeChecked()
+    await openTab(user, 'layout')
     expect(radio(L.lookLabel, L.looks.strip)).toBeChecked()
+    await openTab(user, 'show')
     expect(partBox('name')).not.toBeChecked()
     await user.click(radio(share.sizeLabel, share.sizes.post))
     await waitFor(() => expect(lastDraw()!.size).toBe('post'))
@@ -261,6 +337,7 @@ describe('ShareCardDialog: the saved layout (T10.7a: one for both sizes)', () =>
   })
 
   it('opens a card arranged before this version: Default as Tiles, List as Big score', async () => {
+    const user = userEvent.setup()
     const old = (look: string) => JSON.stringify({ story: { items: { player: { x: 80, y: 600, scale: 0.9 } }, removedParts: ['streak'], opacity: 35, look } })
     for (const [look, now] of [
       ['default', 'tiles'],
@@ -271,6 +348,7 @@ describe('ShareCardDialog: the saved layout (T10.7a: one for both sizes)', () =>
       const s = played()
       const { unmount } = render(<ShareCardDialog session={s} playerId={s.players[0].id} onClose={() => {}} />)
       await drawnWith((l) => expect(l).toMatchObject({ look: now, hidden: ['streak'] }))
+      await openTab(user, 'layout')
       expect(radio(L.lookLabel, L.looks[now])).toBeChecked()
       unmount()
     }
@@ -279,8 +357,11 @@ describe('ShareCardDialog: the saved layout (T10.7a: one for both sizes)', () =>
   it('saves each choice, so the next card opens with it', async () => {
     const user = await openPlayer()
     await user.click(radio(share.fontLabel, share.fonts.wide))
+    await openTab(user, 'layout')
     await user.click(radio(L.lookLabel, L.looks.tiles))
+    await openTab(user, 'show')
     await user.click(partBox('title')!)
+    await openTab(user, 'layout')
     fireEvent.change(slider(), { target: { value: '0.8' } })
     await waitFor(() => expect(loadCardLayout()).toEqual(resizeCard(showPart(setLook(setFont(defaultLayout(), 'wide'), 'tiles'), 'title', false), 'story', 0.8)))
   })
@@ -293,7 +374,9 @@ describe('ShareCardDialog: the saved layout (T10.7a: one for both sizes)', () =>
     }
     const user = await openPlayer()
     expect(lastLayout()).toEqual(defaultLayout())
+    await openTab(user, 'layout')
     await user.click(radio(L.lookLabel, L.looks.tiles))
+    await openTab(user, 'show')
     await user.click(partBox('title')!)
     await drawnWith((l) => expect(l).toMatchObject({ look: 'tiles', hidden: ['title'] }))
     expect(dialog().queryByRole('alert')).toBeNull()
@@ -303,10 +386,12 @@ describe('ShareCardDialog: the saved layout (T10.7a: one for both sizes)', () =>
     const stripBlob = new Blob(['strip'], { type: 'image/png' })
     vi.mocked(drawPlayerCard).mockImplementation((_, o) => Promise.resolve(o.layout?.look === 'strip' ? stripBlob : mocks.blob))
     const user = await openPlayer()
+    await openTab(user, 'layout')
     await user.click(radio(L.lookLabel, L.looks.strip))
+    await waitFor(() => expect(dialog().getByRole('button', { name: share.shareButton })).toBeEnabled())
     await user.click(dialog().getByRole('button', { name: share.shareButton }))
-    await waitFor(() => expect(shareOrDownload).toHaveBeenCalledTimes(1))
-    expect(vi.mocked(shareOrDownload).mock.calls[0][0]).toBe(stripBlob)
+    await waitFor(() => expect(shareOrDownloadMany).toHaveBeenCalledTimes(1))
+    expect(vi.mocked(shareOrDownloadMany).mock.calls[0][0][0].blob).toBe(stripBlob)
   })
 })
 
@@ -314,21 +399,24 @@ describe('ShareCardDialog: the standings card (T10.7a)', () => {
   const openGroup = async () => {
     const user = userEvent.setup()
     render(<ShareCardDialog session={played()} onClose={() => {}} />)
-    await waitFor(() => expect(drawGroupCard).toHaveBeenCalled())
+    await dialog().findByRole('img', { name: share.previewAlt })
     return user
   }
   const lastFont = () => vi.mocked(drawGroupCard).mock.calls.at(-1)![1].font
 
-  it('has the fonts, and none of the player card’s layout controls', async () => {
+  it('has the tabs Font and Court only, and none of the player card’s layout controls (T10.7b)', async () => {
     const user = await openGroup()
+    expect(dialog().getAllByRole('tab').map((t) => t.textContent)).toEqual([share.tabs.font, share.tabs.court])
     expect(radio(share.fontLabel, share.fonts.stadium)).toBeChecked()
     expect(lastFont()).toBe('stadium')
     await user.click(radio(share.fontLabel, share.fonts.marker))
     await waitFor(() => expect(lastFont()).toBe('marker'))
-    expect(dialog().queryByRole('radiogroup', { name: L.lookLabel })).toBeNull()
-    expect(dialog().queryByRole('checkbox')).toBeNull()
-    expect(dialog().queryByRole('slider')).toBeNull()
-    for (const name of [L.move, L.reset]) expect(dialog().queryByRole('button', { name })).toBeNull()
+    for (const hidden of [false, true]) {
+      expect(dialog().queryByRole('radiogroup', { name: L.lookLabel, hidden })).toBeNull()
+      expect(dialog().queryByRole('checkbox', { hidden })).toBeNull()
+      expect(dialog().queryByRole('slider', { hidden })).toBeNull()
+      for (const name of [L.move, L.reset]) expect(dialog().queryByRole('button', { name, hidden })).toBeNull()
+    }
     expect(vi.mocked(drawGroupCard).mock.calls.at(-1)![1]).not.toHaveProperty('layout')
   })
 
@@ -339,5 +427,14 @@ describe('ShareCardDialog: the standings card (T10.7a)', () => {
     expect(lastFont()).toBe('speed')
     await user.click(radio(share.fontLabel, share.fonts.wide))
     await waitFor(() => expect(loadCardLayout()).toEqual(setFont(saved, 'wide')))
+  })
+
+  it('still comes in both sizes when a Sticker was the last player card (T10.7b)', async () => {
+    saveCardLayout(setLook(defaultLayout(), 'sticker'))
+    const user = await openGroup()
+    expect(radio(share.sizeLabel, share.sizes.story)).toBeChecked()
+    await user.click(radio(share.sizeLabel, share.sizes.post))
+    await waitFor(() => expect(vi.mocked(drawGroupCard).mock.calls.at(-1)![1].size).toBe('post'))
+    expect(loadCardLayout().look).toBe('sticker')
   })
 })

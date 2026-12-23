@@ -11,6 +11,8 @@ const PATHS = {
   swap: 'M4 8h14l-3-3M20 16H6l3 3',
   court: 'M4 6h16v12H4zM12 6v12',
   share: 'M12 15V3M8 7l4-4 4 4M5 12v8h14v-8',
+  save: 'M12 4v11M8 11l4 4 4-4M5 20h14',
+  photo: 'M3 6h18v13H3zM3 16l5-5 4 4 3-3 6 5M15 10h.01',
   pair: 'M5 9a3 3 0 106 0 3 3 0 10-6 0M13 9a3 3 0 106 0 3 3 0 10-6 0M3 19c0-3 2-5 5-5s4 1 4 2c0-1 1-2 4-2s5 2 5 5',
   pause: 'M9 6v12M15 6v12',
   next: 'M9 5l7 7-7 7',

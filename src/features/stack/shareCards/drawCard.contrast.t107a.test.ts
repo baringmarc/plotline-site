@@ -15,11 +15,14 @@ import { BACKGROUNDS, DEFAULT_DARKNESS, type CardBackground } from './background
 import { CARD_SIZES, groupPageCapacity, groupLayout, type CardSize, type GroupCardData, type GroupCardRow, type PlayerCardData } from './cardData'
 import { CARD_FONT_IDS, type CardFontId } from './cardFonts'
 import { drawGroupCard, drawPlayerCard } from './drawCard'
-import { CARD_LOOKS, defaultLayout, setLook, type CardLook } from './layout'
+import { defaultLayout, setLook, type CardLook } from './layout'
 
 vi.mock('../fonts', async (importOriginal) => ({ ...(await importOriginal<typeof import('../fonts')>()), loadCardFonts: vi.fn(() => Promise.resolve()) }))
 
 const { share } = paddleStack
+
+/** The layouts that fill a story or a post; the Sticker's contrast is in drawCard.sticker.t107b.test.ts (T10.7b). */
+const LOOKS = ['big', 'tiles', 'strip'] as const
 
 // ---------- a canvas that knows the colour under each point ----------
 
@@ -396,7 +399,7 @@ describe.each(GROUNDS)('small text at 4.5:1 or more over its whole height (T10.7
   })
 
   it.each(SIZES)('all the other small text on the player card, in every layout, %s', async (size) => {
-    for (const look of CARD_LOOKS) {
+    for (const look of LOOKS) {
       const small = (await drawPlayer(size, look, TITLES[0], background, darkness)).filter(isSmall)
       expect(small.length, look).toBeGreaterThan(1)
       expect(faint(small), look).toEqual([])

@@ -4,6 +4,8 @@
 // phone from the session rebuilt from the snapshot (`sessionFromSnapshot`) for the picked player.
 // `useLiveViewer` is mocked as in PlayerView.test.tsx; the real `ShareCardDialog` and card data are used, with
 // `../shareCards/drawCard` and `../shareImage` mocked as in StackPage.share.test.tsx.
+// T10.7b: "The organizer's page, the recap and players' Make my card all open the same studio", with all four tabs; the
+// card is shared through `shareOrDownloadMany`, and Close is the board's `Sheet`'s.
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
@@ -12,7 +14,7 @@ import { paddleStack } from '../../../config/site'
 import { createSession, fillCourts, recordScore } from '../engine'
 import { playerCardData } from '../shareCards/cardData'
 import { drawGroupCard, drawPlayerCard } from '../shareCards/drawCard'
-import { shareOrDownload } from '../shareImage'
+import { saveImages, shareOrDownloadMany } from '../shareImage'
 import type { Session } from '../types'
 import type { LiveStackView } from './api'
 import { PlayerView } from './PlayerView'
@@ -28,7 +30,7 @@ vi.mock('../shareCards/drawCard', () => ({
 
 vi.mock('../shareImage', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../shareImage')>()
-  return { ...actual, shareOrDownload: vi.fn(() => Promise.resolve('downloaded' as const)) }
+  return { ...actual, saveImages: vi.fn(), shareOrDownloadMany: vi.fn(() => Promise.resolve('downloaded' as const)) }
 })
 
 const useLiveViewer = vi.fn<(code: string) => ViewerState>()
@@ -106,7 +108,7 @@ beforeEach(() => {
   Object.defineProperty(URL, 'revokeObjectURL', { value: vi.fn(), configurable: true, writable: true })
   vi.mocked(drawPlayerCard).mockImplementation(() => Promise.resolve(mocks.blob))
   vi.mocked(drawGroupCard).mockImplementation(() => Promise.resolve(mocks.blob))
-  vi.mocked(shareOrDownload).mockImplementation(() => Promise.resolve('downloaded'))
+  vi.mocked(shareOrDownloadMany).mockImplementation(() => Promise.resolve('downloaded'))
 })
 afterEach(() => {
   vi.clearAllMocks()
@@ -167,7 +169,9 @@ describe('PlayerView: pick a name, the card is made from the snapshot (T6.5)', (
     expect(dialog).toBeInTheDocument()
     await waitFor(() => expect(drawPlayerCard).toHaveBeenCalled())
     expect(drawGroupCard).not.toHaveBeenCalled()
-    expect(shareOrDownload).not.toHaveBeenCalled()
+    expect(within(dialog).getAllByRole('tab').map((t) => t.textContent)).toEqual(['Font', 'Court', 'Layout', 'Show'])
+    expect(shareOrDownloadMany).not.toHaveBeenCalled()
+    expect(saveImages).not.toHaveBeenCalled()
     const [data] = vi.mocked(drawPlayerCard).mock.calls[0]
     expect(data).toEqual(playerCardData(fromSnapshot, idOf(fromSnapshot, 'Juan'), { date: new Date() }))
     expect(data.name).toBe('Juan')
@@ -179,9 +183,15 @@ describe('PlayerView: pick a name, the card is made from the snapshot (T6.5)', (
     renderAt()
     await makeCard(user, 'Ana')
     const dialog = screen.getByRole('dialog', { name: share.dialogTitle })
-    await waitFor(() => expect(drawPlayerCard).toHaveBeenCalled())
-    await user.click(within(dialog).getByRole('button', { name: share.shareButton }))
-    await waitFor(() => expect(shareOrDownload).toHaveBeenCalledWith(mocks.blob, share.playerFileName('Ana')))
+    const files = [{ blob: mocks.blob, fileName: share.playerFileName('Ana') }]
+    for (const [name, fn] of [
+      [share.shareButton, shareOrDownloadMany],
+      [share.saveButton, saveImages],
+    ] as const) {
+      await waitFor(() => expect(within(dialog).getByRole('button', { name })).toBeEnabled())
+      await user.click(within(dialog).getByRole('button', { name }))
+      await waitFor(() => expect(fn, name).toHaveBeenCalledWith(files))
+    }
   })
 
   it('Close in the dialog closes it and leaves the board', async () => {
@@ -190,7 +200,7 @@ describe('PlayerView: pick a name, the card is made from the snapshot (T6.5)', (
     renderAt()
     await makeCard(user, 'Cy')
     const dialog = screen.getByRole('dialog', { name: share.dialogTitle })
-    await user.click(within(dialog).getByRole('button', { name: share.close }))
+    await user.click(within(dialog).getByRole('button', { name: paddleStack.board.score.close }))
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     expect(screen.getByRole('region', { name: `${paddleStack.board.court} 1` })).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: paddleStack.viewer.fullStandings }))

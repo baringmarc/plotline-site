@@ -13,6 +13,8 @@ interface TabsProps<Id extends string> {
   onOpen: (id: Id) => void
   /** Room for every section at once: no tab bar, and none is hidden. */
   wide: boolean
+  /** The class names' start: the board's (`sb`) or the card studio's (`sc`, T10.7b). */
+  look?: 'sb' | 'sc'
 }
 
 /**
@@ -20,7 +22,7 @@ interface TabsProps<Id extends string> {
  * screen all of them. The sections stay the same elements either way, so turning a tablet keeps an open sheet and a
  * half-typed name.
  */
-export function Tabs<Id extends string>({ label, tabs, open, onOpen, wide }: TabsProps<Id>) {
+export function Tabs<Id extends string>({ label, tabs, open, onOpen, wide, look = 'sb' }: TabsProps<Id>) {
   const id = useId()
   const bar = useRef<HTMLDivElement>(null)
   const move = (e: KeyboardEvent) => {
@@ -32,9 +34,9 @@ export function Tabs<Id extends string>({ label, tabs, open, onOpen, wide }: Tab
     bar.current?.querySelectorAll<HTMLElement>('[role="tab"]')[to].focus()
   }
   return (
-    <div className={wide ? 'sb-wide' : 'sb-tabbed'}>
+    <div className={`${look}-${wide ? 'wide' : 'tabbed'}`}>
       {!wide && (
-        <div ref={bar} className="sb-tabs" role="tablist" aria-label={label} onKeyDown={move}>
+        <div ref={bar} className={`${look}-tabs`} role="tablist" aria-label={label} onKeyDown={move}>
           {tabs.map((t) => (
             <button
               key={t.id}
@@ -54,7 +56,7 @@ export function Tabs<Id extends string>({ label, tabs, open, onOpen, wide }: Tab
       {tabs.map((t) => (
         <div
           key={t.id}
-          className={`sb-panel sb-panel-${t.id}`}
+          className={look === 'sb' ? `sb-panel sb-panel-${t.id}` : 'sc-tab'}
           {...(!wide && { role: 'tabpanel', id: `${id}-${t.id}-panel`, 'aria-labelledby': `${id}-${t.id}`, hidden: t.id !== open })}
         >
           {t.panel}

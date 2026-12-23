@@ -1,14 +1,14 @@
 /**
- * How the player card is set out (T10.7a, SPEC §4 "Share cards"): the font, one of three layouts, which parts are
+ * How the player card is set out (T10.7a, SPEC §4 "Share cards"): the font, one of four layouts, which parts are
  * hidden, and where Tiles and Strip sit on each size. Big score fills the card and stays put; Tiles (a panel) and Strip
  * (a band for photos) can be moved and resized, and every change keeps them on the card. The W–L, the logo and the link
- * always show. Positions are the top-left of the box in card pixels (`CARD_SIZES[size]`). Pure, apart from the load and
+ * always show; Sticker (T10.7b) is the card alone on a clear background. Positions are the top-left of the box in card pixels (`CARD_SIZES[size]`). Pure, apart from the load and
  * save helpers at the bottom, which never throw.
  */
 import { DEFAULT_CARD_FONT, isCardFont, type CardFontId } from './cardFonts'
 import { CARD_SIZES, type CardSize } from './cardData'
 
-export const CARD_LOOKS = ['big', 'tiles', 'strip'] as const
+export const CARD_LOOKS = ['big', 'tiles', 'strip', 'sticker'] as const
 export type CardLook = (typeof CARD_LOOKS)[number]
 export const MOVABLE_LOOKS = ['tiles', 'strip'] as const satisfies readonly CardLook[]
 export type MovableLook = (typeof MOVABLE_LOOKS)[number]
@@ -22,6 +22,7 @@ export const LOOK_PARTS: Record<CardLook, readonly CardPartId[]> = {
   big: CARD_PARTS,
   tiles: CARD_PARTS,
   strip: ['name', 'results', 'title'],
+  sticker: ['name', 'results', 'winRate'],
 }
 
 export const MIN_SCALE = 0.5
@@ -66,7 +67,7 @@ const TILE_PARTS = ['winRate', 'streak', 'diff'] as const satisfies readonly Car
 
 const isLook = (v: unknown): v is CardLook => (CARD_LOOKS as readonly unknown[]).includes(v)
 const isPart = (v: unknown): v is CardPartId => (CARD_PARTS as readonly unknown[]).includes(v)
-export const isMovable = (look: CardLook): look is MovableLook => look !== 'big'
+export const isMovable = (look: CardLook): look is MovableLook => look === 'tiles' || look === 'strip'
 const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n))
 
 /** Whether the layout draws a part (a session without a title has none to draw). */
@@ -118,28 +119,35 @@ function fitSpot(l: CardLayout, look: MovableLook, size: CardSize, spot: CardSpo
   return { x: clamp(spot.x, 0, width - w * scale), y: clamp(spot.y, 0, height - h * scale), scale }
 }
 
-/** Every box pulled inside its card (used after each change, and on load). */
+/** Every box pulled inside its card, for the parts showing (drawCard.ts). */
 export function fitLayout(l: CardLayout): CardLayout {
   const spots = startSpots()
   for (const size of ['story', 'post'] as const) for (const look of MOVABLE_LOOKS) spots[size][look] = fitSpot(l, look, size, l.spots[size][look])
   return { ...l, hidden: [...l.hidden], spots }
 }
 
-/** The picked layout's box on the card, or null for Big score, which fills it. */
+/** The picked layout's box on the card, or null for Big score, which fills it, and Sticker, which has none around it. */
 export function cardBox(l: CardLayout, size: CardSize): Rect | null {
   if (!isMovable(l.look)) return null
-  const spot = l.spots[size][l.look]
+  const spot = fitSpot(l, l.look, size, l.spots[size][l.look])
   const { w, h } = boxSize(l, l.look, size)
   return { x: spot.x, y: spot.y, w: w * spot.scale, h: h * spot.scale }
 }
 
+/** The box's scale as it shows. */
+export const cardScale = (l: CardLayout, look: MovableLook, size: CardSize) => fitSpot(l, look, size, l.spots[size][look]).scale
+
+/**
+ * A change to the box, from where it shows to where it fits. The saved place is otherwise left as it is: it's fitted for
+ * the parts showing, so leaving one out and bringing it back doesn't move the box.
+ */
 function withSpot(l: CardLayout, size: CardSize, change: (s: CardSpot) => CardSpot): CardLayout {
   if (!isMovable(l.look)) return l
-  const spots = { ...l.spots, [size]: { ...l.spots[size], [l.look]: change(l.spots[size][l.look]) } }
-  return fitLayout({ ...l, spots })
+  const spot = fitSpot(l, l.look, size, change(fitSpot(l, l.look, size, l.spots[size][l.look])))
+  return { ...l, spots: { ...l.spots, [size]: { ...l.spots[size], [l.look]: spot } } }
 }
 
-/** Moves the box; Big score doesn't move. */
+/** Moves the box; Big score and Sticker don't move. */
 export const moveCard = (l: CardLayout, size: CardSize, dx: number, dy: number): CardLayout =>
   Number.isFinite(dx) && Number.isFinite(dy) ? withSpot(l, size, (s) => ({ ...s, x: s.x + dx, y: s.y + dy })) : l
 
@@ -156,7 +164,7 @@ export const setFont = (l: CardLayout, font: CardFontId): CardLayout => (isCardF
 /** Hides a part or brings it back. */
 export function showPart(l: CardLayout, part: CardPartId, show: boolean): CardLayout {
   if (!isPart(part) || show !== l.hidden.includes(part)) return l
-  return fitLayout({ ...l, hidden: show ? l.hidden.filter((p) => p !== part) : [...l.hidden, part] })
+  return { ...l, hidden: show ? l.hidden.filter((p) => p !== part) : [...l.hidden, part] }
 }
 
 // ---------- saved on the device ----------
@@ -195,7 +203,7 @@ function parseOld(all: Record<string, unknown>): CardLayout | null {
   layout.look = olds[0].look === 'default' ? 'tiles' : 'big'
   layout.hidden = olds[0].hidden
   for (const { size, look, card } of olds) if (look === 'default') layout.spots[size].tiles = card
-  return fitLayout(layout)
+  return layout
 }
 
 function parseLayout(v: unknown): CardLayout | null {
@@ -207,7 +215,7 @@ function parseLayout(v: unknown): CardLayout | null {
     const saved = isObject(v.spots) ? v.spots[size] : null
     for (const look of MOVABLE_LOOKS) layout.spots[size][look] = (isObject(saved) && parseSpot(saved[look])) || layout.spots[size][look]
   }
-  return fitLayout(layout)
+  return layout
 }
 
 /** The layout saved on this device, or the default. */

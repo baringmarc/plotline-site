@@ -15,6 +15,9 @@ export const CARD_SIZES: Record<CardSize, { width: number; height: number }> = {
   post: { width: 1080, height: 1350 },
 }
 
+/** The sticker's picture: the tilted card and nothing around it (T10.7b). */
+export const STICKER_SIZE = { width: 1000, height: 820 }
+
 /** The most games the row of dots shows. */
 export const MAX_RESULTS = 8
 
