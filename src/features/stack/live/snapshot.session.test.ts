@@ -50,7 +50,16 @@ describe('sessionFromSnapshot (T6.4)', () => {
     expect(out.format).toBe('fair')
     expect(out.courts).toBe(2)
     expect(out.line).toEqual(s.line)
-    expect(out.games).toEqual(s.games)
+    // Every field but T10.1's `order`, which the snapshot doesn't carry (SPEC §6, 2026-12-23).
+    expect(s.games.some((g) => g.order), 'a game here has an order to leave out').toBe(true)
+    expect(out.games).toEqual(
+      s.games.map((g) => {
+        const rest = { ...g }
+        delete rest.order
+        return rest
+      }),
+    )
+    expect(out.games.filter((g) => 'order' in g)).toEqual([])
     expect(out.players.map(({ id, name, status }) => ({ id, name, status }))).toEqual(
       s.players.map(({ id, name, status }) => ({ id, name, status })),
     )

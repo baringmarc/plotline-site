@@ -14,7 +14,7 @@ import {
   backInLine,
   createSession,
   fillCourts,
-  isRoundFormat,
+  picksByTurns,
   recordScore,
   removePlayer,
   skipGame,
@@ -237,8 +237,8 @@ function play(start: Session, games: number, opts: { events?: boolean; each?: (s
 // ---------- tests ----------
 
 describe('Round Robin is continuous (T8.4 plan gate)', () => {
-  it('isRoundFormat is false for Round Robin', () => {
-    expect(isRoundFormat('round-robin')).toBe(false)
+  it('picksByTurns is false for Round Robin: its schedule picks (T10.6c renamed it from isRoundFormat)', () => {
+    expect(picksByTurns('round-robin')).toBe(false)
   })
 })
 

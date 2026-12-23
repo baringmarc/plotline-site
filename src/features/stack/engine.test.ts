@@ -16,6 +16,7 @@ import {
 import type { Format, Game, Session } from './types'
 // T8.3: these tests run on the default session (doubles, no locks, no title); `serialize` writes version 3 (T8.9).
 // Singles, levels and the version 1 load are in engine.t83.test.ts; pair locks and versions 2–3 in engine.t89.test.ts.
+// T10.1 (user, 2026-12-23): four solos are split by the partner rule and go back in the order they stood in line.
 
 // ---------- helpers ----------
 
@@ -44,8 +45,22 @@ const onCourt = (s: Session, court: number) => {
 const playersOf = (g: Game) => [...g.teamA, ...g.teamB]
 /** A team as a plain list (T8.3: `Team` is one or two players). */
 const side = (t: readonly string[]): string[] => [...t]
-/** The order the four came on in Fair rotation: line positions 1, 2, 3, 4. */
-const cameOn = (g: Game) => [side(g.teamA)[0], side(g.teamB)[0], side(g.teamA)[1], side(g.teamB)[1]]
+/**
+ * SPEC "Fair rotation", the partner rule (T10.1; user, 2026-12-23): four solos, in line order, split the way whose
+ * partners have played together the fewest times (both teams summed; cancelled games don't count); ties go to 1 & 3
+ * against 2 & 4, then 1 & 4 against 2 & 3, then 1 & 2 against 3 & 4.
+ */
+function partnerSplit(games: Game[], [p1, p2, p3, p4]: string[]): [string[], string[]] {
+  const together = (a: string, b: string) =>
+    games.filter((g) => g.status !== 'cancelled' && [g.teamA, g.teamB].some((t) => (t as string[]).includes(a) && (t as string[]).includes(b))).length
+  const splits: [string[], string[]][] = [
+    [[p1, p3], [p2, p4]],
+    [[p1, p4], [p2, p3]],
+    [[p1, p2], [p3, p4]],
+  ]
+  const costs = splits.map(([a, b]) => together(a[0], a[1]) + together(b[0], b[1]))
+  return splits[costs.indexOf(Math.min(...costs))]
+}
 const pairKey = (...xs: string[]) => [...xs].sort().join('|')
 const teamsKey = (g: Game) => [pairKey(...g.teamA), pairKey(...g.teamB)].sort()
 
@@ -157,10 +172,10 @@ describe('addPlayers', () => {
     s = addPlayers(s, ['Eli'])
     s = recordScore(s, playing(s)[0].id, 11, 4)
     s = fillCourts(s)
-    // line was Eli, Ana, Ben, Cy, Dee → Eli & Ben against Ana & Cy
+    // line was Eli, Ana, Ben, Cy, Dee; Ana & Cy were partners already → Eli & Cy against Ana & Ben (T10.1)
     const g = onCourt(s, 1)
-    expect(g.teamA).toEqual(ids(s, 'Eli', 'Ben'))
-    expect(g.teamB).toEqual(ids(s, 'Ana', 'Cy'))
+    expect(g.teamA).toEqual(ids(s, 'Eli', 'Cy'))
+    expect(g.teamB).toEqual(ids(s, 'Ana', 'Ben'))
     expect(s.line).toEqual(ids(s, 'Dee'))
   })
 })
@@ -251,9 +266,9 @@ describe('recordScore and skipGame', () => {
     expect(g.status).toBe('skipped')
     expect(g.scoreA).toBeUndefined()
     expect(g.scoreB).toBeUndefined()
-    // line was Eli, then Ana, Ben, Cy, Dee went to the back
-    expect(onCourt(s, 1).teamA).toEqual(ids(s, 'Eli', 'Ben'))
-    expect(onCourt(s, 1).teamB).toEqual(ids(s, 'Ana', 'Cy'))
+    // line was Eli, then Ana, Ben, Cy, Dee went to the back; the skipped game counts, so Ana & Cy split up (T10.1)
+    expect(onCourt(s, 1).teamA).toEqual(ids(s, 'Eli', 'Cy'))
+    expect(onCourt(s, 1).teamB).toEqual(ids(s, 'Ana', 'Ben'))
     // skipped games count for nobody in the standings
     expect(standings(s).every((r) => r.games === 0 && r.wins === 0 && r.losses === 0)).toBe(true)
   })
@@ -349,7 +364,7 @@ describe('removePlayer', () => {
     expect(rows.find((r) => r.name === 'Ben')).toMatchObject({ losses: 1, games: 1 })
   })
 
-  it('in Americano the other three wait for the next round, which starts once the round is over', () => {
+  it('in Americano the other three wait while they are too few, then go on at once with whoever comes off (T10.6c)', () => {
     let s = fillCourts(createSession({ format: 'americano', courts: 2, names: names(8) }))
     expect(playing(s)).toHaveLength(2)
     const [g1, g2] = playing(s)
@@ -357,12 +372,14 @@ describe('removePlayer', () => {
     expect(s.games.find((g) => g.id === g1.id)!.status).toBe('cancelled')
     const others = playersOf(g1).slice(1)
     for (const pid of others) expect(s.players.find((p) => p.id === pid)!.status).toBe('waiting')
-    // the other court is still playing, so no new round yet
+    // three can't fill a court, so only the other one is playing
     expect(playing(fillCourts(s)).map((g) => g.id)).toEqual([g2.id])
     s = fillCourts(recordScore(s, g2.id, 11, 5))
     // 7 left → floor(7 / 4) = 1 court
     expect(playing(s)).toHaveLength(1)
     expect(playersOf(playing(s)[0])).not.toContain(g1.teamA[0])
+    // the cancelled game was no turn, so the three who waited are on
+    for (const pid of others) expect(playersOf(playing(s)[0])).toContain(pid)
     expectConsistent(s)
   })
 })
@@ -399,6 +416,8 @@ describe('Fair rotation', () => {
     const seen = new Map<string, number>()
     const note = () => playing(s).forEach((g) => seen.has(g.id) || seen.set(g.id, seen.size))
     note()
+    // The four of each game in the order they stood in line (T10.1: they go back in that order).
+    const stood = new Map(playing(s).map((g, k) => [g.id, s.players.slice(k * 4, k * 4 + 4).map((p) => p.id)]))
     for (let i = 0; i < 60; i++) {
       expect(playing(s)).toHaveLength(busy)
       expectConsistent(s)
@@ -407,14 +426,16 @@ describe('Fair rotation', () => {
 
       // finish the game that started first
       const g = [...playing(s)].sort((a, b) => seen.get(a.id)! - seen.get(b.id)!)[0]
-      const queue = [...s.line, ...cameOn(g)]
+      const queue = [...s.line, ...stood.get(g.id)!]
+      const [teamA, teamB] = partnerSplit(s.games, queue.slice(0, 4))
       const [a, b] = score(i)
       s = i % 5 === 4 ? skipGame(s, g.id) : recordScore(s, g.id, a, b)
       s = fillCourts(s)
       note()
       const next = onCourt(s, g.court)
-      expect(next.teamA).toEqual([queue[0], queue[2]])
-      expect(next.teamB).toEqual([queue[1], queue[3]])
+      stood.set(next.id, queue.slice(0, 4))
+      expect(next.teamA).toEqual(teamA)
+      expect(next.teamB).toEqual(teamB)
       expect(s.line).toEqual(queue.slice(4))
     }
   })
@@ -482,14 +503,17 @@ describe('Winners stay, split up', () => {
       const [a, b] = score(i)
       const winners = side(a > b ? g.teamA : g.teamB)
       const losers = side(a > b ? g.teamB : g.teamA)
+      const games0 = s.games
       s = fillCourts(recordScore(s, g.id, a, b))
       note()
       const next = onCourt(s, g.court)
       const run = winners.map((w) => (court.get(w) ?? 0) + 1)
       if (Math.max(...run) >= 2) {
         const queue = [...line0, ...losers, ...winners]
-        expect(next.teamA).toEqual([queue[0], queue[2]])
-        expect(next.teamB).toEqual([queue[1], queue[3]])
+        // the refill is teamed from the line by the partner rule (T10.1)
+        const [teamA, teamB] = partnerSplit(games0, queue.slice(0, 4))
+        expect(next.teamA).toEqual(teamA)
+        expect(next.teamB).toEqual(teamB)
         expect(s.line).toEqual(queue.slice(4))
         streaks.set(g.court, new Map())
       } else {
@@ -505,7 +529,7 @@ describe('Winners stay, split up', () => {
 // ---------- Americano ----------
 
 describe('Americano', () => {
-  it('4 players: a new partner every game for 3 rounds, then a repeat because it can’t be avoided', () => {
+  it('4 players: a new partner every game for 3 games, then a repeat because it can’t be avoided', () => {
     let s = createSession({ format: 'americano', courts: 1, names: names(4) })
     const pairings = new Set<string>()
     const partners = new Set<string>()
@@ -524,17 +548,22 @@ describe('Americano', () => {
     expect(playing(s)).toHaveLength(1)
   })
 
-  it('starts a new round only when no game is on any court', () => {
+  it('refills a court at once, while the other plays (T10.6c; it waited for every court before)', () => {
     let s = fillCourts(createSession({ format: 'americano', courts: 2, names: names(9) }))
     const [g1, g2] = playing(s)
+    const [sat] = s.line
     s = fillCourts(recordScore(s, g1.id, 11, 4))
-    expect(playing(s).map((g) => g.id)).toEqual([g2.id])
+    expect(playing(s)).toHaveLength(2)
+    expect(onCourt(s, 2)).toEqual(g2)
+    expect(onCourt(s, 1).id).not.toBe(g1.id)
+    expect(playersOf(onCourt(s, 1))).toContain(sat)
     s = fillCourts(skipGame(s, g2.id))
     expect(playing(s)).toHaveLength(2)
     expect(playing(s).map((g) => g.id)).not.toContain(g2.id)
+    expectConsistent(s)
   })
 
-  it('a round uses min(courts, floor(available / 4)) courts; players on time out are not available', () => {
+  it('courts free together: as many are filled as there are fours; players on time out are not available', () => {
     let s = fillCourts(createSession({ format: 'americano', courts: 3, names: names(9) }))
     expect(playing(s)).toHaveLength(2)
     for (const g of playing(s)) s = recordScore(s, g.id, 11, 2)
@@ -559,6 +588,7 @@ describe('Americano', () => {
       expect(rows.find((r) => r.playerId === pid)).toMatchObject({ wins: 0, losses: 1, games: 1, pointsFor: 7, pointsAgainst: 11 })
   })
 
+  // Every court ends before any refills here; courts that end one by one are in engine.t106c.test.ts.
   it.each(GRID)('%i players on %i courts: fewest turns play, and no repeat partner until it can’t be avoided', (n, courts) => {
     let s = createSession({ format: 'americano', courts, names: names(n) })
     const busy = Math.min(courts, Math.floor(n / 4))
@@ -708,8 +738,8 @@ describe('serialize and deserialize', () => {
     expect(deserialize(json)).toEqual(s)
   })
 
-  it('writes version 5 (T8.9; 4 since T9.3, 5 since T9.6)', () => {
-    expect(JSON.parse(serialize(played())).version).toBe(5)
+  it('writes version 6 (T8.9; 4 since T9.3, 5 since T9.6, 6 since T10.2)', () => {
+    expect(JSON.parse(serialize(played())).version).toBe(6)
   })
 
   it('a restored session carries on', () => {
@@ -721,7 +751,7 @@ describe('serialize and deserialize', () => {
     expect(nameOf(s, s.players[0].id)).toBe('Ana')
   })
 
-  it.each([6, 0, '4', null])('refuses version %s instead of guessing', (version) => {
+  it.each([7, 0, '4', null])('refuses version %s instead of guessing', (version) => {
     const obj = JSON.parse(serialize(played()))
     obj.version = version
     expect(deserialize(JSON.stringify(obj))).toBeNull()

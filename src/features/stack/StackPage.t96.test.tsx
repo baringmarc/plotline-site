@@ -6,10 +6,11 @@
 //
 // Plan names: in `StackPage.tsx` `Board`, a "Fixed match" button (`board.matchButton`) in Up next, only where
 // `matchesOffered(format)`; it opens `FixedMatchDialog` (dialog named `board.matchTitle`), whose `onCreate` adds the
-// match. Each waiting match is one `li.stack-line-match` entry in Up next, reading `board.matchEntry(a, b)` (each team
-// as "A & B"), with a "Cancel match" button (`board.matchCancel`, named `board.matchCancelLabel(a, b)`); its members
-// keep Time out and Remove (named as for any side: `${board.timeOut} <side>`, `${board.remove} <side>`); no
-// "Pair with…" for members. The picker labels are `board.matchPickLabel(board.matchTeamA | board.matchTeamB, n)`.
+// match. Each waiting match is one entry in Up next, reading `board.matchEntry(a, b)` (each team as "A & B"). Since
+// T10.3b its controls are behind `board.matchOptions(a, b)`: a dialog named by the entry, with "Cancel match"
+// (`board.matchCancel`) and a button per side, named by the side, which opens that side's own menu (`board.takeBreak`
+// and `board.leaves`; no `board.pair` for members). The picker labels are
+// `board.matchPickLabel(board.matchTeamA | board.matchTeamB, n)`.
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
@@ -60,6 +61,7 @@ function renderWith(session: Session) {
   )
 }
 
+type User = ReturnType<typeof userEvent.setup>
 const idOf = (s: Session, name: string) => s.players.find((p) => p.name === name)!.id
 const team = (s: Session, list: string[]) => list.map((n) => idOf(s, n)) as Team
 const nameList = (s: Session, list: readonly string[]) => list.map((id) => s.players.find((p) => p.id === id)!.name)
@@ -67,7 +69,25 @@ const statusOf = (s: Session, name: string) => s.players.find((p) => p.name === 
 const saved = () => loadStack()!.session
 const upNext = () => screen.getByRole('region', { name: board.upNext })
 const entries = () => within(upNext()).getAllByRole('listitem')
-const matchEntries = () => entries().filter((li) => li.classList.contains('stack-line-match'))
+/** The entries that are a fixed match: the ones with a match's Options (T10.3b). */
+const matchEntries = () =>
+  entries().filter((li) => within(li).queryAllByRole('button', { name: (n) => n.startsWith(board.playerOptions([''])) && n.includes(' vs ') }).length > 0)
+
+/** A waiting match's Options, open. */
+async function openMatch(user: User, a: string, b: string) {
+  await user.click(within(upNext()).getByRole('button', { name: board.matchOptions(a, b) }))
+  return within(screen.getByRole('dialog', { name: board.matchEntry(a, b) }))
+}
+/** A match's Options → this side: the side's own menu. */
+async function openMember(user: User, a: string, b: string, side: string) {
+  await user.click((await openMatch(user, a, b)).getByRole('button', { name: side }))
+  return within(screen.getByRole('dialog', { name: side }))
+}
+/** A side's Options in the line, open. */
+async function openPlayer(user: User, name: string) {
+  await user.click(within(upNext()).getByRole('button', { name: board.playerOptions([name]) }))
+  return within(screen.getByRole('dialog', { name }))
+}
 
 /** Fair rotation, 1 court, 12 players: Ana, Ben, Cy, Dee on court; Eli … Lu waiting. */
 const twelve = () => fillCourts(createSession({ format: 'fair', courts: 1, names: NAMES }))
@@ -87,10 +107,11 @@ describe('the fixed match board copy (T9.6)', () => {
     expect(entry).toContain('Eli & Fay')
     expect(entry).toContain('Ida & Jo')
     expect(entry.indexOf('Eli & Fay')).toBeLessThan(entry.indexOf('Ida & Jo'))
-    const cancel = board.matchCancelLabel('Eli & Fay', 'Ida & Jo')
-    expect(cancel).toContain('Eli & Fay')
-    expect(cancel).toContain('Ida & Jo')
-    expect(cancel).not.toBe(board.matchCancel)
+    const options = board.matchOptions('Eli & Fay', 'Ida & Jo')
+    expect(options).toBe('Options for Eli & Fay vs Ida & Jo')
+    expect(options).toContain('Eli & Fay')
+    expect(options).toContain('Ida & Jo')
+    expect(options).not.toBe(board.matchCancel)
   })
 })
 
@@ -170,45 +191,62 @@ describe('setting up a fixed match from the board', () => {
 // ---------- the entry in Up next ----------
 
 describe('a waiting match is one entry in Up next, at its place in line', () => {
-  it('Up next reads Gus, Hal, the match, Kai, Lu: one li.stack-line-match for the four members', () => {
+  it('Up next is Gus, Hal, the match, Kai, Lu: one entry for the four members, third in line', () => {
     renderWith(withMatch())
-    const list = entries()
-    expect(list).toHaveLength(5)
-    expect(list[0]).toHaveTextContent('Gus')
-    expect(list[1]).toHaveTextContent('Hal')
-    expect(list[2]).toHaveClass('stack-line-match')
-    expect(list[2]).toHaveTextContent(board.matchEntry('Eli & Fay', 'Ida & Jo'))
-    expect(list[3]).toHaveTextContent('Kai')
-    expect(list[4]).toHaveTextContent('Lu')
+    expect(entries()).toHaveLength(5)
     expect(matchEntries()).toHaveLength(1)
-  })
-
-  it('the entry has Cancel match, named for the match', () => {
-    renderWith(withMatch())
-    const cancel = within(matchEntries()[0]).getByRole('button', { name: board.matchCancelLabel('Eli & Fay', 'Ida & Jo') })
-    expect(cancel).toHaveTextContent(board.matchCancel)
-  })
-
-  it('each member keeps Time out and Remove; no Pair with… for members, while other solos keep it', () => {
-    renderWith(withMatch())
-    const entry = matchEntries()[0]
-    for (const name of ['Eli', 'Fay', 'Ida', 'Jo']) {
-      expect(within(entry).getByRole('button', { name: `${board.timeOut} ${name}` })).toBeInTheDocument()
-      expect(within(entry).getByRole('button', { name: `${board.remove} ${name}` })).toBeInTheDocument()
-      expect(screen.queryByRole('combobox', { name: board.pairWith(name) })).toBeNull()
+    expect(matchEntries()[0]).toHaveTextContent(board.matchEntry('Eli & Fay', 'Ida & Jo'))
+    // Each entry says its place (T10.3b); Kai and Lu go on before the match, so they may be listed above it.
+    const placeOf = (li: HTMLElement) => Number(li.textContent!.match(/\d+/)?.[0])
+    expect(placeOf(matchEntries()[0])).toBe(3)
+    for (const [place, name] of [[1, 'Gus'], [2, 'Hal'], [4, 'Kai'], [5, 'Lu']] as const) {
+      const entry = entries().find((li) => within(li).queryByRole('button', { name: board.playerOptions([name]) }))
+      expect(entry, name).toHaveTextContent(name)
+      expect(placeOf(entry!), name).toBe(place)
     }
-    expect(within(entry).queryByRole('combobox')).toBeNull()
-    expect(screen.getByRole('combobox', { name: board.pairWith('Gus') })).toBeInTheDocument()
   })
 
-  it('a locked pair in a match keeps Time out and Remove as one side', () => {
+  it('the entry has one Options button, named for the match, with Cancel match in its menu', async () => {
+    const user = userEvent.setup()
+    renderWith(withMatch())
+    const options = within(matchEntries()[0]).getByRole('button', { name: board.matchOptions('Eli & Fay', 'Ida & Jo') })
+    expect(within(matchEntries()[0]).getAllByRole('button')).toEqual([options])
+    const menu = await openMatch(user, 'Eli & Fay', 'Ida & Jo')
+    expect(menu.getByRole('button', { name: board.matchCancel })).toHaveTextContent(board.matchCancel)
+  })
+
+  it('each member keeps Take a break and Leaves for the day; no Pair with someone for members, while other solos keep it', async () => {
+    const user = userEvent.setup()
+    renderWith(withMatch())
+    for (const name of ['Eli', 'Fay', 'Ida', 'Jo']) {
+      const menu = await openMember(user, 'Eli & Fay', 'Ida & Jo', name)
+      expect(menu.getByRole('button', { name: board.takeBreak }), name).toBeInTheDocument()
+      expect(menu.getByRole('button', { name: board.leaves }), name).toBeInTheDocument()
+      expect(menu.queryByRole('button', { name: board.pair }), name).toBeNull()
+      await user.keyboard('{Escape}')
+      expect(screen.queryByRole('dialog')).toBeNull()
+    }
+    const gus = await openPlayer(user, 'Gus')
+    // Members aren't offered as partners either.
+    await user.click(gus.getByRole('button', { name: board.pair }))
+    const who = within(screen.getByRole('dialog', { name: 'Gus' }))
+    for (const name of ['Eli', 'Fay', 'Ida', 'Jo']) expect(who.queryByRole('button', { name }), name).toBeNull()
+    expect(who.getByRole('button', { name: 'Hal' })).toBeInTheDocument()
+  })
+
+  it('a locked pair in a match keeps Take a break and Leaves for the day as one side, with no Unlock', async () => {
+    const user = userEvent.setup()
     const s = fillCourts(createSession({ format: 'fair', courts: 1, names: NAMES, locks: [['Gus', 'Hal']] }))
     renderWith(addMatch(s, team(s, ['Gus', 'Hal']), team(s, ['Eli', 'Fay'])))
-    const entry = matchEntries()[0]
-    expect(entry).toHaveTextContent(board.matchEntry('Gus & Hal', 'Eli & Fay'))
-    expect(within(entry).getByRole('button', { name: `${board.timeOut} Gus & Hal` })).toBeInTheDocument()
-    expect(within(entry).getByRole('button', { name: `${board.remove} Gus & Hal` })).toBeInTheDocument()
-    expect(within(entry).getByRole('button', { name: board.matchCancelLabel('Gus & Hal', 'Eli & Fay') })).toBeInTheDocument()
+    expect(matchEntries()[0]).toHaveTextContent(board.matchEntry('Gus & Hal', 'Eli & Fay'))
+    const match = await openMatch(user, 'Gus & Hal', 'Eli & Fay')
+    expect(match.getByRole('button', { name: board.matchCancel })).toBeInTheDocument()
+    expect(match.queryByRole('button', { name: 'Gus' })).toBeNull()
+    await user.click(match.getByRole('button', { name: 'Gus & Hal' }))
+    const menu = within(screen.getByRole('dialog', { name: 'Gus & Hal' }))
+    expect(menu.getByRole('button', { name: board.takeBreak })).toBeInTheDocument()
+    expect(menu.getByRole('button', { name: board.leaves })).toBeInTheDocument()
+    expect(menu.queryByRole('button', { name: board.unlock })).toBeNull()
   })
 
   it('two matches waiting are two entries', () => {
@@ -238,22 +276,25 @@ describe('cancelling a match from the board; everyone keeps their place', () => 
     const user = userEvent.setup()
     const s = withMatch()
     renderWith(s)
-    await user.click(screen.getByRole('button', { name: board.matchCancelLabel('Eli & Fay', 'Ida & Jo') }))
+    await user.click((await openMatch(user, 'Eli & Fay', 'Ida & Jo')).getByRole('button', { name: board.matchCancel }))
+    expect(screen.queryByRole('dialog')).toBeNull()
     const after = saved()
     expect(after.matches).toBeUndefined()
     expect(after.line).toEqual(s.line)
     expect(matchEntries()).toHaveLength(0)
     expect(entries()).toHaveLength(8)
-    expect(entries().map((li) => li.querySelector('span')?.textContent)).toEqual(nameList(s, s.line))
-    // A former member is an ordinary solo again: Pair with… is back.
-    expect(screen.getByRole('combobox', { name: board.pairWith('Eli') })).toBeInTheDocument()
+    nameList(s, s.line).forEach((name, i) =>
+      expect(within(entries()[i]).getByRole('button', { name: board.playerOptions([name]) }), name).toBeInTheDocument(),
+    )
+    // A former member is an ordinary solo again: Pair with someone is back.
+    expect((await openPlayer(user, 'Eli')).getByRole('button', { name: board.pair })).toBeInTheDocument()
   })
 
-  it('Time out on a member cancels the match: Jo rests, the others keep their place', async () => {
+  it('Take a break on a member cancels the match: Jo rests, the others keep their place', async () => {
     const user = userEvent.setup()
     const s = withMatch()
     renderWith(s)
-    await user.click(within(matchEntries()[0]).getByRole('button', { name: `${board.timeOut} Jo` }))
+    await user.click((await openMember(user, 'Eli & Fay', 'Ida & Jo', 'Jo')).getByRole('button', { name: board.takeBreak }))
     const after = saved()
     expect(after.matches).toBeUndefined()
     expect(statusOf(after, 'Jo')).toBe('out')
@@ -262,11 +303,11 @@ describe('cancelling a match from the board; everyone keeps their place', () => 
     expect(screen.getByRole('button', { name: `${board.backInLine} Jo` })).toBeInTheDocument()
   })
 
-  it('Remove on a member cancels the match: Fay leaves, the others keep their place', async () => {
+  it('Leaves for the day on a member cancels the match: Fay leaves, the others keep their place', async () => {
     const user = userEvent.setup()
     const s = withMatch()
     renderWith(s)
-    await user.click(within(matchEntries()[0]).getByRole('button', { name: `${board.remove} Fay` }))
+    await user.click((await openMember(user, 'Eli & Fay', 'Ida & Jo', 'Fay')).getByRole('button', { name: board.leaves }))
     const after = saved()
     expect(after.matches).toBeUndefined()
     expect(statusOf(after, 'Fay')).toBe('removed')
@@ -278,13 +319,14 @@ describe('cancelling a match from the board; everyone keeps their place', () => 
 // ---------- playing it ----------
 
 describe('when its turn comes the match goes on court as picked', () => {
-  it('a match at the front: Skip on court 1 frees it, and the match plays there with its teams', async () => {
+  it('a match at the front: No score on court 1 frees it, and the match plays there with its teams', async () => {
     const user = userEvent.setup()
     let s = twelve()
     s = addMatch(s, team(s, ['Eli', 'Gus']), team(s, ['Fay', 'Hal']))
     renderWith(s)
     const court = screen.getByRole('region', { name: `${board.court} 1` })
-    await user.click(within(court).getByRole('button', { name: board.skipScore }))
+    await user.click(within(court).getByRole('button', { name: board.courtOptions(1) }))
+    await user.click(within(screen.getByRole('dialog', { name: board.courtMenu(1) })).getByRole('button', { name: board.score.none }))
     const after = saved()
     const g = after.games.find((x) => x.status === 'playing')!
     expect(nameList(after, g.teamA)).toEqual(['Eli', 'Gus'])

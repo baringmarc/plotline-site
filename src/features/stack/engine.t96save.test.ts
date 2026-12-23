@@ -17,8 +17,10 @@ describe('a matches field in a save older than version 5 is refused', () => {
     }
   }
 
-  it('version 5 with the match loads', () => {
-    expect(deserialize(JSON.stringify(save()))).not.toBeNull()
+  it.each([5, 6])('version %i with the match loads (6 is written since T10.2)', (version) => {
+    const d = save()
+    d.version = version
+    expect(deserialize(JSON.stringify(d))?.matches).toEqual(d.session.matches)
   })
 
   it('version 3 with the same match is refused', () => {

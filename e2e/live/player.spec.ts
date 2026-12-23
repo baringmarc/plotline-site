@@ -15,22 +15,21 @@ async function organizerLive(browser: Browser): Promise<{ organizer: Page; link:
     route.fulfill({ contentType: 'application/javascript', body: STUB_TURNSTILE }),
   )
   await organizer.goto('/paddle-stack')
-  await organizer.getByLabel('Players', { exact: true }).fill('Ana\nBen\nCy\nDee\nEli\nFay')
-  await organizer.getByRole('button', { name: 'Start the stack' }).click()
+  await organizer.getByRole('textbox', { name: 'Players', exact: true }).fill('Ana\nBen\nCy\nDee\nEli\nFay')
+  await organizer.getByRole('button', { name: /^Start with / }).click()
   await organizer.getByRole('button', { name: 'Go live', exact: true }).click()
+  await organizer.getByRole('dialog', { name: 'Live link' }).getByRole('button', { name: 'Go live', exact: true }).click()
   await expect(organizer.getByLabel('Live status')).toHaveText('Live')
   const link = await organizer.getByLabel('Link for players', { exact: true }).inputValue()
+  await organizer.keyboard.press('Escape')
   return { organizer, link: new URL(link).pathname }
 }
 
 /** Scores the game on Court 1, 11–4 for the first side. */
 async function scoreCourtOne(organizer: Page) {
   const court = organizer.getByRole('region', { name: /^Court 1\b/ })
-  await court.getByRole('button', { name: 'Enter score' }).click()
-  const boxes = court.getByRole('textbox')
-  await boxes.nth(0).fill('11')
-  await boxes.nth(1).fill('4')
-  await court.getByRole('button', { name: 'Save score' }).click()
+  await court.getByRole('button', { name: / won, court 1$/ }).first().click()
+  await organizer.getByRole('dialog', { name: 'Court 1: who won?' }).getByRole('button', { name: 'Loser scored 4' }).click()
 }
 
 test('a phone follows the organizer live, axe is clean, and the phone width holds', async ({ browser }) => {
@@ -41,18 +40,26 @@ test('a phone follows the organizer live, axe is clean, and the phone width hold
 
   await expect(phone.getByRole('region', { name: /^Court 1\b/ })).toBeVisible()
   await expect(phone.getByLabel('Live status')).toHaveText('Live')
-  await expect(phone.getByText('No scores yet.')).toBeVisible()
-  await expect(phone.getByRole('button', { name: 'Enter score' })).toHaveCount(0)
+  await expect(phone.getByRole('button', { name: 'Make my card' })).toBeDisabled()
+  await expect(phone.getByRole('button', { name: / won, court / })).toHaveCount(0)
 
   await scoreCourtOne(organizer)
   // Through the channel: well inside one 15 s poll.
-  await expect(phone.getByRole('table', { name: 'Standings' })).toBeVisible({ timeout: 8_000 })
+  await expect(phone.getByRole('button', { name: 'Make my card' })).toBeEnabled({ timeout: 8_000 })
+
+  // The phone's player says who they are and sees where they stand (T10.6a).
+  await phone.getByRole('combobox', { name: 'Your name' }).selectOption({ label: 'Ana' })
+  await phone.getByRole('button', { name: 'Show my place' }).click()
+  await expect(phone.getByRole('region', { name: 'Your place' })).toContainText('Ana, you’re')
+  await phone.getByRole('button', { name: 'Full standings' }).click()
+  await expect(phone.getByRole('table', { name: 'Standings' })).toBeVisible()
+  await phone.keyboard.press('Escape')
 
   const axe = await new AxeBuilder({ page: phone }).analyze()
   expect(axe.violations).toEqual([])
   expect(await phone.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360)
 
-  // End session: the phone shows the final standings.
+  // End session (in the header on a laptop): the phone shows the final standings.
   await organizer.getByRole('button', { name: 'End session' }).click()
   await organizer.getByRole('button', { name: 'Yes, end it' }).click()
   await expect(phone.getByRole('heading', { name: 'Final standings' })).toBeVisible({ timeout: 8_000 })
@@ -73,7 +80,7 @@ test('with the WebSocket refused, the phone falls back to polling and still sees
 
   await scoreCourtOne(organizer)
   // One poll (15 s) plus the organizer's 2 s publish gap.
-  await expect(phone.getByRole('table', { name: 'Standings' })).toBeVisible({ timeout: 25_000 })
+  await expect(phone.getByRole('button', { name: 'Make my card' })).toBeEnabled({ timeout: 25_000 })
   await expect(phone.getByText(/Last updated \d{1,2}:\d{2}/)).toBeVisible()
 })
 

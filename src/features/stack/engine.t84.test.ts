@@ -1,19 +1,21 @@
 // T8.4 Four more formats: Mexicano, Skill groups, Winners vs Losers, and the shared rules (TASKS.md T8.4; SPEC §4
 // "Paddle Stack rules": Formats, Combinations, Sides, Filling courts, Mexicano, Skill groups, Winners vs Losers;
-// plan gate (user, 2026-11-18): Mexicano runs in rounds; Round Robin, Skill groups and Winners vs Losers are
-// continuous; Winners vs Losers with a short pool takes the longest waiting from both pools; groups are built from the
-// side waiting longest and keep line order on court, 1 & 3 against 2 & 4). Round Robin: engine.t84.roundrobin.test.ts.
+// plan gate (user, 2026-11-18): Winners vs Losers with a short pool takes the longest waiting from both pools; groups
+// are built from the side waiting longest and keep line order on court). Since T10.1 (user, 2026-12-23) four solos are
+// split by the partner rule: the least-repeated partners, ties to 1 & 3 against 2 & 4. Since T10.6c (user, 2026-12-23)
+// Mexicano refills a court at once like the others, instead of playing in rounds (engine.t106c.test.ts has more).
+// Round Robin: engine.t84.roundrobin.test.ts.
 //
 // Names the tests rely on (the plan's):
 // - types: `Format` gains 'round-robin' | 'mexicano' | 'skill-groups' | 'winners-losers';
-// - engine: `isRoundFormat(format)`, and the existing API (`createSession`, `addPlayers`, `addPairs`, `setLevel`,
+// - engine: `picksByTurns(format)` (T10.6c; it was `isRoundFormat`), and the existing API (`createSession`, `addPlayers`, `addPairs`, `setLevel`,
 //   `timeOut`, `backInLine`, `removePlayer`, `fillCourts`, `recordScore`, `skipGame`, `standings`, `serialize`,
 //   `deserialize`, `StackError` code `bad-combo`); saves are version 3 since T8.9.
 // T8.9 (Teams removed): what was "fixed pairs" is a session whose players are all in locked pairs (`pairs`, no
 // `names`); it must play as fixed pairs did. Mixed solos and pairs: engine.t89.test.ts.
 //
 // Team order: a team is compared as a set of players (which player is listed first inside a team is not a rule);
-// which team is A is checked where SPEC names it (Mexicano: 1 & 4 is team A; groups: 1 & 3 is team A).
+// which team is A is checked where SPEC names it (Mexicano: 1 & 4 is team A; groups: the team with the first in line).
 import { describe, expect, it } from 'vitest'
 import {
   StackError,
@@ -23,7 +25,7 @@ import {
   createSession,
   deserialize,
   fillCourts,
-  isRoundFormat,
+  picksByTurns,
   recordScore,
   removePlayer,
   serialize,
@@ -201,10 +203,27 @@ function poolOf(s: Session, side: string[]): 'W' | 'L' | undefined {
 }
 
 /**
+ * SPEC "Fair rotation", the partner rule (T10.1; user, 2026-12-23): four solos, in line order, split the way whose
+ * partners have played together the fewest times (both teams summed; cancelled games don't count); ties go to 1 & 3
+ * against 2 & 4, then 1 & 4 against 2 & 3, then 1 & 2 against 3 & 4.
+ */
+function partnerSplit(games: Game[], [p1, p2, p3, p4]: string[]): [string[], string[]] {
+  const together = (a: string, b: string) =>
+    games.filter((g) => g.status !== 'cancelled' && [g.teamA, g.teamB].some((t) => (t as string[]).includes(a) && (t as string[]).includes(b))).length
+  const splits: [string[], string[]][] = [
+    [[p1, p3], [p2, p4]],
+    [[p1, p4], [p2, p3]],
+    [[p1, p2], [p3, p4]],
+  ]
+  const costs = splits.map(([a, b]) => together(a[0], a[1]) + together(b[0], b[1]))
+  return splits[costs.indexOf(Math.min(...costs))]
+}
+
+/**
  * SPEC's group rule (Skill groups; Winners vs Losers with the pool in place of the level): walking the line from
  * the side waiting longest, take each side whose key matches the group's, or that has none, until the court is
  * full; the group's key is the first key taken. If the line can't fill a group that way, take the sides at the front
- * of the line. Players keep line order on court: 1 & 3 against 2 & 4 (pairs: pair against pair; singles 1 against 2).
+ * of the line. Four solos are split by the partner rule (T10.1; pairs: pair against pair; singles 1 against 2).
  */
 function expectedGroups<K>(s: Session, keyOf: (side: string[]) => K | undefined): Expected[] {
   const sideSize = allPaired(s) ? 2 : 1
@@ -226,7 +245,7 @@ function expectedGroups<K>(s: Session, keyOf: (side: string[]) => K | undefined)
     if (taken.length < need) taken = sides.slice(0, need)
     const p = taken.flat()
     const [a, b] =
-      s.play === 'singles' ? [[p[0]], [p[1]]] : sideSize === 2 ? [taken[0], taken[1]] : [[p[0], p[2]], [p[1], p[3]]]
+      s.play === 'singles' ? [[p[0]], [p[1]]] : sideSize === 2 ? [taken[0], taken[1]] : partnerSplit(s.games, p)
     out.push({ court, a, b })
     sides = sides.filter((x) => !taken.includes(x))
   }
@@ -283,12 +302,12 @@ function playContinuous(
 
 // ---------- formats and combinations ----------
 
-describe('formats (T8.4: seven formats; round formats are Americano and Mexicano)', () => {
-  it('isRoundFormat is true for Americano and Mexicano only', () => {
-    expect(isRoundFormat('americano')).toBe(true)
-    expect(isRoundFormat('mexicano')).toBe(true)
+describe('formats (T8.4: seven formats; Americano and Mexicano pick by turns, T10.6c)', () => {
+  it('picksByTurns is true for Americano and Mexicano only', () => {
+    expect(picksByTurns('americano')).toBe(true)
+    expect(picksByTurns('mexicano')).toBe(true)
     for (const f of ['fair', 'winners-split', 'round-robin', 'skill-groups', 'winners-losers'] as Format[]) {
-      expect(isRoundFormat(f), f).toBe(false)
+      expect(picksByTurns(f), f).toBe(false)
     }
   })
 
@@ -330,8 +349,8 @@ describe('combinations (T8.4: bad-combo)', () => {
   )
 })
 
-describe('continuous formats refill a court while others play (T8.4 plan gate)', () => {
-  it.each<Format>(['round-robin', 'skill-groups', 'winners-losers'])('%s: a free court is filled while court 2 plays', (format) => {
+describe('every new format refills a court while others play (T8.4 plan gate; Mexicano since T10.6c)', () => {
+  it.each<Format>(['round-robin', 'mexicano', 'skill-groups', 'winners-losers'])('%s: a free court is filled while court 2 plays', (format) => {
     // Singles, 6 players, 2 courts: after one game ends there are 4 waiting.
     let s = fillCourts(make(format, 6, { courts: 2, play: 'singles' }))
     expect(playing(s)).toHaveLength(2)
@@ -346,12 +365,13 @@ describe('continuous formats refill a court while others play (T8.4 plan gate)',
 
 // ---------- Mexicano ----------
 
-/** SPEC's Mexicano round: who plays (fewest turns, then line order), then their order (levels in the first round,
- * standings after), taken four (two) at a time: 1 & 4 against 2 & 3 (singles 1 against 2), courts lowest first. */
+/** The Mexicano rule (T10.6c: over the free courts, whether or not others are playing): who goes on (fewest turns, then
+ * line order), then their order (levels before any score, standings after), taken four (two) at a time: 1 & 4 against
+ * 2 & 3 (singles 1 against 2), courts lowest first. */
 function expectedMexicano(s: Session): Expected[] {
-  if (playing(s).length > 0) return []
   const n = perCourt(s)
-  const courts = Math.min(s.courts, Math.floor(s.line.length / n))
+  const free = freeCourts(s)
+  const courts = Math.min(free.length, Math.floor(s.line.length / n))
   if (courts === 0) return []
   const turns = new Map<string, number>()
   for (const g of finished(s)) for (const x of playersOf(g)) turns.set(x, (turns.get(x) ?? 0) + 1)
@@ -368,27 +388,29 @@ function expectedMexicano(s: Session): Expected[] {
   const out: Expected[] = []
   for (let c = 0; c < courts; c++) {
     const g = ordered.slice(c * n, c * n + n)
-    out.push(n === 2 ? { court: c + 1, a: [g[0]], b: [g[1]] } : { court: c + 1, a: [g[0], g[3]], b: [g[1], g[2]] })
+    out.push(n === 2 ? { court: free[c], a: [g[0]], b: [g[1]] } : { court: free[c], a: [g[0], g[3]], b: [g[1], g[2]] })
   }
   return out
 }
 
-/** Plays `rounds` Mexicano rounds, checking each round against SPEC and that nothing starts mid-round. */
-function playMexicano(start: Session, rounds: number, each?: (s: Session, round: number) => void): Session {
+/** Plays every court `times` times, all of them ending before any refills; each fill is checked against the rule, and so
+ * is the one that could be made after each game, with the others still on. */
+function playMexicano(start: Session, times: number, each?: (s: Session, time: number) => void): Session {
   let s = start
   let k = 0
-  for (let r = 0; r < rounds; r++) {
+  for (let r = 0; r < times; r++) {
     const before = s
     s = fillCourts(s)
     expectFill(before, s, expectedMexicano(before))
-    expect(playing(s).length, `round ${r + 1} started`).toBeGreaterThan(0)
+    expect(playing(s).length, `time ${r + 1}: games started`).toBeGreaterThan(0)
     while (playing(s).length > 0) {
       const g = playing(s)[k % 2 === 0 ? 0 : playing(s).length - 1]
       s = k % 7 === 6 ? skipGame(s, g.id) : recordScore(s, g.id, ...score(k))
       k++
       if (playing(s).length > 0) {
         const mid = fillCourts(s)
-        expect(mid.games, 'no game starts until the round is over').toEqual(s.games)
+        expect(mid.games.length, 'the free court is refilled while others play').toBeGreaterThan(s.games.length)
+        expectFill(s, mid, expectedMexicano(s))
       }
     }
     expectConsistent(s)
@@ -397,27 +419,32 @@ function playMexicano(start: Session, rounds: number, each?: (s: Session, round:
   return s
 }
 
-describe('Mexicano: who plays a round (T8.4: like Americano)', () => {
-  it('a round uses min(courts, floor(available / 4)) courts; those who sit out keep their place in line', () => {
+describe('Mexicano: who goes on (T8.4: like Americano)', () => {
+  it('as many free courts are filled as there are fours waiting; those who sit out keep their place in line', () => {
     const start = make('mexicano', 9, { courts: 3 })
     const s = fillCourts(start)
     expect(playing(s)).toHaveLength(2)
     expect(s.line).toEqual(ids(s, 'Ida'))
   })
 
-  it('starts a new round only when no game is on any court', () => {
+  it('refills a court at once, while the other plays (T10.6c; it waited for every court before)', () => {
     let s = fillCourts(make('mexicano', 8, { courts: 2 }))
+    const court2 = onCourt(s, 2)
     s = recordScore(s, onCourt(s, 1).id, 11, 5)
     const again = fillCourts(s)
-    expect(again.games).toEqual(s.games)
-    expect(playing(again)).toHaveLength(1)
+    expectFill(s, again, expectedMexicano(s))
+    expect(playing(again)).toHaveLength(2)
+    expect(onCourt(again, 2)).toEqual(court2)
   })
 
-  it('the round is chosen by fewest turns, then line order, even over a higher level', () => {
-    // 9 players, Ida (level 3) is last in line: round 1 takes the first 8 by line order.
+  it('they are chosen by fewest turns, then line order, even over a higher level', () => {
+    // 9 players, Ida (level 3) is last in line: the first games take the first 8 by line order.
     const s = fillCourts(make('mexicano', 9, { courts: 2, levels: [1, 1, 1, 1, 1, 1, 1, 1, 3] }))
     expect(s.line).toEqual(ids(s, 'Ida'))
-    // Round 2: Ida has the fewest turns and plays.
+    // Ida has the fewest turns and plays as soon as a court ends.
+    const one = fillCourts(recordScore(s, onCourt(s, 1).id, 11, 3))
+    expect(playersOf(onCourt(one, 1))).toContain(id(one, 'Ida'))
+    // And so when both courts end together.
     let t = s
     for (const g of playing(t)) t = recordScore(t, g.id, 11, 3)
     t = fillCourts(t)
@@ -433,7 +460,7 @@ describe('Mexicano: who plays a round (T8.4: like Americano)', () => {
   })
 })
 
-describe('Mexicano: the first round is seeded by skill level, then line order (T8.4)', () => {
+describe('Mexicano: before any score, by skill level, then line order (T8.4)', () => {
   it('level 3 first, no level counts as 2, then line order; groups of four play 1 & 4 against 2 & 3', () => {
     // Ana 1, Ben 3, Cy none, Dee 2, Eli 3, Fay none, Gus 1, Hal 2
     // → Ben, Eli | Cy, Dee, Fay, Hal | Ana, Gus
@@ -447,7 +474,7 @@ describe('Mexicano: the first round is seeded by skill level, then line order (T
     expect(named(s, c2.teamB)).toBe('Ana|Hal')
   })
 
-  it('with no levels the first round goes by line order: 1 & 4 against 2 & 3', () => {
+  it('with no levels the first games go by line order: 1 & 4 against 2 & 3', () => {
     const s = fillCourts(make('mexicano', 8, { courts: 2 }))
     expect(named(s, onCourt(s, 1).teamA)).toBe('Ana|Dee')
     expect(named(s, onCourt(s, 1).teamB)).toBe('Ben|Cy')
@@ -462,7 +489,7 @@ describe('Mexicano: the first round is seeded by skill level, then line order (T
     expect([named(s, onCourt(s, 2).teamA), named(s, onCourt(s, 2).teamB)]).toEqual(['Cy', 'Ana'])
   })
 
-  it('a round of only skipped games is not "scored": the next round is still seeded by level', () => {
+  it('a skipped game is not a score: the next game still goes by level', () => {
     // Ana 3, Ben 3, Cy 2, Dee 1 → Ana & Dee against Ben & Cy.
     let s = fillCourts(make('mexicano', 4, { courts: 1, levels: [3, 3, 2, 1] }))
     expect(named(s, onCourt(s, 1).teamA)).toBe('Ana|Dee')
@@ -477,8 +504,8 @@ describe('Mexicano: the first round is seeded by skill level, then line order (T
   })
 })
 
-describe('Mexicano: later rounds pair from the live standings (T8.4)', () => {
-  it('after a scored round, places 1 & 4 play 2 & 3 in each group of four', () => {
+describe('Mexicano: once there is a score, teams come from the live standings (T8.4)', () => {
+  it('two courts filled together: places 1 & 4 play 2 & 3 in each group of four', () => {
     let s = fillCourts(make('mexicano', 8, { courts: 2 }))
     // Court 1: Ana & Dee beat Ben & Cy 11–3 (+8). Court 2: Fay & Gus beat Eli & Hal 11–4 (+7).
     s = recordScore(s, onCourt(s, 1).id, 11, 3)
@@ -498,7 +525,7 @@ describe('Mexicano: later rounds pair from the live standings (T8.4)', () => {
     expect(named(s, playersOf(onCourt(s, 2)))).toBe('Ben|Cy|Eli|Hal')
   })
 
-  it('singles: after a scored round, place 1 plays place 2 and 3 plays 4', () => {
+  it('singles, two courts filled together: place 1 plays place 2 and 3 plays 4', () => {
     let s = fillCourts(make('mexicano', 4, { courts: 2, play: 'singles' }))
     // Ana beats Ben 11–2, Cy beats Dee 11–9.
     s = recordScore(s, onCourt(s, 1).id, 11, 2)
@@ -516,7 +543,17 @@ describe('Mexicano: later rounds pair from the live standings (T8.4)', () => {
   })
 })
 
-describe('Mexicano over many rounds (T8.4: fairness — turns never differ by more than one)', () => {
+describe('Mexicano over many games, a court at a time (T10.6c)', () => {
+  const configs = [...DOUBLES, ...SINGLES]
+  it.each(configs.map((c) => [c.label, c] as const))('%s', (_label, c) => {
+    for (const levels of [undefined, MIXED]) {
+      const start = make('mexicano', c.count, { courts: c.courts, play: c.play, levels })
+      playContinuous(start, 40, expectedMexicano, { events: true })
+    }
+  })
+})
+
+describe('Mexicano when every court ends before any refills (T8.4: fairness — turns never differ by more than one)', () => {
   const configs = [...DOUBLES, ...SINGLES]
   it.each(configs.map((c) => [c.label, c] as const))('%s', (_label, c) => {
     for (const levels of [undefined, MIXED]) {
@@ -677,9 +714,10 @@ describe('Winners vs Losers: pools (T8.4)', () => {
     let s = fillCourts(make('winners-losers', 5, { courts: 1 }))
     s = recordScore(s, onCourt(s, 1).id, 11, 2)
     // Eli (none), Ana (W), Cy (W) — only 3 in the winners' pool, so the front 4 go on: Eli, Ana, Ben, Cy.
+    // Ana & Cy were partners already, so Eli & Cy play Ana & Ben (T10.1).
     s = fillCourts(s)
-    expect(named(s, onCourt(s, 1).teamA)).toBe('Ben|Eli')
-    expect(named(s, onCourt(s, 1).teamB)).toBe('Ana|Cy')
+    expect(named(s, onCourt(s, 1).teamA)).toBe('Cy|Eli')
+    expect(named(s, onCourt(s, 1).teamB)).toBe('Ana|Ben')
     expect(s.line).toEqual(ids(s, 'Dee'))
   })
 
@@ -792,7 +830,7 @@ describe('saving the new formats (T8.4: JSON round trip; version 3 since T8.9)',
     }
     s = fillCourts(s)
     const json = serialize(s)
-    expect(JSON.parse(json).version).toBe(5)
+    expect(JSON.parse(json).version).toBe(6)
     const loaded = deserialize(json)
     expect(loaded).toEqual(s)
     let a = loaded!

@@ -13,7 +13,7 @@
 // A session already running on this device asks first (`handoff.ask`, `handoff.replace`, `handoff.keep`); an ended
 // one is replaced without asking. The live API is mocked (never the network); the hook, publisher and key storage
 // are the real ones. Copy from `paddleStack.handoff` (src/config/paddleStack.ts, re-exported by src/config/site.ts).
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -139,6 +139,18 @@ const publishArg = (n: number) => publishLiveStack.mock.calls[n][0] as {
   version: number
   snapshot: unknown
   end?: boolean
+}
+
+/** The saved state, with the target it means when it holds none (11 for a new session, T10.3a). */
+const savedState = () => {
+  const state = loadStack()!
+  return { ...state, target: state.target ?? 11 }
+}
+
+/** T10.3a: the link and QR are in the Live link dialog, opened from the header's live button ("Live" with a key). */
+async function openLiveLink(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(await screen.findByRole('button', { name: paddleStack.session.live.on }))
+  return within(screen.getByRole('dialog', { name: paddleStack.session.live.title }))
 }
 
 const settle = () => new Promise((r) => setTimeout(r, 50))
@@ -320,7 +332,7 @@ describe('StackPage hand-off: no session on this device (T6.3)', () => {
   it('starts a session with the stack’s title and courts, saved on this device', async () => {
     openAt(LINK)
     await expectHandoffBoard()
-    expect(loadStack()).toEqual({ session: handoffSession(), ended: false })
+    expect(savedState()).toEqual({ session: handoffSession(), ended: false, target: 11 })
   })
 
   it('publishes the new session once, as the stack’s version + 1', async () => {
@@ -330,8 +342,9 @@ describe('StackPage hand-off: no session on this device (T6.3)', () => {
   })
 
   it('shows the board as live, with the players’ link for the venue’s code', async () => {
+    const user = userEvent.setup()
     openAt(LINK)
-    const field = (await screen.findByLabelText(liveCopy.linkLabel)) as HTMLInputElement
+    const field = (await openLiveLink(user)).getByLabelText(liveCopy.linkLabel) as HTMLInputElement
     expect(field.value).toBe(`${window.location.origin}/paddle-stack/live/${CODE}`)
   })
 
@@ -380,7 +393,7 @@ describe('StackPage hand-off: a session already on this device (T6.3)', () => {
     await screen.findByText(copy().ask)
     await settle()
     expect(loadLiveKey()).toEqual({ code: 'OLDCODE', secret: 'OLDSECRET', version: 3 })
-    expect(loadStack()).toEqual({ session: running, ended: false })
+    expect(savedState()).toEqual({ session: running, ended: false, target: 11 })
     expect(publishLiveStack).not.toHaveBeenCalled()
   })
 
@@ -393,7 +406,7 @@ describe('StackPage hand-off: a session already on this device (T6.3)', () => {
     expect(screen.queryByText(copy().ask)).not.toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Tuesday Open Play' })).toBeInTheDocument()
     await settle()
-    expect(loadStack()).toEqual({ session: running, ended: false })
+    expect(savedState()).toEqual({ session: running, ended: false, target: 11 })
     expect(loadLiveKey()).toEqual({ code: 'OLDCODE', secret: 'OLDSECRET', version: 3 })
     expect(publishLiveStack).not.toHaveBeenCalled()
     expect(screen.queryByText(copy().venueOf('Claudex Courts'))).not.toBeInTheDocument()
@@ -417,7 +430,7 @@ describe('StackPage hand-off: a session already on this device (T6.3)', () => {
     await user.click(await screen.findByRole('button', { name: copy().replace }))
     await expectHandoffBoard()
     expect(screen.queryByText(copy().ask)).not.toBeInTheDocument()
-    expect(loadStack()).toEqual({ session: handoffSession(), ended: false })
+    expect(savedState()).toEqual({ session: handoffSession(), ended: false, target: 11 })
     await expectOnePublishOfHandoff()
     await waitFor(() =>
       expect(loadLiveKey()).toEqual({
@@ -438,7 +451,7 @@ describe('StackPage hand-off: a session already on this device (T6.3)', () => {
     await expectHandoffBoard()
     expect(screen.queryByText(copy().ask)).not.toBeInTheDocument()
     expect(confirm).not.toHaveBeenCalled()
-    expect(loadStack()).toEqual({ session: handoffSession(), ended: false })
+    expect(savedState()).toEqual({ session: handoffSession(), ended: false, target: 11 })
     await expectOnePublishOfHandoff()
     expect(loadLiveKey()).toMatchObject({ code: CODE, secret: SECRET })
   })
@@ -456,8 +469,9 @@ describe('StackPage hand-off: the venue header after a reload (T6.3)', () => {
   it('a stored key without a venue shows no venue header', async () => {
     saveRunningStack()
     saveLiveKey({ code: 'PLAIN', secret: 'PLAINSECRET', version: 2 })
+    const user = userEvent.setup()
     const { container } = openAt('/paddle-stack')
-    expect(await screen.findByLabelText(liveCopy.linkLabel)).toBeInTheDocument()
+    expect((await openLiveLink(user)).getByLabelText(liveCopy.linkLabel)).toBeInTheDocument()
     expect(screen.queryByText(copy().venueOf('Claudex Courts'))).not.toBeInTheDocument()
     expect(container.querySelector('img[src*="venue-media"]')).toBeNull()
   })

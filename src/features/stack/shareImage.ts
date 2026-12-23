@@ -9,13 +9,8 @@
  */
 export const DOWNLOAD_URL_LIFETIME_MS = 60_000
 
-/** Shares the image as a file where the browser can (the phone's share sheet), otherwise downloads it. */
-export function shareOrDownload(blob: Blob, fileName: string): Promise<'shared' | 'downloaded' | 'cancelled'> {
-  return shareOrDownloadMany([{ blob, fileName }])
-}
-
 /**
- * Shares several images in one share sheet where the browser can (T9.1: standings that take more than one image),
+ * Shares images in one share sheet where the browser can (more than one, T9.1: standings that take more than one image),
  * otherwise downloads each of them.
  */
 export async function shareOrDownloadMany(
@@ -34,6 +29,12 @@ export async function shareOrDownloadMany(
   }
   for (const { blob, fileName } of images) download(blob, fileName)
   return 'downloaded'
+}
+
+/** Downloads the images, without asking the share sheet (the card studio's Save, T10.7b). */
+export function saveImages(images: { blob: Blob; fileName: string }[]): Promise<'downloaded'> {
+  for (const { blob, fileName } of images) download(blob, fileName)
+  return Promise.resolve('downloaded')
 }
 
 function download(blob: Blob, fileName: string) {

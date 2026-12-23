@@ -21,10 +21,16 @@ function renderTv(s: Session) {
 }
 
 const court = (n: number) => screen.getByRole('region', { name: `${tv.court} ${n}` })
+/** An item's text without its decoration (T10.5: the initial drawn on a paddle, hidden from screen readers). */
+const itemText = (li: HTMLElement) => {
+  const copy = li.cloneNode(true) as HTMLElement
+  copy.querySelectorAll('[aria-hidden="true"]').forEach((el) => el.remove())
+  return copy.textContent?.trim() ?? ''
+}
 const shownLine = () =>
   within(screen.getByRole('region', { name: tv.upNext }))
     .queryAllByRole('listitem')
-    .map((li) => li.textContent?.trim() ?? '')
+    .map(itemText)
 
 describe('TvBoard title (T8.3)', () => {
   it('shows the session title in .stack-tv-title', () => {

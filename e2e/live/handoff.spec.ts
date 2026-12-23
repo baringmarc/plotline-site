@@ -42,6 +42,7 @@ test('a venue hand-off opens a live venue session and takes the secret out of th
 
   // The venue's name shows, the board is live, and the address bar no longer carries the code or the secret.
   await expect(page.getByText(/^Open play at /)).toBeVisible()
+  await page.getByRole('button', { name: 'Live', exact: true }).click()
   await expect(page.getByLabel('Live status')).toHaveText('Live')
   await expect(page).toHaveURL(/\/paddle-stack$/)
   expect(page.url()).not.toContain(secret)

@@ -2,9 +2,9 @@
 // Do: "the points columns are hidden on the board, the TV, the player view and both share cards in a Winner only
 // session". Acceptance: "points columns hidden in each view …, v2 rebuilt on the player view with the right winners".
 // Plan names: `PlayerView` (useLiveViewer mocked, as in PlayerView.test.tsx) rebuilds the board with
-// `sessionFromSnapshot`; its `Standings` has no +/− column (`paddleStack.standings.diff` header) for a Winner only
-// board; a Points board keeps it.
-import { render, screen, within } from '@testing-library/react'
+// `sessionFromSnapshot`; its standings have no +/− column (`paddleStack.standings.diff` header) for a Winner only
+// board; a Points board keeps it. Since T10.6a they are the T10.3b table: the last games, then W–L in one column.
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { paddleStack } from '../../../config/site'
@@ -53,6 +53,8 @@ function renderView(view: LiveStackView) {
   )
 }
 
+/** T10.6a: the live board's standings are in a sheet; the final ones are in the recap's (T10.6b). */
+const openStandings = () => fireEvent.click(screen.getByRole('button', { name: paddleStack.viewer.fullStandings }))
 const headers = () => within(screen.getByRole('table')).getAllByRole('columnheader').map((h) => h.textContent?.trim() ?? '')
 /** Each body row's cells as text. */
 const bodyRows = () =>
@@ -70,35 +72,40 @@ describe('PlayerView standings for a Winner only board (T9.3)', () => {
     expect(buildSnapshot(winnerPlayed())).toMatchObject({ v: 2, scoring: 'winner' })
   })
 
-  it('has no +/− column while live: #, Player, W, L only', () => {
+  it('has no +/− column while live: #, Player, Last games, W–L only', () => {
     renderView(viewOf(winnerPlayed()))
-    expect(headers()).toEqual([st.place, st.player, st.wins, st.losses])
+    openStandings()
+    expect(headers()).toEqual([st.place, st.player, st.last, st.record])
     expect(screen.queryByRole('columnheader', { name: st.diff })).toBeNull()
   })
 
-  it('shows the right winners: places, wins and losses from the winner of each game', () => {
+  it('shows the right winners: places, last games, wins and losses from the winner of each game', () => {
     const s = winnerPlayed()
     renderView(viewOf(s))
+    openStandings()
     // Dee and Eli 1–0 share 1st; Ana and Ben 1–1 share 3rd; Cy and Fay 0–1 share 5th.
     expect(bodyRows()).toEqual([
-      ['1', 'Dee', '1', '0'],
-      ['1', 'Eli', '1', '0'],
-      ['3', 'Ana', '1', '1'],
-      ['3', 'Ben', '1', '1'],
-      ['5', 'Cy', '0', '1'],
-      ['5', 'Fay', '0', '1'],
+      ['1', 'Dee', st.recent(['W']), '1–0'],
+      ['1', 'Eli', st.recent(['W']), '1–0'],
+      ['3', 'Ana', st.recent(['L', 'W']), '1–1'],
+      ['3', 'Ben', st.recent(['W', 'L']), '1–1'],
+      ['5', 'Cy', st.recent(['L']), '0–1'],
+      ['5', 'Fay', st.recent(['L']), '0–1'],
     ])
     expect(bodyRows()).toHaveLength(standings(s).length)
   })
 
   it('has no +/− column in the final standings either', () => {
     renderView(viewOf(winnerPlayed(), { ended: true }))
-    expect(screen.getByRole('heading', { name: paddleStack.viewer.finalStandings })).toBeInTheDocument()
-    expect(headers()).toEqual([st.place, st.player, st.wins, st.losses])
+    // In the recap's sheet since T10.6b.
+    const recap = within(screen.getByRole('region', { name: paddleStack.ended.title }))
+    fireEvent.click(recap.getByRole('button', { name: paddleStack.recap.standings }))
+    expect(headers()).toEqual([st.place, st.player, st.last, st.record])
   })
 
   it('a Points board keeps its +/− column', () => {
     renderView(viewOf(pointsPlayed()))
-    expect(headers()).toEqual([st.place, st.player, st.wins, st.losses, st.diff])
+    openStandings()
+    expect(headers()).toEqual([st.place, st.player, st.last, st.record, st.diff])
   })
 })

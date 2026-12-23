@@ -5,8 +5,9 @@
 // Accessible structure the tests rely on (the plan's names):
 // - `TvBoard({ session, nowOn, onExit })`;
 // - each court a region named `${tv.court} ${n}` showing the four names, or `tv.waiting` when empty;
-// - "Up next" a region named `tv.upNext` with one listitem per shown player (the next four, in line order),
-//   or `tv.lineEmpty` when nobody waits;
+// - "Up next" a region named `tv.upNext` with one listitem per shown player (the next four), or `tv.lineEmpty` when
+//   nobody waits. Since T10.5 the four stand by team when the next game is settled (team A then team B, so places 1
+//   and 3 of the line then 2 and 4), else in line order; who comes after is in a region of its own, `tv.then`;
 // - the banner text `${tv.nowOn} ${nowOn}` only when `nowOn` is set;
 // - footer text `tv.footer`; a button named `tv.exit`; Escape also calls `onExit`.
 import { render, screen, within } from '@testing-library/react'
@@ -64,12 +65,12 @@ describe('TvBoard courts (T5.4 large court cards)', () => {
 })
 
 describe('TvBoard up next (T5.4 the next four)', () => {
-  it('shows only the next four waiting players, in line order', () => {
-    // 14 players on 2 courts: Ella, Fred, Gina, Hugo, Ivy, Jun wait.
+  it('shows only the next four waiting players, by team (T10.5: team A, then team B)', () => {
+    // 14 players on 2 courts: Ella, Fred, Gina, Hugo, Ivy, Jun wait. Ella & Gina play Fred & Hugo.
     renderTv(session(2))
     const items = shownLine()
     expect(items).toHaveLength(4)
-    ;['Ella', 'Fred', 'Gina', 'Hugo'].forEach((name, i) => expect(items[i], `position ${i + 1}`).toContain(name))
+    ;['Ella', 'Gina', 'Fred', 'Hugo'].forEach((name, i) => expect(items[i], `position ${i + 1}`).toContain(name))
     expect(upNext()).not.toHaveTextContent('Ivy')
     expect(upNext()).not.toHaveTextContent('Jun')
   })
@@ -90,7 +91,8 @@ describe('TvBoard up next (T5.4 the next four)', () => {
     renderTv(s)
     const items = shownLine()
     expect(items).toHaveLength(4)
-    ;['Gina', 'Hugo', 'Ivy', 'Jun'].forEach((name, i) => expect(items[i], `position ${i + 1}`).toContain(name))
+    // By team (T10.5): Gina & Ivy play Hugo & Jun.
+    ;['Gina', 'Ivy', 'Hugo', 'Jun'].forEach((name, i) => expect(items[i], `position ${i + 1}`).toContain(name))
     expect(upNext()).not.toHaveTextContent('Ella')
     expect(upNext()).not.toHaveTextContent('Fred')
   })

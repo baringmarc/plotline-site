@@ -6,7 +6,11 @@
 //   (no photo choice, no darkness slider);
 // - when a second photo replaces the first, `releasePhoto(first)` is called (and not the new one);
 // - when the dialog unmounts, `releasePhoto(current)` is called.
-import { render, screen, waitFor, within } from '@testing-library/react'
+//
+// T10.7b (the card studio): the backgrounds and the photo are in the tab `share.tabs.court`. The file input is named
+// `share.photoLabel` until there is a photo, then `share.photoChange`, beside the radio `share.photoChoice`. Acceptance:
+// "photo then another background and back".
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { paddleStack } from '../../../config/site'
@@ -29,7 +33,7 @@ vi.mock('./drawCard', () => ({
 
 vi.mock('../shareImage', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../shareImage')>()
-  return { ...actual, shareOrDownload: vi.fn(() => Promise.resolve('shared' as const)) }
+  return { ...actual, saveImages: vi.fn(), shareOrDownloadMany: vi.fn(() => Promise.resolve('shared' as const)) }
 })
 
 vi.mock('./backgrounds', async (importOriginal) => {
@@ -59,6 +63,13 @@ const lastCall = <T extends (...args: never[]) => unknown>(fn: T) => {
   const calls = vi.mocked(fn).mock.calls
   return calls[calls.length - 1] as Parameters<T>
 }
+type User = ReturnType<typeof userEvent.setup>
+const openCourt = (user: User) => user.click(within(dialog()).getByRole('tab', { name: share.tabs.court }))
+/** Picks a photo on the Court tab, the first one or another. */
+async function upload(user: User, photo: File, label = share.photoLabel) {
+  await openCourt(user)
+  await user.upload(within(dialog()).getByLabelText(label), photo)
+}
 const file = (name = 'court.jpg') => new File(['jpeg-bytes'], name, { type: 'image/jpeg' })
 
 beforeEach(() => {
@@ -86,7 +97,7 @@ describe('ShareCardDialog: a photo that won’t load', () => {
     expect(within(dialog()).queryByRole('alert')).not.toBeInTheDocument()
 
     const bad = file('court.heic')
-    await user.upload(within(dialog()).getByLabelText(share.photoLabel), bad)
+    await upload(user, bad)
     await waitFor(() => expect(loadPhoto).toHaveBeenCalledWith(bad))
 
     expect(await within(dialog()).findByRole('alert')).toHaveTextContent(share.failed)
@@ -106,12 +117,61 @@ describe('ShareCardDialog: a photo that won’t load', () => {
     const s = played()
     render(<ShareCardDialog session={s} onClose={() => {}} />)
     await waitFor(() => expect(drawGroupCard).toHaveBeenCalled())
+    await openCourt(user)
     await user.click(within(dialog()).getByRole('radio', { name: BACKGROUNDS[2].label }))
     await waitFor(() => expect(lastCall(drawGroupCard)[1].background).toEqual({ kind: 'builtin', id: BACKGROUNDS[2].id }))
-    await user.upload(within(dialog()).getByLabelText(share.photoLabel), file())
+    await upload(user, file())
     expect(await within(dialog()).findByRole('alert')).toHaveTextContent(share.failed)
     expect(within(dialog()).getByRole('radio', { name: BACKGROUNDS[2].label })).toBeChecked()
     expect(lastCall(drawGroupCard)[1].background).toEqual({ kind: 'builtin', id: BACKGROUNDS[2].id })
+  })
+})
+
+describe('ShareCardDialog: a photo, another background and back (T10.7b)', () => {
+  it.each(['player', 'standings'])('keeps the photo and its darkness while a court is picked, on the %s card', async (card) => {
+    const user = userEvent.setup()
+    const s = played()
+    render(<ShareCardDialog session={s} playerId={card === 'player' ? idOf(s, 'Andrew') : undefined} onClose={() => {}} />)
+    const lastOpts = () => (card === 'player' ? lastCall(drawPlayerCard)[1] : lastCall(drawGroupCard)[1])
+    const radio = (name: string) => within(within(dialog()).getByRole('radiogroup', { name: share.backgroundLabel })).getByRole('radio', { name })
+    await openCourt(user)
+    // Nothing to go back to yet.
+    expect(within(dialog()).getByLabelText(share.photoLabel)).toHaveAttribute('type', 'file')
+    expect(within(dialog()).queryByLabelText(share.photoChange)).toBeNull()
+    expect(within(dialog()).queryByRole('radio', { name: share.photoChoice })).toBeNull()
+
+    await upload(user, file())
+    await waitFor(() => expect(lastOpts().background).toEqual({ kind: 'photo', image: first }))
+    expect(radio(share.photoChoice)).toBeChecked()
+    expect(within(dialog()).getByLabelText(share.photoChange)).toHaveAttribute('type', 'file')
+    expect(within(dialog()).queryByLabelText(share.photoLabel)).toBeNull()
+    expect(within(dialog()).getByText(share.photoNote)).toBeInTheDocument()
+    fireEvent.change(within(dialog()).getByRole('slider', { name: share.darknessLabel }), { target: { value: '80' } })
+
+    await user.click(radio(BACKGROUNDS[1].label))
+    await waitFor(() => expect(lastOpts().background).toEqual({ kind: 'builtin', id: BACKGROUNDS[1].id }))
+    expect(radio(share.photoChoice)).not.toBeChecked()
+    expect(within(dialog()).queryByRole('slider', { name: share.darknessLabel }), 'nothing to darken').toBeNull()
+    expect(releasePhoto).not.toHaveBeenCalled()
+
+    await user.click(radio(share.photoChoice))
+    await waitFor(() => expect(lastOpts()).toMatchObject({ background: { kind: 'photo', image: first }, darkness: 80 }))
+    expect(within(dialog()).getByRole('slider', { name: share.darknessLabel })).toHaveValue('80')
+    expect(loadPhoto, 'read once').toHaveBeenCalledTimes(1)
+  })
+
+  it('a second photo that won’t load leaves the first one on the card', async () => {
+    const user = userEvent.setup()
+    vi.mocked(loadPhoto).mockResolvedValueOnce(first).mockRejectedValueOnce(new Error('unsupported'))
+    const s = played()
+    render(<ShareCardDialog session={s} playerId={idOf(s, 'Andrew')} onClose={() => {}} />)
+    await upload(user, file())
+    await waitFor(() => expect(lastCall(drawPlayerCard)[1].background).toEqual({ kind: 'photo', image: first }))
+    await upload(user, file('live.heic'), share.photoChange)
+    expect(await within(dialog()).findByRole('alert')).toHaveTextContent(share.failed)
+    expect(within(dialog()).getByRole('radio', { name: share.photoChoice })).toBeChecked()
+    expect(lastCall(drawPlayerCard)[1].background).toEqual({ kind: 'photo', image: first })
+    expect(releasePhoto).not.toHaveBeenCalled()
   })
 })
 
@@ -121,13 +181,12 @@ describe('ShareCardDialog: freeing the decoded photo', () => {
     vi.mocked(loadPhoto).mockResolvedValueOnce(first).mockResolvedValueOnce(second)
     const s = played()
     render(<ShareCardDialog session={s} playerId={idOf(s, 'Andrew')} onClose={() => {}} />)
-    const input = within(dialog()).getByLabelText(share.photoLabel)
 
-    await user.upload(input, file('one.jpg'))
+    await upload(user, file('one.jpg'))
     await waitFor(() => expect(lastCall(drawPlayerCard)[1].background).toEqual({ kind: 'photo', image: first }))
     expect(releasePhoto).not.toHaveBeenCalled()
 
-    await user.upload(input, file('two.jpg'))
+    await upload(user, file('two.jpg'), share.photoChange)
     await waitFor(() => expect(lastCall(drawPlayerCard)[1].background).toEqual({ kind: 'photo', image: second }))
     expect(releasePhoto).toHaveBeenCalledTimes(1)
     expect(releasePhoto).toHaveBeenCalledWith(first)
@@ -138,7 +197,7 @@ describe('ShareCardDialog: freeing the decoded photo', () => {
     const user = userEvent.setup()
     const s = played()
     const { unmount } = render(<ShareCardDialog session={s} playerId={idOf(s, 'Andrew')} onClose={() => {}} />)
-    await user.upload(within(dialog()).getByLabelText(share.photoLabel), file())
+    await upload(user, file())
     await waitFor(() => expect(lastCall(drawPlayerCard)[1].background).toEqual({ kind: 'photo', image: first }))
     expect(releasePhoto).not.toHaveBeenCalled()
     unmount()
@@ -151,10 +210,9 @@ describe('ShareCardDialog: freeing the decoded photo', () => {
     vi.mocked(loadPhoto).mockResolvedValueOnce(first).mockResolvedValueOnce(second)
     const s = played()
     const { unmount } = render(<ShareCardDialog session={s} onClose={() => {}} />)
-    const input = within(dialog()).getByLabelText(share.photoLabel)
-    await user.upload(input, file('one.jpg'))
+    await upload(user, file('one.jpg'))
     await waitFor(() => expect(lastCall(drawGroupCard)[1].background).toEqual({ kind: 'photo', image: first }))
-    await user.upload(input, file('two.jpg'))
+    await upload(user, file('two.jpg'), share.photoChange)
     await waitFor(() => expect(lastCall(drawGroupCard)[1].background).toEqual({ kind: 'photo', image: second }))
     unmount()
     expect(vi.mocked(releasePhoto).mock.calls).toEqual([[first], [second]])

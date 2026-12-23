@@ -5,8 +5,9 @@
 // Plan names: `buildSnapshot` needs no change (it already copies `session.courts`); `readSnapshot` lets a finished,
 // skipped (or cancelled) game sit on a court above `courts` (that court was removed later), up to `MAX_COURTS`; a
 // playing game must still be on a court within `courts`. No snapshot version change (v1 Points, v2 Winner only).
+// `addCourt` and `closeCourt` since T10.8; closing a court other than the last is in snapshot.t108close.test.ts.
 import { describe, expect, it } from 'vitest'
-import { MAX_COURTS, createSession, fillCourts, recordScore, recordWinner, removePlayer, setCourts, skipGame } from '../engine'
+import { MAX_COURTS, addCourt, closeCourt, createSession, fillCourts, recordScore, recordWinner, removePlayer, skipGame } from '../engine'
 import type { Session } from '../types'
 import { buildSnapshot, readSnapshot, sessionFromSnapshot } from './snapshot'
 
@@ -27,12 +28,12 @@ function removedAfter(end: 'scored' | 'skipped' | 'cancelled', scoring?: 'winner
   if (end === 'scored') s = scoring === 'winner' ? recordWinner(s, g.id, 'B') : recordScore(s, g.id, 11, 4)
   else if (end === 'skipped') s = skipGame(s, g.id)
   else s = removePlayer(s, g.teamA[0])
-  return fillCourts(setCourts(s, 1))
+  return fillCourts(closeCourt(s, 2))
 }
 
 describe('the snapshot shows the new court count (T9.4)', () => {
   it('after adding a court, the snapshot has courts 3 and the new court’s game', () => {
-    const s = fillCourts(setCourts(start(2, 10), 3))
+    const s = fillCourts(addCourt(start(2, 10)))
     const snap = buildSnapshot(s)
     expect(snap.courts).toBe(3)
     expect(snap.games.filter((g) => g.status === 'playing').map((g) => g.court)).toEqual([1, 2])
@@ -41,7 +42,7 @@ describe('the snapshot shows the new court count (T9.4)', () => {
   })
 
   it('after adding a court that fills, its game is in the snapshot on court 2', () => {
-    const s = fillCourts(setCourts(start(1, 8), 2))
+    const s = fillCourts(addCourt(start(1, 8)))
     const snap = buildSnapshot(s)
     expect(snap.courts).toBe(2)
     const g = snap.games.find((x) => x.court === 2)!
@@ -54,7 +55,7 @@ describe('the snapshot shows the new court count (T9.4)', () => {
   })
 
   it('12 courts read back', () => {
-    const s = fillCourts(setCourts(start(11, 10), 12))
+    const s = fillCourts(addCourt(start(11, 10)))
     expect(roundTrip(s)).toMatchObject({ courts: 12 })
   })
 })

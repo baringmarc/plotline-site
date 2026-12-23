@@ -1,76 +1,59 @@
 /**
- * "Share my card" on the player view (T6.5): the player picks their name, then the T8.7 player card is made on
- * their phone from the live board's session. Enabled once a game is scored, like "Share standings".
+ * "Make my card" on the player view (T6.5, T10.6a): the T8.7 player card, made on the player's phone from the live
+ * board's session. It's for the name this phone picked, or asks for one. Enabled once a game is scored; once
+ * ended, the recap makes the cards (T10.6b).
  */
-import { useCallback, useEffect, useId, useRef, useState } from 'react'
+import { useCallback, useRef, useState, type RefObject } from 'react'
 import { paddleStack } from '../../../config/paddleStack'
-import { standings } from '../engine'
+import { Icon } from '../Icon'
 import { ShareCardDialog } from '../shareCards/ShareCardDialog'
+import { Sheet } from '../Sheet'
 import type { Session } from '../types'
+import { NamePicker } from './NamePicker'
 
 const copy = paddleStack.viewer.myCard
 
-export function ShareMyCard({ session }: { session: Session }) {
-  const selectId = useId()
-  const [picking, setPicking] = useState(false)
-  const [picked, setPicked] = useState('')
-  const [card, setCard] = useState<string | null>(null)
-  const buttonRef = useRef<HTMLButtonElement>(null)
-  // The picker is gone by the time the dialog opens, so focus comes back to "Share my card" once it closes.
-  const refocus = useRef(false)
+interface ShareMyCardProps {
+  session: Session
+  me?: string | null
+  onPick?: (playerId: string) => void
+  /** The recap has every player's card (T10.6b), so there's no button; a card already open stays until it's closed. */
+  ended?: boolean
+  /** Where focus goes when that card closes, with the button gone. */
+  endedFocus: RefObject<HTMLElement | null>
+}
+
+export function ShareMyCard({ session, me = null, onPick, ended = false, endedFocus }: ShareMyCardProps) {
+  const [open, setOpen] = useState<'pick' | { card: string } | null>(null)
+  const button = useRef<HTMLButtonElement>(null)
+  // The card can follow the name sheet, so focus goes back to the button that started it.
   const close = useCallback(() => {
-    refocus.current = true
-    setCard(null)
-  }, [])
-  useEffect(() => {
-    if (card !== null || !refocus.current) return
-    refocus.current = false
-    buttonRef.current?.focus()
-  }, [card])
-
+    setOpen(null)
+    const back = button.current ?? endedFocus.current
+    back?.focus()
+  }, [endedFocus])
   const scored = session.games.some((g) => g.status === 'scored')
-  // Players in the standings (removed players aren't), by name, so a player finds themselves quickly.
-  const players = standings(session)
-    .map((r) => ({ id: r.playerId, name: r.name }))
-    .sort((a, b) => a.name.localeCompare(b.name, 'en'))
-  const valid = players.some((p) => p.id === picked)
-
-  const make = () => {
-    if (!valid) return
-    setCard(picked)
-    setPicking(false)
-  }
-
   return (
-    <div className="stack-share stack-my-card">
-      {!picking ? (
-        <div>
-          <button ref={buttonRef} type="button" className="btn main" disabled={!scored} onClick={() => setPicking(true)}>
-            {copy.button}
-          </button>
-        </div>
-      ) : (
-        <div className="stack-my-card-pick">
-          <label htmlFor={selectId}>{copy.pickLabel}</label>
-          <select id={selectId} value={picked} onChange={(e) => setPicked(e.target.value)}>
-            <option value="">{copy.pickPrompt}</option>
-            {players.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name}
-              </option>
-            ))}
-          </select>
-          <div className="stack-my-card-actions">
-            <button type="button" className="btn main" disabled={!valid} onClick={make}>
-              {copy.make}
-            </button>
-            <button type="button" className="btn ghost" onClick={() => setPicking(false)}>
-              {copy.cancel}
-            </button>
-          </div>
-        </div>
+    <>
+      {!ended && (
+        <button ref={button} type="button" className="lv-action main" disabled={!scored} onClick={() => setOpen(me ? { card: me } : 'pick')}>
+          <Icon name="share" size={18} />
+          {copy.button}
+        </button>
       )}
-      {card !== null && <ShareCardDialog session={session} playerId={card} onClose={close} />}
-    </div>
+      {open === 'pick' && !ended && (
+        <Sheet title={copy.pickTitle} onClose={close} fallbackFocus={() => endedFocus.current}>
+          <NamePicker
+            session={session}
+            submit={copy.make}
+            onPick={(id) => {
+              onPick?.(id)
+              setOpen({ card: id })
+            }}
+          />
+        </Sheet>
+      )}
+      {open !== null && open !== 'pick' && <ShareCardDialog session={session} playerId={open.card} onClose={close} />}
+    </>
   )
 }

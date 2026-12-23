@@ -1,6 +1,7 @@
 // `/paddle-stack/live/<code>` in every device-matrix project, both themes (TASKS.md T6.4): a venue's stack mid-play
 // and its final standings. The build points at production, so `get_live_stack` is answered here with a stack made
 // by the engine, and the Realtime WebSocket is held open without answering (the page stays on its first read).
+import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
 import { addPlayers, createSession, fillCourts, recordScore, timeOut } from '../src/features/stack/engine.ts'
 import { buildSnapshot } from '../src/features/stack/live/snapshot.ts'
@@ -8,14 +9,21 @@ import { checkPage, setTheme, stubNetwork, watch } from './helpers.ts'
 import { themes } from './matrix.ts'
 
 const NAMES = ['Ana', 'Ben', 'Carla', 'Dante', 'Ella', 'Felix', 'Gia', 'Hugo', 'Ines', 'Jun', 'Kiko', 'Lea']
-const cards = '.stack-viewer-venue, .stack-courts > *, .stack-line, .stack-out, .stack-standings, .stack-ended, aside.stack-venue'
+const cards = '.lv-header, .stack-viewer-venue, .lv-me, .lv-court, .lv-panel, .lv-actions, .rc-hero, .rc-find, .rc-panel, .rc-actions, aside.stack-venue'
 
-function stack(ended: boolean) {
-  let s = createSession({ format: 'fair', courts: 2, title: 'Sunday Open Play (ALL LEVELS)' })
-  s = fillCourts(addPlayers(s, NAMES))
-  s = fillCourts(recordScore(s, s.games[0].id, 11, 7))
-  s = fillCourts(recordScore(s, s.games[2].id, 11, 9))
-  s = timeOut(s, s.line[s.line.length - 1])
+const HARD = ['Maria Consolacion dela Cruz-Villanueva', 'Juan dela Cruz', 'Jose Miguel de la Cruz', 'Bartholomew Christopher Santos III', 'Ma. Theresa Cruz', 'Ana']
+
+/** 30 players with hard names, the same four winning twice, the last one on a break. */
+function hardStack() {
+  const names = Array.from({ length: 30 }, (_, i) => (i < HARD.length ? HARD[i] : `${HARD[i % HARD.length]} ${i}`))
+  let s = fillCourts(addPlayers(createSession({ format: 'fair', courts: 3, title: 'Sunday Open Play (ALL LEVELS)' }), names))
+  const won = ['x', 'y'].flatMap((n) => s.games.map((g) => ({ ...g, id: `${g.id}${n}`, status: 'scored' as const, scoreA: 11, scoreB: 5 })))
+  s = { ...s, games: [...won, ...s.games] }
+  return timeOut(s, s.line[s.line.length - 1])
+}
+
+function stack(ended: boolean, hard = false) {
+  const s = hard ? hardStack() : midStack()
   return {
     title: s.title,
     courts: s.courts,
@@ -27,12 +35,47 @@ function stack(ended: boolean) {
   }
 }
 
-async function open(page: Page, theme: (typeof themes)[number], ended: boolean) {
+function midStack() {
+  let s = createSession({ format: 'fair', courts: 2, title: 'Sunday Open Play (ALL LEVELS)' })
+  s = fillCourts(addPlayers(s, NAMES))
+  s = fillCourts(recordScore(s, s.games[0].id, 11, 7))
+  s = fillCourts(recordScore(s, s.games[2].id, 11, 9))
+  s = timeOut(s, s.line[s.line.length - 1])
+  return s
+}
+
+/** Words that a line break cuts in two, no accessibility violations, and every control at least 44 px (T10.6a). */
+async function checkHard(page: Page, scope: string) {
+  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => {}))))
+  const axe = await new AxeBuilder({ page }).include(scope).analyze()
+  expect(axe.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(', ')}`)).toEqual([])
+  const wrong = await page.locator(scope).evaluate((root) => {
+    const out: string[] = []
+    const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
+    for (let t = walk.nextNode(); t; t = walk.nextNode()) {
+      if (t.parentElement!.closest('.sr-only, select')) continue
+      for (const m of t.textContent!.matchAll(/[^\s-]+/g)) {
+        const range = document.createRange()
+        range.setStart(t, m.index)
+        range.setEnd(t, m.index + m[0].length)
+        if (new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size > 1) out.push(`${m[0]} is broken in "${t.textContent}"`)
+      }
+    }
+    for (const el of root.querySelectorAll('button, select, a.btn')) {
+      const r = el.getBoundingClientRect()
+      if (r.width > 0 && (r.width < 43.5 || r.height < 43.5)) out.push(`${el.textContent} is ${Math.round(r.width)}×${Math.round(r.height)}`)
+    }
+    return out
+  })
+  expect(wrong).toEqual([])
+}
+
+async function open(page: Page, theme: (typeof themes)[number], ended: boolean, hard = false) {
   watch(page)
   await stubNetwork(page)
   await page.route(
     (url) => url.pathname.endsWith('/rest/v1/rpc/get_live_stack'),
-    (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(stack(ended)) }),
+    (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(stack(ended, hard)) }),
   )
   await page.routeWebSocket(/\/realtime\//, () => {})
   await setTheme(page, theme)
@@ -45,20 +88,87 @@ for (const theme of themes) {
       await open(page, theme, false)
       await expect(page.getByRole('region', { name: /^Court 2\b/ })).toBeVisible()
       await expect(page.getByRole('link', { name: 'Book a court' })).toHaveAttribute('href', 'https://claudex-courts.plotline.fit/book')
-      await expect(page.getByRole('table', { name: 'Standings' })).toBeVisible()
+      // The board has its own header (T10.6a); the site's comes back once the stack has ended.
+      await expect(page.getByRole('navigation', { name: 'Main' })).toHaveCount(0)
       await checkPage(page, testInfo, { name: `live-viewer-${theme}`, cards })
+      await page.getByRole('button', { name: 'Full standings' }).click()
+      await expect(page.getByRole('dialog', { name: 'Standings' }).getByRole('table', { name: 'Standings' })).toBeVisible()
+      await checkPage(page, testInfo, { name: `live-viewer-standings-${theme}`, cards: '.sb-sheet > *' })
+    })
+
+    test('the recap with long names and 30 players (T10.6b)', async ({ page }, testInfo) => {
+      test.slow() // many axe runs: about 10 s alone, over 30 s on a busy machine
+      await open(page, theme, true, true)
+      const recap = page.getByRole('region', { name: 'Final standings' })
+      await expect(recap).toBeVisible()
+      await checkHard(page, '.stack-viewer')
+      await checkPage(page, testInfo, { name: `live-recap-hard-${theme}`, cards })
+      const find = recap.getByRole('searchbox', { name: 'Find your name' })
+      await find.fill('ma')
+      await checkHard(page, '.stack-viewer')
+      const found = recap.getByRole('listitem').getByRole('button').first()
+      const player = (await found.textContent())!
+      await found.click()
+      await expect(page.getByRole('dialog', { name: player, exact: true })).toBeVisible()
+      await checkHard(page, '.sb-sheet')
+      await checkPage(page, testInfo, { name: `live-recap-hard-player-${theme}`, cards: '.sb-sheet > *' })
+      await page.keyboard.press('Escape')
+      await find.fill('')
+      for (const name of ['Full standings', 'All games']) {
+        await recap.getByRole('button', { name, exact: true }).click()
+        await checkHard(page, '.sb-sheet')
+        await checkPage(page, testInfo, { name: `live-recap-hard-${name.split(' ')[1]}-${theme}`, cards: '.sb-sheet > *' })
+        await page.keyboard.press('Escape')
+        await expect(page.getByRole('dialog', { name })).toHaveCount(0)
+      }
+    })
+
+    test('long names and 30 players (T10.6a)', async ({ page }, testInfo) => {
+      await open(page, theme, false, true)
+      const place = page.getByRole('region', { name: 'Your place' })
+      await place.getByRole('combobox', { name: 'Your name' }).selectOption({ label: HARD[0] })
+      await place.getByRole('button', { name: 'Show my place' }).click()
+      await expect(place).toContainText(`${HARD[0]}, you’re`)
+      await checkHard(page, '.stack-viewer')
+      await checkPage(page, testInfo, { name: `live-viewer-hard-${theme}`, cards })
+      await page.getByRole('button', { name: 'Full standings' }).click()
+      await checkHard(page, '.sb-sheet')
+      await checkPage(page, testInfo, { name: `live-viewer-hard-standings-${theme}`, cards: '.sb-sheet > *' })
+    })
+
+    // T10.6a: a player says who they are once, and the page says where they stand, also after a reload.
+    test('where you stand', async ({ page }, testInfo) => {
+      await open(page, theme, false)
+      const place = page.getByRole('region', { name: 'Your place' })
+      await checkPage(page, testInfo, { name: `live-viewer-ask-${theme}`, cards })
+      await place.getByRole('combobox', { name: 'Your name' }).selectOption({ label: 'Carla' })
+      await place.getByRole('button', { name: 'Show my place' }).click()
+      await expect(place).toContainText('Carla, you’re')
+      await expect(page.getByRole('region', { name: 'Your games today' })).toBeVisible()
+      const words = await place.innerText()
+      await checkPage(page, testInfo, { name: `live-viewer-place-${theme}`, cards })
+      await page.evaluate(() => document.fonts.ready)
+      await page.reload()
+      await expect(place).toContainText('Carla, you’re')
+      expect(await place.innerText()).toBe(words)
+      await place.getByRole('button', { name: 'Not Carla? Change the name' }).click()
+      await expect(place.getByRole('combobox', { name: 'Your name' })).toBeVisible()
     })
 
     test('ended', async ({ page }, testInfo) => {
       await open(page, theme, true)
-      await expect(page.getByRole('heading', { name: 'Final standings' })).toBeVisible()
+      const recap = page.getByRole('region', { name: 'Final standings' })
+      await expect(recap.getByRole('searchbox', { name: 'Find your name' })).toBeVisible()
+      await expect(recap.getByRole('button', { name: 'Share standings' })).toBeEnabled()
+      // The board's own header goes with it, so the site's menu is back.
+      await expect(page.getByRole('navigation', { name: 'Main' })).toHaveCount(1)
       await checkPage(page, testInfo, { name: `live-viewer-ended-${theme}`, cards })
     })
 
-    // T6.5: a player picks their name and their card is made on the phone, with nothing sent anywhere.
-    test('share my card', async ({ page }, testInfo) => {
+    // T6.5, T10.6a: a player picks their name and their card is made on the phone, with nothing sent anywhere.
+    test('make my card', async ({ page }, testInfo) => {
       await open(page, theme, false)
-      // The page's own typeface (added on mount) finishes loading first; the card must fetch nothing more.
+      // The page's own typeface (added on mount) finishes loading first; the card then fetches only its fonts (T10.7a).
       await expect(page.locator('link[href*="Bricolage"]')).toHaveCount(1)
       await page.evaluate(async () => {
         const link = document.querySelector<HTMLLinkElement>('link[href*="Bricolage"]')!
@@ -70,13 +180,14 @@ for (const theme of themes) {
       // The viewer's own reads (a poll, Realtime) aren't the card's; anything else is.
       page.on('request', (r) => {
         const url = r.url()
-        if (url.startsWith('blob:') || url.startsWith('data:') || /get_live_stack|\/realtime\//.test(url)) return
+        if (/^(blob:|data:|https:\/\/fonts\.(googleapis|gstatic)\.com\/)|get_live_stack|\/realtime\//.test(url)) return
         requests.push(`${r.method()} ${url}`)
       })
-      await page.getByRole('button', { name: 'Share my card' }).click()
-      await checkPage(page, testInfo, { name: `live-viewer-pick-${theme}`, cards })
-      await page.getByRole('combobox', { name: 'Your name' }).selectOption({ label: 'Carla' })
       await page.getByRole('button', { name: 'Make my card' }).click()
+      const pick = page.getByRole('dialog', { name: 'Whose card?' })
+      await checkPage(page, testInfo, { name: `live-viewer-pick-${theme}`, cards: '.sb-sheet > *' })
+      await pick.getByRole('combobox', { name: 'Your name' }).selectOption({ label: 'Carla' })
+      await pick.getByRole('button', { name: 'Make the card' }).click()
       const dialog = page.getByRole('dialog', { name: 'Share a card' })
       await expect(dialog).toBeVisible()
       const img = dialog.getByRole('img', { name: 'Preview of the card' })
@@ -85,7 +196,7 @@ for (const theme of themes) {
       expect(requests).toEqual([])
       await dialog.getByRole('button', { name: 'Close' }).click()
       await expect(dialog).toBeHidden()
-      await expect(page.getByRole('button', { name: 'Share my card' })).toBeVisible()
+      await expect(page.getByRole('button', { name: 'Make my card' })).toBeVisible()
     })
   })
 }

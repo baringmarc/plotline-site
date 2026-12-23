@@ -1,13 +1,14 @@
 // T6.4 Player view (TASKS.md T6.4): `/paddle-stack/live/<code>`, view-only: the board, Up next, on a break and the
 // standings, with a "Last updated" line. A venue stack shows its logo, name and Book a court
-// (`https://<slug>.plotline.fit/book`). Ended shows the final standings; unknown or expired says "This stack has ended".
+// (`https://<slug>.plotline.fit/book`). Ended shows the recap (T10.6b), a region named `ended.title`; unknown or expired
+// says "This stack has ended".
 // Plan names: `PlayerView` in src/features/stack/live/PlayerView.tsx reads `code` from the route params and calls
 // `useLiveViewer(code)` (mocked here, so each state is set directly); the board is rebuilt with
 // `sessionFromSnapshot` and the standings come from the engine's `standings()`.
 // Copy: `paddleStack.viewer` (src/config/paddleStack.ts, re-exported by src/config/site.ts) with the keys
-// loading, notFound, error, notStarted, lastUpdated, bookCourt, finalStandings; the board's own copy is reused
+// loading, notFound, error, notStarted, lastUpdated, bookCourt; the board's own copy is reused
 // (`board.court`, `board.upNext`).
-import { render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { paddleStack } from '../../../config/site'
@@ -157,26 +158,30 @@ describe('PlayerView: the board, live (T6.4)', () => {
     }
   })
 
-  it('shows who is on a break, outside Up next and the courts', () => {
+  // T10.6a: the break list is in the Up next region, after the line.
+  it('shows who is on a break after the line, not in it and not on a court', () => {
     const s = midSession()
     const out = s.players.find((p) => p.status === 'out')!
     useLiveViewer.mockReturnValue(readyState(viewOf(s)))
     renderAt()
-    const upNext = screen.getByRole('region', { name: board.upNext })
-    expect(within(upNext).queryByText(out.name)).not.toBeInTheDocument()
-    // In the standings table too, so look outside it.
-    const table = screen.getByRole('table')
-    const elsewhere = screen.getAllByText(new RegExp(`\\b${out.name}\\b`)).filter((el) => !table.contains(el) && !upNext.contains(el))
-    expect(elsewhere.length).toBeGreaterThanOrEqual(1)
+    const [line, onBreak] = (screen.getByRole('region', { name: board.upNext }).textContent ?? '').split(board.onBreak)
+    expect(line).toContain(nameOf(s, s.line[s.line.length - 1]))
+    expect(line).not.toMatch(new RegExp(out.name))
+    expect(onBreak).toMatch(new RegExp(out.name))
+    for (const court of screen.getAllByRole('region', { name: new RegExp(`^${board.court} \\d`) })) {
+      expect(within(court).queryByText(new RegExp(`\\b${out.name}\\b`))).not.toBeInTheDocument()
+    }
   })
 
+  // T10.6a: the live board's standings are in a sheet, from Full standings.
   it('shows the standings worked out from the snapshot, leader first', () => {
     const s = midSession()
     useLiveViewer.mockReturnValue(readyState(viewOf(s)))
     renderAt()
+    fireEvent.click(screen.getByRole('button', { name: copy().fullStandings }))
     expect(screen.getByRole('heading', { name: paddleStack.standings.title })).toBeInTheDocument()
     const rows = standings(s)
-    const table = screen.getByRole('table')
+    const table = within(screen.getByRole('dialog', { name: paddleStack.standings.title })).getByRole('table')
     const bodyRows = within(table).getAllByRole('row').slice(1)
     expect(bodyRows).toHaveLength(rows.length)
     expect(within(bodyRows[0]).getByText(rows[0].name)).toBeInTheDocument()
@@ -187,7 +192,9 @@ describe('PlayerView: the board, live (T6.4)', () => {
     const s = midSession()
     useLiveViewer.mockReturnValue(readyState(viewOf(s)))
     renderAt()
-    for (const name of [board.enterScore, board.skipScore, board.timeOut, board.remove, board.backInLine, board.addSubmit, paddleStack.end.button, paddleStack.live.goLive]) {
+    // T10.3a: the board's controls are the two sides ("… won, court 1"), the court options and the session menu.
+    // T10.3b: Take a break and Leaves for the day are in each player's Options.
+    for (const name of [board.sideWon('', 1), board.courtOptions(1), board.score.none, paddleStack.session.menu, board.playerOptions(['']), board.takeBreak, board.leaves, board.backInLine, board.addSubmit, paddleStack.end.button, paddleStack.live.goLive]) {
       expect(screen.queryByRole('button', { name: new RegExp(name) })).not.toBeInTheDocument()
     }
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
@@ -267,7 +274,9 @@ describe('PlayerView: an ended stack (T6.4)', () => {
     const s = midSession()
     useLiveViewer.mockReturnValue(readyState(viewOf(s, { ended: true })))
     renderAt()
-    expect(screen.getByRole('heading', { name: copy().finalStandings })).toBeInTheDocument()
+    // The recap, whose Full standings are in a sheet (T10.6b).
+    expect(screen.getByRole('heading', { name: paddleStack.ended.title })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: paddleStack.recap.standings }))
     const table = screen.getByRole('table')
     expect(within(table).getAllByRole('row').slice(1)).toHaveLength(standings(s).length)
     expect(screen.queryByRole('region', { name: board.upNext })).not.toBeInTheDocument()

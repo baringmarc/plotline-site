@@ -23,15 +23,25 @@
 // single image; `share.pageAlt(n, of)` for each image when there are several); Share calls
 // `shareOrDownloadMany(files)` with `{ blob, fileName }` per image in order, the file name `share.groupFileName` for one
 // image and `share.groupPageFileName(n)` for several. The player card is unchanged (one image, `shareOrDownload`).
+//
+// T10.7a (TASKS.md Milestone 10): the group card is drawn in the picked font (`opts.font`, Stadium first; the radios are
+// in ShareCardDialog.layout.test.tsx), and its first image holds a podium and fewer rows, so the player counts here are
+// worked out from `groupPageCapacity(size, podium)`.
+//
+// T10.7b (the card studio, TASKS.md Milestone 10) moved the controls and split the button in two, so the lines above are
+// now: the sizes at the top; the backgrounds and the photo in the tab `share.tabs.court`; Share calls
+// `shareOrDownloadMany([{ blob, fileName }])` for a player's card too, beside `share.saveButton` (`saveImages`); both are
+// off until a card is drawn; Close is the board's `Sheet`'s. The tabs, Save, the Sticker and the way out are in
+// ShareCardDialog.studio.t107b.test.tsx.
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { paddleStack } from '../../../config/site'
 import { createSession, fillCourts, recordScore } from '../engine'
-import { shareOrDownload, shareOrDownloadMany } from '../shareImage'
+import { saveImages, shareOrDownloadMany } from '../shareImage'
 import type { Session } from '../types'
 import { BACKGROUNDS, DEFAULT_DARKNESS, loadPhoto } from './backgrounds'
-import { groupCardPages, groupPageCapacity, playerCardData, type GroupCardData } from './cardData'
+import { groupCardPages, groupPageCapacity, playerCardData, type CardSize, type GroupCardData } from './cardData'
 import { drawGroupCard, drawPlayerCard } from './drawCard'
 import { ShareCardDialog } from './ShareCardDialog'
 
@@ -49,7 +59,7 @@ vi.mock('../shareImage', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../shareImage')>()
   return {
     ...actual,
-    shareOrDownload: vi.fn(() => Promise.resolve('shared' as const)),
+    saveImages: vi.fn(),
     shareOrDownloadMany: vi.fn(() => Promise.resolve('shared' as const)),
   }
 })
@@ -77,6 +87,19 @@ function played(title = 'Saturday open play'): Session {
 
 const idOf = (s: Session, name: string) => s.players.find((p) => p.name === name)!.id
 const dialog = () => screen.getByRole('dialog', { name: share.dialogTitle })
+type User = ReturnType<typeof userEvent.setup>
+/** Opens the studio's Court tab: the backgrounds and the photo (T10.7b). */
+const openCourt = (user: User) => user.click(within(dialog()).getByRole('tab', { name: share.tabs.court }))
+async function uploadPhoto(user: User, file: File) {
+  await openCourt(user)
+  await user.upload(within(dialog()).getByLabelText(share.photoLabel), file)
+}
+/** Presses Share, once a card is drawn. */
+async function pressShare(user: User) {
+  const button = within(dialog()).getByRole('button', { name: share.shareButton })
+  await waitFor(() => expect(button).toBeEnabled())
+  await user.click(button)
+}
 const lastCall = <T extends (...args: never[]) => unknown>(fn: T) => {
   const calls = vi.mocked(fn).mock.calls
   return calls[calls.length - 1] as Parameters<T>
@@ -98,7 +121,6 @@ beforeEach(() => {
   Object.defineProperty(URL, 'revokeObjectURL', { value: vi.fn(), configurable: true, writable: true })
   vi.mocked(drawPlayerCard).mockImplementation(() => Promise.resolve(mocks.blob))
   vi.mocked(drawGroupCard).mockImplementation(() => Promise.resolve(mocks.blob))
-  vi.mocked(shareOrDownload).mockImplementation(() => Promise.resolve('shared'))
   vi.mocked(shareOrDownloadMany).mockImplementation(() => Promise.resolve('shared'))
   vi.mocked(loadPhoto).mockImplementation(() => Promise.resolve(mocks.image as unknown as CanvasImageSource))
 })
@@ -129,12 +151,14 @@ describe('ShareCardDialog: the player card preview', () => {
   })
 
   it('starts on the story size and the first built-in background', async () => {
+    const user = userEvent.setup()
     const s = played()
     render(<ShareCardDialog session={s} playerId={idOf(s, 'Andrew')} onClose={() => {}} />)
     await waitFor(() => expect(drawPlayerCard).toHaveBeenCalled())
     const sizes = within(dialog()).getByRole('radiogroup', { name: share.sizeLabel })
     expect(within(sizes).getByRole('radio', { name: share.sizes.story })).toBeChecked()
     expect(within(sizes).getByRole('radio', { name: share.sizes.post })).not.toBeChecked()
+    await openCourt(user)
     const bgs = within(dialog()).getByRole('radiogroup', { name: share.backgroundLabel })
     expect(within(bgs).getByRole('radio', { name: BACKGROUNDS[0].label })).toBeChecked()
     const [, opts] = lastCall(drawPlayerCard)
@@ -156,6 +180,7 @@ describe('ShareCardDialog: the player card preview', () => {
     const s = played()
     render(<ShareCardDialog session={s} playerId={idOf(s, 'Andrew')} onClose={() => {}} />)
     await waitFor(() => expect(drawPlayerCard).toHaveBeenCalled())
+    await openCourt(user)
     const bgs = within(dialog()).getByRole('radiogroup', { name: share.backgroundLabel })
     for (const b of BACKGROUNDS) expect(within(bgs).getByRole('radio', { name: b.label })).toBeInTheDocument()
     await user.click(within(bgs).getByRole('radio', { name: BACKGROUNDS[2].label }))
@@ -167,6 +192,7 @@ describe('ShareCardDialog: the player card preview', () => {
     const s = played()
     render(<ShareCardDialog session={s} playerId={idOf(s, 'Andrew')} onClose={() => {}} />)
     await waitFor(() => expect(drawPlayerCard).toHaveBeenCalled())
+    await openCourt(user)
     const input = within(dialog()).getByLabelText(share.photoLabel) as HTMLInputElement
     expect(input).toHaveAttribute('type', 'file')
     expect(input.getAttribute('accept') ?? '').toMatch(/image\//)
@@ -181,7 +207,7 @@ describe('ShareCardDialog: the player card preview', () => {
     const user = userEvent.setup()
     const s = played()
     render(<ShareCardDialog session={s} playerId={idOf(s, 'Andrew')} onClose={() => {}} />)
-    await user.upload(within(dialog()).getByLabelText(share.photoLabel), new File(['x'], 'me.png', { type: 'image/png' }))
+    await uploadPhoto(user, new File(['x'], 'me.png', { type: 'image/png' }))
     const slider = await within(dialog()).findByRole('slider', { name: share.darknessLabel })
     expect(slider).toHaveAttribute('min', '0')
     expect(slider).toHaveAttribute('max', '100')
@@ -198,11 +224,11 @@ describe('ShareCardDialog: the player card preview', () => {
     const s = played()
     render(<ShareCardDialog session={s} playerId={idOf(s, 'Juan')} onClose={() => {}} />)
     await waitFor(() => expect(drawPlayerCard).toHaveBeenCalled())
-    await user.click(within(dialog()).getByRole('button', { name: share.shareButton }))
-    await waitFor(() => expect(shareOrDownload).toHaveBeenCalledTimes(1))
-    expect(shareOrDownload).toHaveBeenCalledWith(mocks.blob, share.playerFileName('Juan'))
+    await pressShare(user)
+    await waitFor(() => expect(shareOrDownloadMany).toHaveBeenCalledTimes(1))
     // T9.1: the player card stays one image.
-    expect(shareOrDownloadMany).not.toHaveBeenCalled()
+    expect(shareOrDownloadMany).toHaveBeenCalledWith([{ blob: mocks.blob, fileName: share.playerFileName('Juan') }])
+    expect(saveImages).not.toHaveBeenCalled()
   })
 
   it('shares the card with the size and background picked', async () => {
@@ -210,49 +236,47 @@ describe('ShareCardDialog: the player card preview', () => {
     const s = played()
     render(<ShareCardDialog session={s} playerId={idOf(s, 'Juan')} onClose={() => {}} />)
     await waitFor(() => expect(drawPlayerCard).toHaveBeenCalled())
-    await user.click(within(dialog()).getByRole('radio', { name: share.sizes.post }))
-    await user.click(within(dialog()).getByRole('radio', { name: BACKGROUNDS[3].label }))
     const postBlob = new Blob(['post'], { type: 'image/png' })
     vi.mocked(drawPlayerCard).mockImplementation((_d, o) => Promise.resolve(o.size === 'post' && o.background.kind === 'builtin' && o.background.id === BACKGROUNDS[3].id ? postBlob : mocks.blob))
-    await user.click(within(dialog()).getByRole('button', { name: share.shareButton }))
-    await waitFor(() => expect(shareOrDownload).toHaveBeenCalledTimes(1))
-    // Whether the share reuses the preview's blob or draws again, it is the card picked.
-    const shared = vi.mocked(shareOrDownload).mock.calls[0][0]
+    await openCourt(user)
+    await user.click(within(dialog()).getByRole('radio', { name: share.sizes.post }))
+    await user.click(within(dialog()).getByRole('radio', { name: BACKGROUNDS[3].label }))
+    await pressShare(user)
+    await waitFor(() => expect(shareOrDownloadMany).toHaveBeenCalledTimes(1))
+    // Pressed before the preview caught up or after, it is the card picked.
+    expect(lastCall(shareOrDownloadMany)[0][0].blob).toBe(postBlob)
     const last = lastCall(drawPlayerCard)[1]
     expect(last.size).toBe('post')
     expect(last.background).toEqual({ kind: 'builtin', id: BACKGROUNDS[3].id })
-    expect([postBlob, mocks.blob]).toContain(shared)
   })
 
   it('shows the failure message when the card can’t be drawn, and shares nothing', async () => {
-    const user = userEvent.setup()
     vi.mocked(drawPlayerCard).mockImplementation(() => Promise.reject(new Error('no 2d context')))
     const s = played()
     render(<ShareCardDialog session={s} playerId={idOf(s, 'Andrew')} onClose={() => {}} />)
     expect(await within(dialog()).findByRole('alert')).toHaveTextContent(share.failed)
-    const btn = within(dialog()).getByRole('button', { name: share.shareButton })
-    if (!btn.hasAttribute('disabled')) await user.click(btn)
-    expect(shareOrDownload).not.toHaveBeenCalled()
+    for (const name of [share.shareButton, share.saveButton]) expect(within(dialog()).getByRole('button', { name })).toBeDisabled()
+    expect(within(dialog()).queryByRole('img')).not.toBeInTheDocument()
   })
 
   it('shows the failure message when the share or download throws', async () => {
     const user = userEvent.setup()
-    vi.mocked(shareOrDownload).mockRejectedValue(new Error('createObjectURL failed'))
+    vi.mocked(shareOrDownloadMany).mockRejectedValue(new Error('createObjectURL failed'))
     const s = played()
     render(<ShareCardDialog session={s} playerId={idOf(s, 'Andrew')} onClose={() => {}} />)
     await waitFor(() => expect(drawPlayerCard).toHaveBeenCalled())
-    await user.click(within(dialog()).getByRole('button', { name: share.shareButton }))
+    await pressShare(user)
     expect(await within(dialog()).findByRole('alert')).toHaveTextContent(share.failed)
   })
 
   it('shows no failure when the user cancels the share sheet', async () => {
     const user = userEvent.setup()
-    vi.mocked(shareOrDownload).mockResolvedValue('cancelled')
+    vi.mocked(shareOrDownloadMany).mockResolvedValue('cancelled')
     const s = played()
     render(<ShareCardDialog session={s} playerId={idOf(s, 'Andrew')} onClose={() => {}} />)
     await waitFor(() => expect(drawPlayerCard).toHaveBeenCalled())
-    await user.click(within(dialog()).getByRole('button', { name: share.shareButton }))
-    await waitFor(() => expect(shareOrDownload).toHaveBeenCalledTimes(1))
+    await pressShare(user)
+    await waitFor(() => expect(shareOrDownloadMany).toHaveBeenCalledTimes(1))
     expect(within(dialog()).queryByRole('alert')).not.toBeInTheDocument()
     expect(screen.queryByText(share.failed)).not.toBeInTheDocument()
   })
@@ -262,9 +286,10 @@ describe('ShareCardDialog: the player card preview', () => {
     const onClose = vi.fn()
     const s = played()
     render(<ShareCardDialog session={s} playerId={idOf(s, 'Andrew')} onClose={onClose} />)
-    await user.click(within(dialog()).getByRole('button', { name: share.close }))
+    await user.click(within(dialog()).getByRole('button', { name: paddleStack.board.score.close }))
     expect(onClose).toHaveBeenCalledTimes(1)
-    expect(shareOrDownload).not.toHaveBeenCalled()
+    expect(shareOrDownloadMany).not.toHaveBeenCalled()
+    expect(saveImages).not.toHaveBeenCalled()
   })
 
   it('makes no network request when previewing, picking a photo and sharing (the photo stays on the device)', async () => {
@@ -274,10 +299,10 @@ describe('ShareCardDialog: the player card preview', () => {
     const xhrOpen = vi.spyOn(XMLHttpRequest.prototype, 'open')
     const s = played()
     render(<ShareCardDialog session={s} playerId={idOf(s, 'Andrew')} onClose={() => {}} />)
-    await user.upload(within(dialog()).getByLabelText(share.photoLabel), new File(['x'], 'me.jpg', { type: 'image/jpeg' }))
+    await uploadPhoto(user, new File(['x'], 'me.jpg', { type: 'image/jpeg' }))
     await waitFor(() => expect(lastCall(drawPlayerCard)[1].background.kind).toBe('photo'))
-    await user.click(within(dialog()).getByRole('button', { name: share.shareButton }))
-    await waitFor(() => expect(shareOrDownload).toHaveBeenCalledTimes(1))
+    await pressShare(user)
+    await waitFor(() => expect(shareOrDownloadMany).toHaveBeenCalledTimes(1))
     expect(fetchSpy).not.toHaveBeenCalled()
     expect(xhrOpen).not.toHaveBeenCalled()
   })
@@ -291,6 +316,12 @@ function crowd(n: number, title = 'Sunday Open Play'): Session {
   const s = fillCourts(createSession({ format: 'fair', courts: 1, names, title }))
   return fillCourts(recordScore(s, s.games.find((g) => g.status === 'playing')!.id, 11, 7))
 }
+
+/**
+ * The fewest players of `crowd` that take this many images. Its one game puts two players on the podium: the winners,
+ * who share first place; the losers' point difference is behind everyone who waited.
+ */
+const crowdFor = (images: number, size: CardSize) => crowd(2 + groupPageCapacity(size, true) + (images - 2) * groupPageCapacity(size, false) + 1)
 
 /** A different PNG per image, so the preview and the share can be matched to their page. */
 function blobPerPage() {
@@ -359,36 +390,36 @@ describe('ShareCardDialog: the group card preview', () => {
     const s = played()
     render(<ShareCardDialog session={s} onClose={() => {}} />)
     await waitFor(() => expect(drawGroupCard).toHaveBeenCalled())
-    await user.click(within(dialog()).getByRole('button', { name: share.shareButton }))
+    await pressShare(user)
     await waitFor(() => expect(shareOrDownloadMany).toHaveBeenCalledTimes(1))
     expect(shareOrDownloadMany).toHaveBeenCalledWith([{ blob: mocks.blob, fileName: share.groupFileName }])
-    expect(shareOrDownload).not.toHaveBeenCalled()
+    expect(saveImages).not.toHaveBeenCalled()
   })
 
   it('takes a photo background and darkness for the group card too', async () => {
     const user = userEvent.setup()
     const s = played()
     render(<ShareCardDialog session={s} onClose={() => {}} />)
-    await user.upload(within(dialog()).getByLabelText(share.photoLabel), new File(['x'], 'court.jpg', { type: 'image/jpeg' }))
+    await uploadPhoto(user, new File(['x'], 'court.jpg', { type: 'image/jpeg' }))
     const slider = await within(dialog()).findByRole('slider', { name: share.darknessLabel })
     fireEvent.change(slider, { target: { value: '65' } })
-    await waitFor(() => expect(lastCall(drawGroupCard)[1]).toEqual({ size: 'story', background: { kind: 'photo', image: mocks.image }, darkness: 65 }))
+    await waitFor(() => expect(lastCall(drawGroupCard)[1]).toEqual({ size: 'story', background: { kind: 'photo', image: mocks.image }, darkness: 65, font: 'stadium' }))
   })
 
   for (const size of ['story', 'post'] as const) {
-    it(`puts all 24 players of a 24-player session on one ${size} image`, async () => {
+    it(`puts all 24 players of a 24-player session on the ${size} card, each once`, async () => {
       const user = userEvent.setup()
       const s = crowd(24)
       render(<ShareCardDialog session={s} onClose={() => {}} />)
       await waitFor(() => expect(drawGroupCard).toHaveBeenCalled())
       if (size === 'post') await user.click(within(dialog()).getByRole('radio', { name: share.sizes.post }))
       await waitFor(() => expect(lastCall(drawGroupCard)[1].size).toBe(size))
-      const [data] = lastCall(drawGroupCard)
-      expect(data.rows).toHaveLength(24)
-      expect(data).toMatchObject({ columns: 2, page: 1, pages: 1 })
-      expect(data).not.toHaveProperty('more')
-      expect(await within(dialog()).findByRole('img', { name: share.previewAlt })).toBeInTheDocument()
-      expect(within(dialog()).getAllByRole('img')).toHaveLength(1)
+      const pages = groupCardPages(s, { date: new Date(), size })
+      const drawn = lastGroupDraws(pages.length)
+      expect(drawn).toEqual(pages)
+      const names = drawn.flatMap((p) => [...p.podium, ...p.rows]).map((r) => r.name)
+      expect([...names].sort()).toEqual(s.players.map((p) => p.name).sort())
+      await waitFor(() => expect(within(dialog()).getAllByRole('img')).toHaveLength(pages.length))
     })
   }
 })
@@ -396,7 +427,7 @@ describe('ShareCardDialog: the group card preview', () => {
 describe('ShareCardDialog: a group card on several images (T9.1)', () => {
   it('draws every image and shows each one, named share.pageAlt(n, of), with its own picture', async () => {
     const blobFor = blobPerPage()
-    const s = crowd(groupPageCapacity('story') + 6) // 70: two story images
+    const s = crowdFor(2, 'story')
     render(<ShareCardDialog session={s} onClose={() => {}} />)
     const pages = groupCardPages(s, { date: new Date(), size: 'story' })
     expect(pages).toHaveLength(2)
@@ -412,10 +443,10 @@ describe('ShareCardDialog: a group card on several images (T9.1)', () => {
     expect(within(dialog()).queryByRole('img', { name: share.previewAlt })).not.toBeInTheDocument()
   })
 
-  it('goes from one image to two when the size changes: 40 players on a story, then on a post', async () => {
+  it('goes from one image to two when the size changes: one more than a post holds, on a story, then on a post', async () => {
     const user = userEvent.setup()
     blobPerPage()
-    const s = crowd(40)
+    const s = crowdFor(2, 'post')
     render(<ShareCardDialog session={s} onClose={() => {}} />)
     expect(await within(dialog()).findByRole('img', { name: share.previewAlt })).toBeInTheDocument()
     expect(lastCall(drawGroupCard)[0]).toEqual(groupCardPages(s, { date: new Date(), size: 'story' })[0])
@@ -429,41 +460,39 @@ describe('ShareCardDialog: a group card on several images (T9.1)', () => {
   it('shares every image together, in order, by its page file name', async () => {
     const user = userEvent.setup()
     const blobFor = blobPerPage()
-    const s = crowd(2 * groupPageCapacity('post') + 1) // 73: three post images
+    const s = crowdFor(3, 'post')
     render(<ShareCardDialog session={s} onClose={() => {}} />)
     await waitFor(() => expect(drawGroupCard).toHaveBeenCalled())
     await user.click(within(dialog()).getByRole('radio', { name: share.sizes.post }))
     expect(await within(dialog()).findByRole('img', { name: share.pageAlt(3, 3) })).toBeInTheDocument()
-    await user.click(within(dialog()).getByRole('button', { name: share.shareButton }))
+    await pressShare(user)
     await waitFor(() => expect(shareOrDownloadMany).toHaveBeenCalledTimes(1))
     expect(shareOrDownloadMany).toHaveBeenCalledWith([
       { blob: blobFor(1), fileName: share.groupPageFileName(1) },
       { blob: blobFor(2), fileName: share.groupPageFileName(2) },
       { blob: blobFor(3), fileName: share.groupPageFileName(3) },
     ])
-    expect(shareOrDownload).not.toHaveBeenCalled()
+    expect(saveImages).not.toHaveBeenCalled()
   })
 
   it('shows the failure message and shares nothing when one of the images can’t be drawn', async () => {
-    const user = userEvent.setup()
     vi.mocked(drawGroupCard).mockImplementation((d: GroupCardData) => (d.page === 2 ? Promise.reject(new Error('no 2d context')) : Promise.resolve(mocks.blob)))
-    const s = crowd(groupPageCapacity('story') + 1)
+    const s = crowdFor(2, 'story')
     render(<ShareCardDialog session={s} onClose={() => {}} />)
     expect(await within(dialog()).findByRole('alert')).toHaveTextContent(share.failed)
-    const btn = within(dialog()).getByRole('button', { name: share.shareButton })
-    if (!btn.hasAttribute('disabled')) await user.click(btn)
-    expect(shareOrDownloadMany).not.toHaveBeenCalled()
-    expect(shareOrDownload).not.toHaveBeenCalled()
+    // Not the images that could be drawn either.
+    for (const name of [share.shareButton, share.saveButton]) expect(within(dialog()).getByRole('button', { name })).toBeDisabled()
+    expect(within(dialog()).queryByRole('img')).not.toBeInTheDocument()
   })
 
   it('shows the failure message when sharing the images throws', async () => {
     const user = userEvent.setup()
     blobPerPage()
     vi.mocked(shareOrDownloadMany).mockRejectedValue(new Error('createObjectURL failed'))
-    const s = crowd(groupPageCapacity('story') + 1)
+    const s = crowdFor(2, 'story')
     render(<ShareCardDialog session={s} onClose={() => {}} />)
     await within(dialog()).findByRole('img', { name: share.pageAlt(2, 2) })
-    await user.click(within(dialog()).getByRole('button', { name: share.shareButton }))
+    await pressShare(user)
     expect(await within(dialog()).findByRole('alert')).toHaveTextContent(share.failed)
   })
 
@@ -471,17 +500,17 @@ describe('ShareCardDialog: a group card on several images (T9.1)', () => {
     const user = userEvent.setup()
     blobPerPage()
     vi.mocked(shareOrDownloadMany).mockResolvedValue('cancelled')
-    const s = crowd(groupPageCapacity('story') + 1)
+    const s = crowdFor(2, 'story')
     render(<ShareCardDialog session={s} onClose={() => {}} />)
     await within(dialog()).findByRole('img', { name: share.pageAlt(2, 2) })
-    await user.click(within(dialog()).getByRole('button', { name: share.shareButton }))
+    await pressShare(user)
     await waitFor(() => expect(shareOrDownloadMany).toHaveBeenCalledTimes(1))
     expect(within(dialog()).queryByRole('alert')).not.toBeInTheDocument()
   })
 
   it('revokes every image’s object URL when the dialog closes', async () => {
     blobPerPage()
-    const s = crowd(groupPageCapacity('story') + 1)
+    const s = crowdFor(2, 'story')
     const { unmount } = render(<ShareCardDialog session={s} onClose={() => {}} />)
     await within(dialog()).findByRole('img', { name: share.pageAlt(2, 2) })
     unmount()

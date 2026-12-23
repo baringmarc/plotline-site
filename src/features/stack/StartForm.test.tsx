@@ -5,21 +5,24 @@
 // Structure the tests rely on (the plan's names):
 // - `StartForm({ onStart })` in ./StartForm.tsx calls `onStart(session)` with the new session; StackPage renders it
 //   when no session is saved (and still calls `fillCourts` on it);
-// - order: title box (`start.titleLabel`), Singles/Doubles radios (group `start.playLabel`), courts `<select>`
-//   (`start.courtsLabel`), the names box (`start.namesLabel`), the format radios (group `start.formatLabel`, one
-//   radio per offered `formats[]`, each card's label holding its label, hint and badge). T8.9: no Teams fieldset;
+// - order (T10.4): the names box (`start.namesLabel`), the format radios (group `start.formatLabel`, one radio per
+//   offered `formats[]`, each card's label holding its label, hint and badge), Singles/Doubles radios (group
+//   `start.playLabel`), Scoring, the courts stepper (group `start.courtsLabel`: buttons `start.fewerCourts` and
+//   `start.moreCourts`, the number in a status), the title box (`start.titleLabel`), then the submit button
+//   (`start.submitWith(players, courts)`, or `start.submit` with no names). T8.9: no Teams fieldset;
 // - Acceptance (user, 2026-11-18, from the by-eye check): six formats (Round Robin merged into "Americano (Round
 //   Robin)", `round-robin` never offered); each card's badge sits on the name's line: inside the radio's label, a
 //   heading row `.stack-format-head` holds the name `<b>` (the label) and, right after it, the badge `.stack-badge`;
 //   the badge isn't inside the hint. The radio's accessible name is the label alone;
 // - the selected format's `details` in an element with class `stack-format-details`;
-// - under `start.playersLabel`, one chip per parsed name with a level `<select>` named `start.levelFor(name)`:
-//   an empty option `start.noLevel` (selected by default), then `start.levels[].label`;
-// - T8.9 pair locks: when `locksOffered(play, format)`, each unpaired chip has a `<select>` named
-//   `start.pairWith(name)` whose options are the other unpaired names (value = the name), first option
-//   `start.pairPlaceholder` with value ''. A locked pair shows as `role="group"` named `${a} & ${b}` (list order)
-//   holding both chips, plus a button named `${start.unlock} ${a} & ${b}`. The pairs reach the session locked, each
-//   pair at its further-back partner's spot; locks are ignored where they aren't offered;
+// - T10.4: pasted names (two or more), or Done (`start.namesDone`), show under the h2 `start.playersCount(n)` as one
+//   chip per parsed name: a button named by the name, and its level when set. It opens a dialog named by the names,
+//   with a radio group `start.levelFor(name)`: `start.noLevel` (checked by default), then `start.levels[].label`;
+// - T8.9 pair locks: when `locksOffered(play, format)`, a solo's dialog has `start.pair`, which shows `start.pairWho`
+//   and a button per other unpaired name. A locked pair is one chip, `${a} & ${b}` (list order), whose dialog has both
+//   level groups and `start.unlock`. The pairs reach the session locked, each pair at its further-back partner's spot;
+//   locks are ignored where they aren't offered;
+// - T10.4's own cases (editing the list, focus, the stepper's ends, the button's text) are in StartForm.t104.test.tsx;
 // - formats hidden by the play choice are not rendered, and a hidden choice resets to an offered one;
 // - Acceptance (user, 2026-11-18, second by-eye look): `.stack-formats` holds exactly two `.stack-formats-col`
 //   children; the first holds the offered 'left' cards (`label.stack-format`: fair, americano, winners-split), the
@@ -90,30 +93,77 @@ const formatRadios = () => within(formatGroup()).getAllByRole('radio')
 const playRadio = (id: 'singles' | 'doubles') =>
   within(screen.getByRole('group', { name: start.playLabel })).getByRole('radio', { name: re(playLabel(id)) })
 const namesBox = () => screen.getByRole('textbox', { name: start.namesLabel })
-const levelSelect = (name: string) => screen.getByRole('combobox', { name: start.levelFor(name) })
-const levelSelects = () => screen.queryAllByRole('combobox').filter((el) => (el.getAttribute('aria-label') ?? '').startsWith(start.levelFor('').trim()))
-const pairSelect = (name: string) => screen.queryByRole('combobox', { name: start.pairWith(name) })
-const pairGroup = (a: string, b: string) => screen.queryByRole('group', { name: `${a} & ${b}` })
-const unlockButton = (a: string, b: string) => screen.queryByRole('button', { name: `${start.unlock} ${a} & ${b}` })
+/** A side's chip, whatever levels it shows: `chip('Ana')`, or a pair's `chip('Ana', 'Ben')`. */
+const chip = (...names: string[]) => {
+  const levels = start.levels.map((l) => l.label).join('|')
+  const parts = names.map((n) => `${n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}( (${levels}))?`)
+  return screen.queryByRole('button', { name: new RegExp(`^${parts.join(' & ')}$`) })
+}
+/** Opens a side's chip: its dialog, named by the names alone. */
+async function openChip(user: User, ...names: string[]) {
+  expect(chip(...names), `${names.join(' & ')} has a chip`).not.toBeNull()
+  await user.click(chip(...names)!)
+  return within(screen.getByRole('dialog', { name: names.join(' & ') }))
+}
+async function closeDialog(user: User) {
+  await user.keyboard('{Escape}')
+  expect(screen.queryByRole('dialog')).toBeNull()
+}
+/** The level radio group of one player in an open dialog: a fieldset (role group) or a role="radiogroup". */
+const levelGroup = (dialog: ReturnType<typeof within>, name: string) =>
+  dialog.queryByRole('radiogroup', { name: start.levelFor(name) }) ?? dialog.getByRole('group', { name: start.levelFor(name) })
+/** Sets a player's level from their chip; `side` is the whole pair when they're in one. */
+async function setLevel(user: User, name: string, level: string, side: string[] = [name]) {
+  const radio = within(levelGroup(await openChip(user, ...side), name)).getByRole('radio', { name: level })
+  await user.click(radio)
+  expect(radio).toBeChecked()
+  await closeDialog(user)
+}
+/** Who a player can pair with, from their chip (closed again after); null where there is no Pair with someone. */
+async function partnersOf(user: User, name: string): Promise<string[] | null> {
+  const dialog = await openChip(user, name)
+  expect(levelGroup(dialog, name)).toBeInTheDocument()
+  const button = dialog.queryByRole('button', { name: start.pair })
+  let found: string[] | null = null
+  if (button) {
+    await user.click(button)
+    expect(dialog.getByText(start.pairWho)).toBeInTheDocument()
+    found = ['Andrew', 'Maria', 'Juan', 'Jose', 'Ana', 'Ben'].filter((n) => dialog.queryByRole('button', { name: n }))
+  }
+  await closeDialog(user)
+  return found
+}
+/** The Courts stepper. */
+const courtsGroup = () => within(screen.getByRole('group', { name: start.courtsLabel }))
+const courtsNow = () => Number(courtsGroup().getByRole('status').textContent)
+async function chooseCourts(user: User, n: number) {
+  const from = courtsNow()
+  for (let i = 0; i < Math.abs(n - from); i++) {
+    await user.click(courtsGroup().getByRole('button', { name: n > from ? start.moreCourts : start.fewerCourts }))
+  }
+  expect(courtsNow()).toBe(n)
+}
 const details = (container: HTMLElement) => container.querySelectorAll('.stack-format-details')
 const labelText = (el: HTMLElement) => [...((el as HTMLInputElement).labels ?? [])].map((l) => l.textContent ?? '').join(' ')
 const checkedFormat = () => formatRadios().find((r) => (r as HTMLInputElement).checked)
-const optionsOf = (select: HTMLElement) => (within(select).getAllByRole('option') as HTMLOptionElement[]).map((o) => ({ value: o.value, text: o.textContent }))
 
 async function typeNames(user: User, text: string) {
   await user.click(namesBox())
   await user.paste(text)
 }
 
+/** The submit button, with or without names in (its exact text is in StartForm.t104.test.tsx). */
+const submitButton = () => screen.getByRole('button', { name: /^Start (the stack|with \d+ players? on \d+ courts?)$/ })
 async function submit(user: User) {
-  await user.click(screen.getByRole('button', { name: start.submit }))
+  await user.click(submitButton())
 }
 
-/** Locks `b` as `a`'s partner from `a`'s pair picker. */
+/** Locks `b` as `a`'s partner from `a`'s chip. */
 async function pair(user: User, a: string, b: string) {
-  const select = pairSelect(a)
-  expect(select, `${a} has a pair picker`).not.toBeNull()
-  await user.selectOptions(select!, b)
+  const dialog = await openChip(user, a)
+  await user.click(dialog.getByRole('button', { name: start.pair }))
+  await user.click(dialog.getByRole('button', { name: b }))
+  expect(screen.queryByRole('dialog')).toBeNull()
 }
 
 const FOUR = 'Andrew\nMaria\nJuan\nJose'
@@ -250,7 +300,7 @@ describe('StartForm: the format cards sit in two columns (user, 2026-11-18, seco
     expect(right).toEqual(['mexicano', 'winners-losers', 'skill-groups'])
   })
 
-  it('the radios’ DOM order is the config order: the left column, then the right (one column on phones)', () => {
+  it('the radios’ DOM order is the config order: the left column, then the right (one sideways row on phones, T10.4)', () => {
     renderForm()
     expect(formatRadios().map((r) => (r as HTMLInputElement).value)).toEqual([
       'fair',
@@ -294,28 +344,35 @@ describe('StartForm: the format cards sit in two columns (user, 2026-11-18, seco
   })
 })
 
-describe('StartForm: the order of the start card (T8.5; no Teams since T8.9)', () => {
-  it('title, play, courts, players, then rotation', () => {
+describe('StartForm: the order of the start card (T8.5; no Teams since T8.9; T10.4’s order)', () => {
+  it('players, rotation, play, scoring, courts, title, then the submit button', () => {
     renderForm()
     const order = [
-      screen.getByRole('textbox', { name: start.titleLabel }),
-      playRadio('singles'),
-      screen.getByRole('combobox', { name: start.courtsLabel }),
       namesBox(),
       formatRadios()[0],
+      playRadio('singles'),
+      within(screen.getByRole('group', { name: start.scoringLabel })).getAllByRole('radio')[0],
+      screen.getByRole('group', { name: start.courtsLabel }),
+      screen.getByRole('textbox', { name: start.titleLabel }),
+      submitButton(),
     ]
     for (let i = 1; i < order.length; i++) {
       expect(order[i - 1].compareDocumentPosition(order[i]) & Node.DOCUMENT_POSITION_FOLLOWING, `item ${i}`).toBeTruthy()
     }
   })
 
-  it('courts is still a select, 1 to 12', () => {
+  it('courts is a stepper, 1 to 12 (T10.4)', async () => {
+    const user = userEvent.setup()
     renderForm()
-    const select = screen.getByRole('combobox', { name: start.courtsLabel })
-    expect(select.tagName).toBe('SELECT')
-    expect(within(select).getAllByRole('option').map((o) => (o as HTMLOptionElement).value)).toEqual(
-      Array.from({ length: 12 }, (_, i) => String(i + 1)),
-    )
+    expect(screen.queryByRole('combobox', { name: start.courtsLabel })).toBeNull()
+    await chooseCourts(user, 1)
+    const seen = [courtsNow()]
+    const more = courtsGroup().getByRole('button', { name: start.moreCourts })
+    for (let i = 0; i < 20 && !(more as HTMLButtonElement).disabled; i++) {
+      await user.click(more)
+      seen.push(courtsNow())
+    }
+    expect(seen).toEqual(Array.from({ length: 12 }, (_, i) => i + 1))
   })
 })
 
@@ -325,7 +382,7 @@ describe('StartForm: the title reaches the session (T8.5)', () => {
     const { onStart } = renderForm()
     await user.click(screen.getByRole('textbox', { name: start.titleLabel }))
     await user.paste('  Sunday Open Play  ')
-    await user.selectOptions(screen.getByRole('combobox', { name: start.courtsLabel }), '3')
+    await chooseCourts(user, 3)
     await user.click(formatRadio('americano')!)
     await typeNames(user, FOUR)
     await submit(user)
@@ -384,13 +441,14 @@ describe('StartForm: singles hides the doubles-only choices (T8.5, T8.9)', () =>
     offered.forEach((id, i) => expect(labels[i], id).toMatch(re(fmt(id).label)))
   })
 
-  it('singles shows no pair pickers, and a pair locked in doubles is dropped: the singles session has no locks', async () => {
+  it('singles offers no pairing, and a pair locked in doubles is dropped: the singles session has no locks', async () => {
     const user = userEvent.setup()
     const { onStart } = renderForm()
     await typeNames(user, 'Andrew\nMaria\nJuan')
     await pair(user, 'Andrew', 'Maria')
     await user.click(playRadio('singles'))
-    for (const n of ['Andrew', 'Maria', 'Juan']) expect(pairSelect(n), n).toBeNull()
+    expect(chip('Andrew', 'Maria')).toBeNull()
+    for (const n of ['Andrew', 'Maria', 'Juan']) expect(await partnersOf(user, n), n).toBeNull()
     await submit(user)
     expect(onStart).toHaveBeenCalledTimes(1)
     const s = onStart.mock.calls[0][0]
@@ -423,35 +481,40 @@ describe('StartForm: singles hides the doubles-only choices (T8.5, T8.9)', () =>
 })
 
 describe('StartForm: a chip per name with an optional level (T8.5)', () => {
-  it('shows the players heading and one level picker per parsed name (numbering and repeats ignored)', async () => {
+  it('shows the players heading and one chip per parsed name (numbering and repeats ignored)', async () => {
     const user = userEvent.setup()
     renderForm()
     await typeNames(user, '1. Andrew\n2. Maria\n3. andrew\n4. Juan')
-    expect(screen.getByText(start.playersLabel)).toBeInTheDocument()
-    expect(levelSelect('Andrew')).toBeInTheDocument()
-    expect(levelSelect('Maria')).toBeInTheDocument()
-    expect(levelSelect('Juan')).toBeInTheDocument()
-    expect(screen.queryByRole('combobox', { name: start.levelFor('andrew') })).toBeNull()
-    expect(levelSelects()).toHaveLength(3)
+    expect(screen.getByRole('heading', { level: 2, name: start.playersCount(3) })).toBeInTheDocument()
+    expect(chip('Andrew')).toBeInTheDocument()
+    expect(chip('Maria')).toBeInTheDocument()
+    expect(chip('Juan')).toBeInTheDocument()
+    expect(chip('andrew')).toBeNull()
+    expect(screen.getAllByRole('button', { name: /^andrew$/i })).toHaveLength(1)
   })
 
-  it('each level picker offers no level (selected) then the three levels', async () => {
+  it('a chip’s dialog offers no level (checked) then the three levels, each the engine’s value', async () => {
     const user = userEvent.setup()
-    renderForm()
-    await typeNames(user, 'Andrew')
-    const select = levelSelect('Andrew') as HTMLSelectElement
-    const options = within(select).getAllByRole('option') as HTMLOptionElement[]
-    expect(options.map((o) => o.textContent)).toEqual([start.noLevel, ...start.levels.map((l) => l.label)])
-    expect(options.slice(1).map((o) => o.value)).toEqual(start.levels.map((l) => String(l.value)))
-    expect(options[0]).toHaveProperty('selected', true)
+    const { onStart } = renderForm()
+    await typeNames(user, FOUR)
+    const radios = within(levelGroup(await openChip(user, 'Andrew'), 'Andrew')).getAllByRole('radio')
+    const words = [start.noLevel, ...start.levels.map((l) => l.label)]
+    expect(radios).toHaveLength(words.length)
+    words.forEach((word, i) => expect(radios[i]).toHaveAccessibleName(word))
+    expect(radios[0]).toBeChecked()
+    await closeDialog(user)
+    for (const [i, name] of ['Andrew', 'Maria', 'Juan'].entries()) await setLevel(user, name, start.levels[i].label)
+    await submit(user)
+    const s = onStart.mock.calls[0][0]
+    expect(['Andrew', 'Maria', 'Juan'].map((n) => byName(s, n).level)).toEqual(start.levels.map((l) => l.value))
   })
 
   it('levels reach the session; players left at no level have none', async () => {
     const user = userEvent.setup()
     const { onStart } = renderForm()
     await typeNames(user, FOUR)
-    await user.selectOptions(levelSelect('Andrew'), start.levels[2].label)
-    await user.selectOptions(levelSelect('Juan'), start.levels[0].label)
+    await setLevel(user, 'Andrew', start.levels[2].label)
+    await setLevel(user, 'Juan', start.levels[0].label)
     await submit(user)
     const s = onStart.mock.calls[0][0]
     expect(byName(s, 'Andrew').level).toBe(3)
@@ -464,8 +527,8 @@ describe('StartForm: a chip per name with an optional level (T8.5)', () => {
     const user = userEvent.setup()
     const { onStart } = renderForm()
     await typeNames(user, FOUR)
-    await user.selectOptions(levelSelect('Maria'), start.levels[1].label)
-    await user.selectOptions(levelSelect('Maria'), start.noLevel)
+    await setLevel(user, 'Maria', start.levels[1].label)
+    await setLevel(user, 'Maria', start.noLevel)
     await submit(user)
     expect(byName(onStart.mock.calls[0][0], 'Maria').level).toBeUndefined()
   })
@@ -475,74 +538,69 @@ describe('StartForm: a chip per name with an optional level (T8.5)', () => {
     const { onStart } = renderForm()
     await user.click(playRadio('singles'))
     await typeNames(user, 'Andrew\nMaria')
-    await user.selectOptions(levelSelect('Maria'), start.levels[1].label)
+    await setLevel(user, 'Maria', start.levels[1].label)
     await submit(user)
     expect(byName(onStart.mock.calls[0][0], 'Maria').level).toBe(2)
   })
 })
 
 describe('StartForm: pairs are locked among the name chips (T8.9)', () => {
-  it('in doubles, each chip has a pair picker: a placeholder (value "") first, then the other names (value = the name)', async () => {
+  it('in doubles, each chip offers Pair with someone: the other names, and looking pairs nobody', async () => {
     const user = userEvent.setup()
     renderForm()
     await typeNames(user, FOUR)
     for (const n of ['Andrew', 'Maria', 'Juan', 'Jose']) {
-      const select = pairSelect(n)
-      expect(select, `${n} has a pair picker`).not.toBeNull()
-      const options = optionsOf(select!)
-      expect(options[0]).toEqual({ value: '', text: start.pairPlaceholder })
-      const others = ['Andrew', 'Maria', 'Juan', 'Jose'].filter((x) => x !== n)
-      expect(options.slice(1).map((o) => o.value).sort(), n).toEqual([...others].sort())
-      expect(options.slice(1).map((o) => o.text).sort(), n).toEqual([...others].sort())
-      expect((select as HTMLSelectElement).value, n).toBe('')
+      expect(await partnersOf(user, n), n).toEqual(['Andrew', 'Maria', 'Juan', 'Jose'].filter((x) => x !== n))
     }
+    for (const n of ['Andrew', 'Maria', 'Juan', 'Jose']) expect(chip(n), `${n} is still on their own`).not.toBeNull()
   })
 
-  it('shows start.pairsHint where locks are offered', async () => {
+  it('shows start.chipsHint, which names partners, where locks are offered', async () => {
     const user = userEvent.setup()
     renderForm()
     await typeNames(user, FOUR)
-    expect(screen.getByText(start.pairsHint)).toBeInTheDocument()
+    expect(screen.getByText(start.chipsHint)).toBeInTheDocument()
+    expect(screen.queryByText(start.chipsHintLevel)).toBeNull()
   })
 
-  it('picking a partner shows the pair as a group named "A & B" (list order) holding both chips, with an Unlock button', async () => {
+  it('picking a partner shows the pair as one chip "A & B" (list order), whose dialog has both levels and Unlock', async () => {
     const user = userEvent.setup()
     renderForm()
     await typeNames(user, FOUR)
     await pair(user, 'Juan', 'Andrew')
-    const group = pairGroup('Andrew', 'Juan')
-    expect(group, 'the pair group').not.toBeNull()
-    expect(within(group!).getByRole('combobox', { name: start.levelFor('Andrew') })).toBeInTheDocument()
-    expect(within(group!).getByRole('combobox', { name: start.levelFor('Juan') })).toBeInTheDocument()
-    expect(group).not.toHaveTextContent('Maria')
-    expect(unlockButton('Andrew', 'Juan')).not.toBeNull()
-    expect(pairGroup('Juan', 'Andrew')).toBeNull()
+    expect(chip('Andrew', 'Juan'), 'the pair’s chip').not.toBeNull()
+    expect(chip('Juan', 'Andrew')).toBeNull()
+    expect(chip('Andrew')).toBeNull()
+    expect(chip('Juan')).toBeNull()
+    const dialog = await openChip(user, 'Andrew', 'Juan')
+    expect(levelGroup(dialog, 'Andrew')).toBeInTheDocument()
+    expect(levelGroup(dialog, 'Juan')).toBeInTheDocument()
+    expect(dialog.queryByText(/Maria/)).toBeNull()
+    expect(dialog.getByRole('button', { name: start.unlock })).toBeInTheDocument()
   })
 
-  it('a paired name has no pair picker and leaves the others’ pickers', async () => {
+  it('a paired name can’t be paired again, and leaves the others’ choices', async () => {
     const user = userEvent.setup()
     renderForm()
     await typeNames(user, FOUR)
     await pair(user, 'Andrew', 'Maria')
-    expect(pairSelect('Andrew')).toBeNull()
-    expect(pairSelect('Maria')).toBeNull()
-    expect(optionsOf(pairSelect('Juan')!)).toEqual([
-      { value: '', text: start.pairPlaceholder },
-      { value: 'Jose', text: 'Jose' },
-    ])
-    expect(optionsOf(pairSelect('Jose')!).map((o) => o.value)).toEqual(['', 'Juan'])
+    const dialog = await openChip(user, 'Andrew', 'Maria')
+    expect(dialog.queryByRole('button', { name: start.pair })).toBeNull()
+    await closeDialog(user)
+    expect(await partnersOf(user, 'Juan')).toEqual(['Jose'])
+    expect(await partnersOf(user, 'Jose')).toEqual(['Juan'])
   })
 
-  it('Unlock splits the pair: the group goes and both chips get their pickers back', async () => {
+  it('Unlock splits the pair: its chip goes and both names can pair again', async () => {
     const user = userEvent.setup()
     const { onStart } = renderForm()
     await typeNames(user, FOUR)
     await pair(user, 'Andrew', 'Maria')
-    await user.click(unlockButton('Andrew', 'Maria')!)
-    expect(pairGroup('Andrew', 'Maria')).toBeNull()
-    expect(unlockButton('Andrew', 'Maria')).toBeNull()
-    expect(pairSelect('Andrew')).not.toBeNull()
-    expect(pairSelect('Maria')).not.toBeNull()
+    await user.click((await openChip(user, 'Andrew', 'Maria')).getByRole('button', { name: start.unlock }))
+    expect(chip('Andrew', 'Maria')).toBeNull()
+    expect(screen.queryByRole('button', { name: start.unlock })).toBeNull()
+    expect(await partnersOf(user, 'Andrew')).toEqual(['Maria', 'Juan', 'Jose'])
+    expect(await partnersOf(user, 'Maria')).toEqual(['Andrew', 'Juan', 'Jose'])
     await submit(user)
     expect(onStart.mock.calls[0][0].players.every((p) => p.partner === undefined)).toBe(true)
   })
@@ -552,8 +610,8 @@ describe('StartForm: pairs are locked among the name chips (T8.9)', () => {
     const { onStart } = renderForm()
     await typeNames(user, FOUR)
     await pair(user, 'Andrew', 'Juan')
-    await user.selectOptions(levelSelect('Jose'), start.levels[2].label)
-    await user.selectOptions(levelSelect('Juan'), start.levels[0].label)
+    await setLevel(user, 'Jose', start.levels[2].label)
+    await setLevel(user, 'Juan', start.levels[0].label, ['Andrew', 'Juan'])
     await submit(user)
     expect(onStart).toHaveBeenCalledTimes(1)
     const s = onStart.mock.calls[0][0]
@@ -594,21 +652,21 @@ describe('StartForm: pairs are locked among the name chips (T8.9)', () => {
     expect(onStart).not.toHaveBeenCalled()
   })
 
-  it.each<Format>(['fair', 'winners-split', 'winners-losers', 'skill-groups'])('%s offers pair pickers in doubles', async (id) => {
+  it.each<Format>(['fair', 'winners-split', 'winners-losers', 'skill-groups'])('%s offers pairing in doubles', async (id) => {
     const user = userEvent.setup()
     renderForm()
     await user.click(formatRadio(id)!)
     await typeNames(user, FOUR)
-    expect(pairSelect('Andrew'), id).not.toBeNull()
+    expect(await partnersOf(user, 'Andrew'), id).toEqual(['Maria', 'Juan', 'Jose'])
   })
 
-  it.each<Format>(['americano', 'mexicano'])('%s offers no pair pickers (partners rotate), and a pair locked earlier is ignored', async (id) => {
+  it.each<Format>(['americano', 'mexicano'])('%s offers no pairing (partners rotate), and a pair locked earlier is ignored', async (id) => {
     const user = userEvent.setup()
     const { onStart } = renderForm()
     await typeNames(user, FOUR)
     await pair(user, 'Andrew', 'Maria')
     await user.click(formatRadio(id)!)
-    for (const n of ['Andrew', 'Maria', 'Juan', 'Jose']) expect(pairSelect(n), n).toBeNull()
+    for (const n of ['Andrew', 'Maria', 'Juan', 'Jose']) expect(await partnersOf(user, n), n).toBeNull()
     await submit(user)
     const s = onStart.mock.calls[0][0]
     expect(s.format).toBe(id)
@@ -616,12 +674,16 @@ describe('StartForm: pairs are locked among the name chips (T8.9)', () => {
     expect(lineNames(s)).toEqual(['Andrew', 'Maria', 'Juan', 'Jose'])
   })
 
-  it('no pair groups or Unlock buttons before any pair is locked', async () => {
+  it('no pair chips or Unlock before any pair is locked', async () => {
     const user = userEvent.setup()
     renderForm()
     await typeNames(user, FOUR)
-    expect(screen.queryAllByRole('button', { name: re(start.unlock) })).toHaveLength(0)
-    expect(screen.queryByRole('group', { name: / & / })).toBeNull()
+    expect(screen.queryByRole('button', { name: / & / })).toBeNull()
+    for (const n of ['Andrew', 'Maria', 'Juan', 'Jose']) {
+      const dialog = await openChip(user, n)
+      expect(dialog.queryAllByRole('button', { name: re(start.unlock) }), n).toHaveLength(0)
+      await closeDialog(user)
+    }
   })
 })
 
@@ -634,10 +696,10 @@ describe('StackPage renders StartForm (T8.5, T8.9)', () => {
       </MemoryRouter>,
     )
     expect(document.querySelector('form.stack-start')).not.toBeNull()
-    await user.selectOptions(screen.getByRole('combobox', { name: start.courtsLabel }), '1')
+    await chooseCourts(user, 1)
     await typeNames(user, `${FOUR}\nAna\nBen`)
     await pair(user, 'Maria', 'Ana')
-    await user.selectOptions(levelSelect('Ana'), start.levels[0].label)
+    await setLevel(user, 'Ana', start.levels[0].label, ['Maria', 'Ana'])
     await submit(user)
     const s = loadStack()!.session
     expect(s).not.toHaveProperty('teams')

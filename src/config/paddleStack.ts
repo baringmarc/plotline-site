@@ -5,6 +5,11 @@ import type { Format } from "../features/stack/types";
  * Paddle Stack (`/paddle-stack`, Milestone 5): a free open-play queue for organizers. It runs on one
  * device and is a site tool, not a feature of the booking product (SPEC §3.1 "Feature claims").
  */
+const ordinal = (n: number) => {
+  const teen = n % 100 >= 11 && n % 100 <= 13;
+  return `${n}${teen ? "th" : (["th", "st", "nd", "rd"][n % 10] ?? "th")}`;
+};
+
 export const paddleStack = {
   title: "Paddle stack",
   lead: "A free open-play queue. Paste your players, pick a format, and the courts rotate on their own. No sign-up, nothing to install.",
@@ -29,8 +34,15 @@ export const paddleStack = {
     namesHint:
       "One per line, or separated by commas. A list copied from Reclub or Messenger works as is: numbers like “1.” are ignored, and so are repeated names.",
     namesPlaceholder: "1. Andrew\n2. Maria\n3. Juan\n4. Jose",
-    /** Heading over the name chips. */
-    playersLabel: "Who’s playing",
+    /** T10.4: the list as chips once the names are in. */
+    namesDone: "Done",
+    playersCount: (n: number) => (n === 1 ? "1 player" : `${n} players`),
+    edit: "Edit the list",
+    chipsHint: "Tap a name to set a level or a partner.",
+    chipsHintLevel: "Tap a name to set a level.",
+    formatCount: (n: number) => `${n} to choose from`,
+    fewerCourts: "One court fewer",
+    moreCourts: "One court more",
     levelFor: (name: string) => `Level for ${name}`,
     noLevel: "Any level",
     levels: [
@@ -38,17 +50,19 @@ export const paddleStack = {
       { value: 2, label: "Intermediate" },
       { value: 3, label: "Advanced" },
     ] as { value: 1 | 2 | 3; label: string }[],
-    /** The partner picker on a name chip (T8.9), and its empty first option. */
-    pairWith: (name: string) => `Pair ${name} with…`,
-    pairPlaceholder: "Pair with…",
-    pairsHint:
-      "To lock two players as a pair, pick a partner on a name. A pair always plays together, as one team; everyone else gets new teams from the line.",
+    /** Pairs, from a name's chip (T8.9, T10.4). */
+    pair: "Pair with someone",
+    pairHint: "They always play together, as one team",
+    pairWho: "Who with?",
+    unlockHint: "Each gets new partners from the line",
     unlock: "Unlock",
     needFour: "Add at least 4 players to start.",
     needTwo: "Add at least 2 players to start.",
     needAllPairs:
       "Round Robin is played all in pairs or with no pairs. Pair everyone, or unlock the pairs.",
     submit: "Start the stack",
+    submitWith: (players: number, courts: number) =>
+      `Start with ${players === 1 ? "1 player" : `${players} players`} on ${courts === 1 ? "1 court" : `${courts} courts`}`,
   },
   /** Order matters: the start screen shows them in this order, the left column then the right (the user's order, 2026-11-18). Each has a one-line hint, a badge and a longer explanation. */
   formats: [
@@ -59,16 +73,16 @@ export const paddleStack = {
       badge: "Fair matching",
       hint: "The next in line take the court, then go to the back.",
       details:
-        "The players waiting longest take the free court: in doubles the next four, 1st and 3rd against 2nd and 4th; in singles the next two. When the game ends, everyone in it goes to the back of the line, so everyone plays about the same number of games, whoever wins.",
+        "The players waiting longest take the free court: in doubles the next four, in singles the next two. In doubles, partners change from game to game: the board teams up the players who have partnered the least. When the game ends, everyone in it goes to the back of the line, so everyone plays about the same number of games, whoever wins.",
     },
     {
       id: "americano",
       column: "left",
       label: "Americano (Round Robin)",
       badge: "New partners",
-      hint: "A new partner every game, in rounds.",
+      hint: "A new partner every game.",
       details:
-        "Games are played in rounds. Each round the players with the fewest games go on, with partners they haven’t had yet, so over the night everyone partners as many people as the numbers allow. Everyone keeps their own wins, losses and points. In singles it’s a new opponent every game. Partners change every game, so pairs can’t be locked.",
+        "The waiting players with the fewest games take the free court, with the partners they’ve had least, so over the night everyone partners as many people as the numbers allow. Everyone keeps their own wins, losses and points. In singles it’s a new opponent every game. Partners change every game, so pairs can’t be locked.",
     },
     {
       id: "winners-split",
@@ -84,9 +98,9 @@ export const paddleStack = {
       column: "right",
       label: "Mexicano",
       badge: "Score matching",
-      hint: "Rounds matched by the standings, so games stay close.",
+      hint: "Matched by the standings, so games stay close.",
       details:
-        "Games are played in rounds. The first round is matched by skill level where you set one; after that, by the live standings. In each group of four, 1st and 4th play 2nd and 3rd; in singles, 1st plays 2nd. Partners change every round, so pairs can’t be locked.",
+        "The waiting players with the fewest games take the free court. The first games are matched by skill level where you set one; after that, by the live standings. In each group of four, 1st and 4th play 2nd and 3rd; in singles, 1st plays 2nd. Partners change from game to game, so pairs can’t be locked.",
     },
     {
       id: "winners-losers",
@@ -118,10 +132,45 @@ export const paddleStack = {
     court: "Court",
     waiting: "Waiting for 4 players",
     vs: "vs",
-    enterScore: "Enter score",
-    /** T9.3: a Winner only court's result button, one per team. */
+    waitingSingles: "Waiting for 2 players",
+    /** T10.3a: over the courts, how to end a game. */
+    tapWinner: "Game over? Tap the side that won.",
+    tapWinnerOnly: "Game over? Tap the side that won. It’s saved at once.",
+    sideWon: (team: string, court: number) => `${team} won, court ${court}`,
+    justStarted: "Just started",
+    minutes: (n: number) => `${n} min`,
+    /** T10.3a: the score sheet. */
+    score: {
+      title: (court: number) => `Court ${court}: who won?`,
+      close: "Close",
+      target: "Playing to",
+      loser: "Points for the losing side",
+      points: (n: number) => `Loser scored ${n}`,
+      more: "10 or more",
+      fewer: "0 to 9",
+      none: "No score",
+      noneHint: "The game counts as played, with no winner",
+      noneDone: (court: number) => `No score kept, court ${court}`,
+      other: "Other score",
+      back: "Back",
+      won: (team: string, high: number, low: number) => `${team} won ${high}–${low}`,
+    },
+    /** T10.3a: what the message says after an undo. */
+    undone: "Undone",
+    /** T10.3a: a court's own menu. */
+    courtOptions: (n: number) => `Court ${n} options`,
+    courtMenu: (n: number) => `Court ${n}`,
+    replaceOpen: "Replace a player",
+    replaceOpenHint: "Someone from the line takes over mid-game",
+    replaceWho: "Who’s going off?",
+    /** T10.3a: the next game, or who is at the front when the teams aren’t settled yet. */
+    nextGame: "Next game",
+    nextFree: "First free court",
+    frontOfLine: "Front of the line",
+    /** The message after a Winner only result (T9.3). */
     teamWon: (team: string) => `${team} won`,
-    skipScore: "Skip score",
+    /** T10.2: goes back one change. */
+    undo: "Undo",
     saveScore: "Save score",
     cancel: "Cancel",
     scoreFor: "Score for",
@@ -131,41 +180,62 @@ export const paddleStack = {
     lowScore: "The winning score must be 11 or more.",
     upNext: "Up next",
     lineEmpty: "Nobody is waiting.",
-    timeOut: "Time out",
-    remove: "Remove",
-    onBreak: "On a time out",
+    /** T10.3b: the board's tabs on a phone. */
+    tabs: {
+      label: "Board",
+      courts: "Courts",
+      line: (n: number) => `Line (${n})`,
+      standings: "Standings",
+    },
+    /** T10.3b: the line, and a player's own menu. */
+    afterThat: "After that",
+    games: (n: number) => (n === 1 ? "1 game" : `${n} games`),
+    gamesEach: (a: number, b: number) => `${a} and ${b} games`,
+    playerOptions: (names: string[]) => `Options for ${names.join(" & ")}`,
+    matchOptions: (a: string, b: string) => `Options for ${a} vs ${b}`,
+    lineStatus: (games: number, place: number) =>
+      `${games === 1 ? "1 game" : `${games} games`} played, ${place} in line`,
+    /** A pair whose partners have played a different number of games. */
+    pairStatus: (a: number, b: number, place: number) => `${a} and ${b} games played, ${place} in line`,
+    restStatus: (games: string) => `${games} played, on a break`,
+    pair: "Pair with someone",
+    pairHint: "They play and queue as one team",
+    pairWho: "Who with?",
+    takeBreak: "Take a break",
+    takeBreakHint: "Skips turns until you put them back",
+    breakDone: (names: string[]) => `${names.join(" & ")} ${names.length > 1 ? "are" : "is"} on a break`,
+    leaves: "Leaves for the day",
+    leavesHint: "Off the list. You can undo this",
+    leftDone: (names: string[]) => `${names.join(" & ")} left`,
+    onBreak: "On a break",
     backInLine: "Back in line",
     addLabel: "Add players",
     addSubmit: "Add",
-    /** Pair locks on the board (T8.9): the picker on a waiting player, and Unlock on a pair. */
-    pairWith: (name: string) => `Pair ${name} with…`,
-    pairPlaceholder: "Pair with…",
+    /** Pair locks on the board (T8.9). */
     unlock: "Unlock",
+    unlockHint: "Each plays and queues on their own again",
     /** A Round Robin played in pairs takes late arrivals as a pair. */
     addPairLabel: "Add a pair",
     addPairFirst: "First player",
     addPairSecond: "Second player",
     addPairSubmit: "Add pair",
-    roundWait: "The next round starts when every court is done.",
-    /** T9.4: add or remove a court during a session. */
-    addCourt: "+ Court",
-    addCourtLabel: "Add a court",
-    removeCourt: "− Court",
-    removeCourtLabel: (n: number) => `Remove court ${n}`,
-    /** T9.4 (the user's call, 2026-12-08): a busy last court closes after its game. */
+    /** T9.4: open or close a court during a session; any court can close, from its own menu (2026-12-24). */
+    courtsOpen: (n: number) => (n === 1 ? "1 court open" : `${n} courts open`),
+    addCourt: "Add a court",
+    closeCourt: (n: number) => `Close court ${n}`,
+    closeCourtHint: "After this game",
+    /** T9.4 (the user's call, 2026-12-08): a busy court closes after its game. */
     courtClosing: "Closing after this game",
-    courtClosingHint: (n: number) => `Court ${n} closes after this game.`,
     keepCourt: "Keep court",
-    keepCourtLabel: (n: number) => `Keep court ${n}`,
+    keepCourtHint: "It goes on after this game",
     courtsMax: "12 courts is the most.",
-    /** T9.5: replace a player on court. Each name on a court card opens the dialog. */
-    replaceLabel: (name: string) => `Replace ${name}`,
+    /** T9.5: replace a player on court, from the court's menu (T10.3a). */
     replaceTitle: (names: string[]) => `Replace ${names.join(" & ")}`,
     replaceIn: "Who comes in",
     replaceNext: (names: string[]) => `Next in line: ${names.join(" & ")}`,
     replaceWhere: (names: string[]) => `Where ${names.length > 1 ? "do" : "does"} ${names.join(" & ")} go?`,
     replaceFront: "Front of the line",
-    replaceTimeOut: "Time out",
+    replaceTimeOut: "On a break",
     replaceNobody: "Nobody is waiting to come in.",
     /** T9.6: fixed matches, set up from Up next; a match waits at its furthest-back player's place. */
     matchButton: "Fixed match",
@@ -179,7 +249,25 @@ export const paddleStack = {
     matchShort: (n: number) => `A fixed match needs ${n} players waiting who aren’t in one already.`,
     matchEntry: (a: string, b: string) => `Fixed match: ${a} vs ${b}`,
     matchCancel: "Cancel match",
-    matchCancelLabel: (a: string, b: string) => `Cancel the fixed match ${a} vs ${b}`,
+    matchCancelHint: "Everyone keeps their place in line",
+  },
+  /** T10.3a: the running session's header and its menu. */
+  session: {
+    players: (n: number) => (n === 1 ? "1 player" : `${n} players`),
+    menu: "Session menu",
+    live: {
+      off: "Go live",
+      on: "Live",
+      reconnecting: "Reconnecting…",
+      stopped: "Stopped",
+      title: "Live link",
+    },
+    undoHint: "Takes back the last change",
+    tvHint: "Full screen, for a TV or tablet by the courts",
+    windowHint: "For a second screen",
+    liveHint: "A link and QR code for players to follow on their phones",
+    endHint: "Shows the final standings",
+    restartHint: "Clears the players and the scores",
   },
   standings: {
     title: "Standings",
@@ -189,6 +277,14 @@ export const paddleStack = {
     wins: "W",
     losses: "L",
     diff: "+/−",
+    /** T10.3b: a player's last five games as dots, and their wins and losses. */
+    tip: "Tap a player for their card.",
+    last: "Last games",
+    record: "W–L",
+    recent: (results: ("W" | "L")[]) => {
+      const words = results.map((r) => (r === "W" ? "won" : "lost")).join(", ");
+      return words.charAt(0).toUpperCase() + words.slice(1);
+    },
   },
   end: {
     button: "End session",
@@ -199,6 +295,31 @@ export const paddleStack = {
   ended: {
     title: "Final standings",
     again: "Start a new session",
+  },
+  /** T10.6b: what a finished session shows, to the organizer and on the live link. */
+  recap: {
+    summary: (date: string, players: number, games: number, courts: number) =>
+      `${date}. ${players === 1 ? "1 player" : `${players} players`}, ${games === 1 ? "1 game" : `${games} games`}, ${courts === 1 ? "1 court" : `${courts} courts`}`,
+    place: (n: number) => ordinal(n),
+    noGames: "No game was scored.",
+    find: "Find your name",
+    found: (n: number) => (n === 0 ? "No player by that name." : n === 1 ? "1 player" : `${n} players`),
+    playerNote: (place: number, won: number, lost: number) => `${ordinal(place)}, ${won} won, ${lost} lost`,
+    noGamesFor: "No scored games",
+    card: "Make this card",
+    highlights: "Highlights",
+    streak: "Longest win streak",
+    inARow: (n: number) => `${n} in a row`,
+    pair: "Best pair",
+    closest: "Closest game",
+    beat: (winners: string, losers: string) => `${winners} beat ${losers}`,
+    beatThem: (losers: string) => `beat ${losers}`,
+    andMore: (n: number) => `and ${n} more`,
+    standings: "Full standings",
+    players: (n: number) => (n === 1 ? "1 player" : `${n} players`),
+    games: "All games",
+    gameCount: (n: number) => (n === 1 ? "1 game" : `${n} games`),
+    court: (n: number) => `Court ${n}`,
   },
   tv: {
     open: "TV mode",
@@ -215,6 +336,10 @@ export const paddleStack = {
     waitingSingles: "Waiting for 2 players",
     upNext: "Up next",
     lineEmpty: "Nobody is waiting",
+    /** Under "Next game" and "Up next" in the bottom band, and who comes after them (T10.5). */
+    getReady: "Grab your paddles",
+    frontOfLine: "Front of the line",
+    then: "Then",
     /** Players on a time out, under Up next (T8.6). */
     onBreak: "On a break:",
     /** The wordmark beside the logo tile, lowercase like the site's (T8.6). */
@@ -251,67 +376,89 @@ export const paddleStack = {
     button: "Share standings",
     /** The image's heading when the session has no title. */
     defaultTitle: "Open play standings",
-    record: "W–L",
-    diff: "+/−",
     /** The link on both share cards, bottom right (T8.7c). */
     footer: "plotline.fit/paddle-stack",
     failed: "Couldn’t make the image. Try again.",
-    /** Share cards (T8.7): "Share card" on each standings row, with the player's name for screen readers. */
-    cardButton: "Share card",
+    /** Share cards (T8.7): what a name in the standings does, for screen readers. */
     cardButtonFor: (name: string) => `Share card for ${name}`,
     dialogTitle: "Share a card",
     previewAlt: "Preview of the card",
     /** Each image's preview when the standings take more than one (T9.1). */
+    pagesLabel: (n: number) => `The ${n} images, side by side`,
     pageAlt: (n: number, of: number) => `Preview of image ${n} of ${of}`,
     sizeLabel: "Size",
     sizes: { story: "Story", post: "Post" },
-    backgroundLabel: "Background",
-    /** The built-in backgrounds' names, by id (drawn in shareCards/drawCard.ts). */
+    backgroundLabel: "Court",
+    /** The drawn courts' names, by id (colours in shareCards/backgrounds.ts). */
     backgrounds: {
       clay: "Clay",
-      night: "Night court",
-      sunset: "Sunset",
+      night: "Night",
+      sage: "Sage",
       sand: "Sand",
     },
-    photoLabel: "Use your own photo",
+    /** The studio's tabs (T10.7b). */
+    tabs: { font: "Font", court: "Court", layout: "Layout", show: "Show" },
+    fontLabel: "Font",
+    /** A score drawn in each font on its tile. */
+    fontSample: "11–7",
+    /** The cards' typefaces, named by feel (T10.7a; files in shareCards/cardFonts.ts). */
+    fonts: {
+      stadium: "Stadium",
+      wide: "Wide",
+      speed: "Speed",
+      marker: "Marker",
+    },
+    photoLabel: "Your own photo",
     photoNote: "Your photo stays on this device.",
     photoChoice: "Your photo",
+    photoChange: "Change photo",
     darknessLabel: "Darken the photo",
+    saveButton: "Save",
     shareButton: "Share",
-    close: "Close",
     drawing: "Making the card…",
     /** Inside Messenger, Facebook or Instagram, whose browser blocks downloads and sharing (T8.7). */
     inAppNote:
       "This app’s browser can’t save or share images. Press and hold the card to save it, or open this page in Safari or Chrome (••• → Open in browser).",
     /** Under the preview on other touch screens. */
     holdHint: "You can also press and hold the card to save it.",
-    /** The player card's stat labels (with `record` and `diff` above). */
-    winRateLabel: "Win %",
+    /** The player card's labels (with `record` in the standings). */
+    winRateLabel: "Win rate",
     streakLabel: "Best streak",
+    points: "Points +/−",
+    /** Beside the dots: every game, or the last few of a longer night. */
+    results: "Wins and losses",
+    lastGames: "Last games",
+    noResults: "No games yet",
+    winsPercent: (n: number) => `${n}% wins`,
+    lastResults: (n: number) => `Last ${n} games`,
+    /** Under a podium paddle's W–L. */
+    place: (n: number) => ordinal(n),
     /** On the group card when the standings take more than one image (T9.1). */
     pageOf: (n: number, of: number) => `${n} of ${of}`,
-    /** Arranging the player card in the preview (T8.7b). */
+    /** Arranging the player card (T8.7b, T10.7a). */
     layout: {
-      hint: "Tap the card to pick it, then drag it to move it.",
-      itemSize: "Size of the picked item",
-      opacity: "Card background",
-      lookLabel: "Look",
-      looks: { default: "Default", compact: "Compact", list: "List" },
-      items: { player: "Player card" },
-      /** The parts of the card that can be removed; the logo and the link always stay (T8.7c). */
+      hint: "Drag the card in the preview to move it.",
+      size: "Card size",
+      lookLabel: "Layout",
+      looks: {
+        big: "Big score",
+        tiles: "Tiles",
+        strip: "Strip",
+        sticker: "Sticker",
+      },
+      stickerHint: "A clear background, to put over a photo in your story.",
+      /** The picked box in the preview: arrow keys move it. */
+      move: "Move the card",
+      showLabel: "Show",
       parts: {
         name: "Name",
-        record: "W–L",
-        winRate: "Win %",
+        results: "Last games",
+        winRate: "Win rate",
         streak: "Best streak",
         diff: "+/−",
         title: "Title",
         date: "Date",
       },
-      select: (label: string) => `Pick ${label}`,
-      remove: (label: string) => `Remove ${label}`,
-      restore: (label: string) => `Add ${label} back`,
-      removedLabel: "Removed",
       reset: "Reset layout",
     },
     groupFileName: "paddle-stack-standings.png",
@@ -396,16 +543,50 @@ export const paddleStack = {
     lastUpdated: "Last updated",
     statusLabel: "Live status",
     bookCourt: "Book a court",
-    finalStandings: "Final standings",
     ownStack: "Run your own open play with Paddle Stack, free.",
     ownStackLink: "Open Paddle Stack",
-    /** "Share my card" (T6.5): a player picks their name and the T8.7 card is made on their phone. */
-    myCard: {
-      button: "Share my card",
+    /** Where the player holding the phone stands (T10.6a). */
+    me: {
+      label: "Your place",
+      ask: "Which one are you?",
+      askHint: "Pick your name to see where you stand. It stays on this phone.",
       pickLabel: "Your name",
       pickPrompt: "Pick your name",
-      make: "Make my card",
-      cancel: "Cancel",
+      show: "Show my place",
+      change: (name: string) => `Not ${name}? Change the name`,
+      you: (name: string) => `${name}, you’re`,
+      onCourt: (court: number) => `on Court ${court}`,
+      teams: (partners: string[], against: string[]) =>
+        `${partners.length ? `With ${partners.join(" & ")}, against` : "Against"} ${against.join(" & ")}.`,
+      inLine: (place: number) => `${ordinal(place)} in line`,
+      ahead: (games: number) =>
+        games === 0
+          ? "You’re in the next game."
+          : games === 1
+            ? "One game goes on before yours."
+            : `${games} games go on before yours.`,
+      /** Formats where results or levels decide who goes on next, so no number of games. */
+      lineOnly: "Who goes on next isn’t settled yet, so stay close.",
+      onBreak: "on a break",
+      onBreakHint: "Tell the organizer when you’re back.",
+      waiting: "waiting",
+      waitingHint: "The board picks the next games, so stay close.",
+    },
+    games: {
+      title: "Your games today",
+      empty: "Your games show here as you play them.",
+      record: (won: number, lost: number) => `${won} won, ${lost} lost`,
+      with: (names: string) => `with ${names}`,
+      against: (names: string) => `against ${names}`,
+      won: "Won",
+      lost: "Lost",
+    },
+    fullStandings: "Full standings",
+    /** The player's own card (T6.5, T10.6a), for the name this phone picked or picks now. */
+    myCard: {
+      button: "Make my card",
+      pickTitle: "Whose card?",
+      make: "Make the card",
     },
   },
   restart: "Start over",
@@ -425,15 +606,15 @@ export const paddleStack = {
     sections: [
       {
         title: "Paste your list",
-        body: "Copy the sign-up list from your Reclub or Messenger group and paste it into Players. Numbers like “1.” and repeated names are dropped. Each name then shows with an optional level (Beginner, Intermediate or Advanced) for the formats that match by skill. Pick your courts and a rotation, then start the stack. Late arrivals go in with Add players.",
+        body: "Copy the sign-up list from your Reclub or Messenger group and paste it into Players. Numbers like “1.” and repeated names are dropped. Tap a name to set a level (Beginner, Intermediate or Advanced), for the formats that match by skill. Pick your courts and a rotation, then start. Late arrivals go in with Add players.",
       },
       {
         title: "Singles, doubles and pairs",
-        body: "Pick Singles for one player a side or Doubles for two. In doubles the board makes new teams from the line, and you can lock any two players as a pair, on the start screen or on the board: a pair plays together as one team, and queues, rests and leaves together. Unlock it from the line or the time-out list. Americano and Mexicano change partners, so they have no pairs. Rotations that don’t fit your choice are hidden.",
+        body: "Pick Singles for one player a side or Doubles for two. In doubles the board makes new teams from the line, and you can lock any two players as a pair, on the start screen or on the board: a pair plays together as one team, and queues, rests and leaves together. Tap the pair, in the line or on a break, to unlock it. Americano and Mexicano change partners, so they have no pairs. Rotations that don’t fit your choice are hidden.",
       },
       {
         title: "Fair rotation",
-        body: "The next in line take the open court, and when their game ends they all go to the back of the line. Everyone plays about the same number of games, whoever wins.",
+        body: "The next in line take the open court, and when their game ends they all go to the back of the line. In doubles, partners change from game to game. Everyone plays about the same number of games, whoever wins.",
       },
       {
         title: "Winners stay, split up",
@@ -441,7 +622,7 @@ export const paddleStack = {
       },
       {
         title: "Americano (Round Robin) and Mexicano",
-        body: "Both play in rounds and change partners. Americano (Round Robin) gives everyone a new partner every game for as long as the numbers allow. Mexicano matches each round by the standings, 1st and 4th against 2nd and 3rd, so games stay close. Each player keeps their own wins, losses and points.",
+        body: "Both change partners, and the players with the fewest games go on first. Americano (Round Robin) gives everyone a new partner every game for as long as the numbers allow. Mexicano matches the four by the standings, 1st and 4th against 2nd and 3rd, so games stay close. Both mix best with a few players waiting: with nobody waiting, the same four go back on. Each player keeps their own wins, losses and points.",
       },
       {
         title: "Skill groups and Winners vs Losers",
@@ -449,7 +630,11 @@ export const paddleStack = {
       },
       {
         title: "Keeping score, and changes on the night",
-        body: "Pick Points to enter each game’s score (the winner needs 11 or more), or Winner only for short or timed games: just tap who won. Open another court with + Court, or close the last one with − Court; a court with a game on closes when that game ends. Tap a name on a court and Replace swaps in someone from the line if a player has to stop. In Fair rotation, Skill groups and Winners vs Losers, Fixed match sets up a game you choose; it waits for its turn in the line.",
+        body: "With Points, tap the side that won when a game ends, then what the other side scored; Other score takes any other result (the winner needs 11 or more). For short or timed games pick Winner only: one tap and it’s done. Tapped the wrong side? Undo takes it back. Add a court opens another one. To close one, tap the dots on it, then Close court: any court can go, the others keep their numbers, and one with a game on closes when that game ends. If a player has to stop, Replace a player, in the court’s menu, swaps in someone from the line. In Fair rotation, Skill groups and Winners vs Losers, Fixed match sets up a game you choose; it waits for its turn in the line.",
+      },
+      {
+        title: "Let players follow, and share the results",
+        body: "Go live gives you a link: players pick their name on their own phone and see which court they’re on or where they stand while they wait. End session shows the top three, the highlights and every game, on your screen and on the link. Tap a name in the standings to make that player a card for their story, with a choice of four fonts.",
       },
       {
         title: "Put the courts on a TV",
@@ -462,7 +647,7 @@ export const paddleStack = {
     items: [
       {
         q: "Is it free? Do players need an account?",
-        a: "It’s free, and nobody needs an account or an app. Only the organizer uses it; players just watch the board or listen for their names.",
+        a: "It’s free, and nobody needs an account or an app. Only the organizer uses it; players watch the board, listen for their names or follow the live link.",
       },
       {
         q: "Which rotation should I pick?",
@@ -470,11 +655,11 @@ export const paddleStack = {
       },
       {
         q: "Where is my session saved? Can I use more than one phone?",
-        a: "In this browser on this device: a refresh or a closed tab picks up where you left off, and nothing is sent to us. One device runs the session; a TV window on the same device follows it.",
+        a: "In this browser on this device: a refresh or a closed tab picks up where you left off, and nothing is sent to us unless you go live or a venue opens the stack for you, which puts the board online for a day so players can follow it. One device runs the session; a TV window on the same device follows it.",
       },
       {
         q: "What if someone takes a break or leaves early?",
-        a: "Tap Time out and they skip their turns until you put them back in line. Remove takes them off the list and out of the standings. If they stop in the middle of a game, tap their name on the court and Replace them with someone from the line.",
+        a: "Tap their name in the line. Take a break skips their turns until you put them back in line. Leaves for the day takes them out of the line and the standings. If they stop in the middle of a game, open the court’s menu and tap Replace a player: someone from the line takes over.",
       },
     ],
   },

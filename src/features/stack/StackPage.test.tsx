@@ -2,23 +2,29 @@
 // rules"); all copy comes from `paddleStack` in src/config/site.ts.
 // Accessible structure the tests rely on (see the test-writer report):
 // - h1 `paddleStack.title`;
-// - start screen: control labelled `start.courtsLabel` (number input or select), the format as radios or a
-//   select labelled `start.formatLabel` with the `formats[].label` names, a textbox labelled `start.namesLabel`,
-//   submit button `start.submit`;
-// - board: each court a region named "Court N" (`board.court` + number); its score inputs are named
-//   "Score for <team names>" (starting with `board.scoreFor`), team A first; "Up next" is a region named
-//   `board.upNext` with one listitem per waiting player, each with "Time out" and "Remove" buttons;
-// - standings a table named `standings.title` (final: `ended.title`).
-import { fireEvent, render, screen, within } from '@testing-library/react'
+// - start screen (T10.4): a group `start.courtsLabel` with buttons `start.fewerCourts` / `start.moreCourts` and the
+//   number in a status, the format as radios with the `formats[].label` names, a textbox labelled `start.namesLabel`,
+//   submit button `start.submit` with no names, then `start.submitWith(players, courts)`;
+// - board (T10.3a): each court a region named "Court N" (`board.court` + number) with a button per side
+//   (`board.sideWon(team, n)`), team A first; a side opens the score sheet (dialog `board.score.title(n)`), whose
+//   `board.score.other` shows two inputs named "Score for <team names>" (starting with `board.scoreFor`), team A
+//   first; no score is in the court menu (`board.courtOptions(n)`); End session and Start over are in the session
+//   menu (`session.menu`), and while a session runs the lead and the venue block are hidden; "Up next" is a region named
+//   `board.upNext` with one listitem per waiting player, each with an Options button (`board.playerOptions(names)`,
+//   T10.3b) that opens a dialog named by the player: `board.takeBreak`, `board.leaves`;
+// - standings a table named `standings.title`; once ended (T10.6b) the recap, a region named `ended.title`, whose button
+//   `recap.standings` opens the final ones in a sheet of that name.
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { paddleStack } from '../../config/site'
 import { createSession, fillCourts } from './engine'
+import { parseNames } from './parseNames'
 import { StackPage } from './StackPage'
 import { STACK_STORAGE_KEY, loadStack, saveStack } from './storage'
 
-const { start, board, standings, end, ended, venueCta } = paddleStack
+const { start, board, session, standings, end, ended, venueCta } = paddleStack
 const SIX = '1. Andrew\n2. Maria\n3. Juan\n4. Jose\n5. Ana\n6. Ben'
 
 type User = ReturnType<typeof userEvent.setup>
@@ -34,14 +40,17 @@ function renderPage() {
 const re = (s: string) => new RegExp(`^${s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`)
 const formatLabel = (id: string) => paddleStack.formats.find((f) => f.id === id)!.label
 
+/** The Courts stepper (T10.4). */
+const courtsGroup = () => within(screen.getByRole('group', { name: start.courtsLabel }))
 async function chooseCourts(user: User, n: number) {
-  const control = screen.getByLabelText(start.courtsLabel)
-  if (control.tagName === 'SELECT') {
-    await user.selectOptions(control, String(n))
-  } else {
-    fireEvent.change(control, { target: { value: String(n) } })
+  const from = Number(courtsGroup().getByRole('status').textContent)
+  for (let i = 0; i < Math.abs(n - from); i++) {
+    await user.click(courtsGroup().getByRole('button', { name: n > from ? start.moreCourts : start.fewerCourts }))
   }
+  expect(courtsGroup().getByRole('status')).toHaveTextContent(new RegExp(`^${n}$`))
 }
+/** The start button, with or without names in. */
+const startButton = () => screen.queryByRole('button', { name: /^Start (the stack|with )/ })
 
 async function chooseFormat(user: User, id: string) {
   const radio = screen.queryByRole('radio', { name: re(formatLabel(id)) })
@@ -60,7 +69,8 @@ async function startStack(user: User, opts: { courts?: number; format?: string; 
   await user.clear(box)
   await user.click(box)
   await user.paste(opts.names ?? SIX)
-  await user.click(screen.getByRole('button', { name: start.submit }))
+  const players = parseNames(opts.names ?? SIX).length
+  await user.click(screen.getByRole('button', { name: start.submitWith(players, opts.courts ?? 1) }))
 }
 
 const court = (n: number) => screen.getByRole('region', { name: `${board.court} ${n}` })
@@ -81,16 +91,44 @@ function expectLine(names: string[]) {
   names.forEach((name, i) => expect(items[i], `line position ${i + 1}`).toContain(name))
 }
 
+/** Options on the line's entry at `index` (0 is the front) → this item in the player's menu (T10.3b). */
+async function lineOption(user: User, index: number, name: string, item: string) {
+  const entry = within(upNext()).getAllByRole('listitem')[index]
+  await user.click(within(entry).getByRole('button', { name: board.playerOptions([name]) }))
+  await user.click(within(screen.getByRole('dialog', { name })).getByRole('button', { name: item }))
+}
+
+/** The two side buttons on court `n` ("Andrew & Juan won, court 1"), team A first; [] on a free court. */
+const sides = (n: number) => within(court(n)).queryAllByRole('button', { name: (name) => name.endsWith(board.sideWon('', n)) })
+const sheet = (n: number) => screen.getByRole('dialog', { name: board.score.title(n) })
+
+/** Taps the side that won, then Other score: the two boxes, team A first. */
+async function openOtherScore(user: User, n: number, winner: 'A' | 'B' = 'A') {
+  await user.click(sides(n)[winner === 'A' ? 0 : 1])
+  await user.click(within(sheet(n)).getByRole('button', { name: board.score.other }))
+  return within(sheet(n)).getAllByLabelText(re(board.scoreFor)) as HTMLInputElement[]
+}
+
 async function enterScore(user: User, n: number, a: number, b: number) {
-  const c = court(n)
-  await user.click(within(c).getByRole('button', { name: board.enterScore }))
-  const inputs = within(c).getAllByLabelText(re(board.scoreFor))
+  const inputs = await openOtherScore(user, n, b > a ? 'B' : 'A')
   expect(inputs).toHaveLength(2)
   await user.clear(inputs[0])
   await user.type(inputs[0], String(a))
   await user.clear(inputs[1])
   await user.type(inputs[1], String(b))
-  await user.click(within(c).getByRole('button', { name: board.saveScore }))
+  await user.click(within(sheet(n)).getByRole('button', { name: board.saveScore }))
+}
+
+/** Court options → No score. */
+async function noScore(user: User, n: number) {
+  await user.click(within(court(n)).getByRole('button', { name: board.courtOptions(n) }))
+  await user.click(within(screen.getByRole('dialog', { name: board.courtMenu(n) })).getByRole('button', { name: board.score.none }))
+}
+
+/** Session menu → the item with this name. */
+async function menuItem(user: User, name: string) {
+  await user.click(screen.getByRole('button', { name: session.menu }))
+  await user.click(within(screen.getByRole('dialog', { name: session.menu })).getByRole('button', { name }))
 }
 
 async function standingsTable(user: User, name = standings.title) {
@@ -102,6 +140,13 @@ async function standingsTable(user: User, name = standings.title) {
     table = screen.getByRole('table', { name })
   }
   return table
+}
+
+/** Opens the recap's Full standings (T10.6b): the final table. */
+async function finalTable(user: User) {
+  const name = paddleStack.recap.standings
+  await user.click(within(screen.getByRole('region', { name: ended.title })).getByRole('button', { name }))
+  return within(screen.getByRole('dialog', { name })).getByRole('table')
 }
 
 /** Reads a standings row as { column header → cell text }. */
@@ -156,7 +201,7 @@ describe('StackPage start screen (T5.3)', () => {
     renderPage()
     expect(screen.getByRole('heading', { level: 1, name: paddleStack.title })).toBeInTheDocument()
     expect(screen.getByText(paddleStack.lead)).toBeInTheDocument()
-    expect(screen.getByLabelText(start.courtsLabel)).toBeInTheDocument()
+    expect(screen.getByRole('group', { name: start.courtsLabel })).toBeInTheDocument()
     for (const f of paddleStack.formats) {
       const asRadio = screen.queryByRole('radio', { name: re(f.label) })
       const asOption = screen.queryByRole('option', { name: re(f.label) })
@@ -168,15 +213,12 @@ describe('StackPage start screen (T5.3)', () => {
   })
 
   it('offers 1 to 12 courts', async () => {
+    const user = userEvent.setup()
     renderPage()
-    const control = screen.getByLabelText(start.courtsLabel)
-    if (control.tagName === 'SELECT') {
-      const values = within(control).getAllByRole('option').map((o) => (o as HTMLOptionElement).value)
-      expect(values).toEqual(Array.from({ length: 12 }, (_, i) => String(i + 1)))
-    } else {
-      expect(control).toHaveAttribute('min', '1')
-      expect(control).toHaveAttribute('max', '12')
-    }
+    await chooseCourts(user, 1)
+    expect(courtsGroup().getByRole('button', { name: start.fewerCourts })).toBeDisabled()
+    await chooseCourts(user, 12)
+    expect(courtsGroup().getByRole('button', { name: start.moreCourts })).toBeDisabled()
   })
 
   it('refuses to start with fewer than 4 players (after numbering and duplicates are ignored)', async () => {
@@ -202,12 +244,15 @@ describe('StackPage board (T5.3)', () => {
   it('start → board: courts are filled automatically, the rest wait in "Up next"', async () => {
     const user = userEvent.setup()
     renderPage()
+    expect(startButton()).toBeInTheDocument()
     await startStack(user, { courts: 1 })
-    expect(screen.queryByRole('button', { name: start.submit })).not.toBeInTheDocument()
+    expect(startButton()).not.toBeInTheDocument()
     expectOnCourt(1, ['Andrew', 'Maria', 'Juan', 'Jose'])
-    expect(court(1)).toHaveTextContent(board.vs)
-    expect(within(court(1)).getByRole('button', { name: board.enterScore })).toBeInTheDocument()
-    expect(within(court(1)).getByRole('button', { name: board.skipScore })).toBeInTheDocument()
+    // The two sides, each a button that records its win, and the court's options.
+    expect(sides(1)).toHaveLength(2)
+    expect(within(court(1)).getByRole('button', { name: board.sideWon('Andrew & Juan', 1) })).toBe(sides(1)[0])
+    expect(within(court(1)).getByRole('button', { name: board.sideWon('Maria & Jose', 1) })).toBe(sides(1)[1])
+    expect(within(court(1)).getByRole('button', { name: board.courtOptions(1) })).toBeInTheDocument()
     expectLine(['Ana', 'Ben'])
   })
 
@@ -217,7 +262,8 @@ describe('StackPage board (T5.3)', () => {
     await startStack(user, { courts: 2, names: SIX })
     expectOnCourt(1, ['Andrew', 'Maria', 'Juan', 'Jose'])
     expect(court(2)).toHaveTextContent(board.waiting)
-    expect(within(court(2)).queryByRole('button', { name: board.enterScore })).not.toBeInTheDocument()
+    expect(sides(1)).toHaveLength(2)
+    expect(sides(2)).toHaveLength(0)
     expectLine(['Ana', 'Ben'])
   })
 
@@ -226,12 +272,11 @@ describe('StackPage board (T5.3)', () => {
     renderPage()
     await startStack(user)
     // Fair rotation: line positions 1 & 3 (Andrew & Juan) against 2 & 4 (Maria & Jose); team A is first.
-    await user.click(within(court(1)).getByRole('button', { name: board.enterScore }))
-    const inputs = within(court(1)).getAllByLabelText(re(board.scoreFor)) as HTMLInputElement[]
+    const inputs = await openOtherScore(user, 1)
     const label = (el: HTMLInputElement) => el.getAttribute('aria-label') ?? el.labels?.[0]?.textContent ?? ''
     expect(label(inputs[0])).toMatch(/Andrew.*Juan/)
     expect(label(inputs[1])).toMatch(/Maria.*Jose/)
-    await user.click(within(court(1)).getByRole('button', { name: board.cancel }))
+    await user.click(within(sheet(1)).getByRole('button', { name: board.score.close }))
 
     await enterScore(user, 1, 11, 5)
     expectOnCourt(1, ['Ana', 'Ben', 'Andrew', 'Maria'])
@@ -245,14 +290,14 @@ describe('StackPage board (T5.3)', () => {
     await startStack(user)
     await enterScore(user, 1, 11, 5)
     const table = await standingsTable(user)
-    for (const h of [standings.player, standings.wins, standings.losses]) {
+    for (const h of [standings.player, standings.last, standings.record]) {
       expect(within(table).getByRole('columnheader', { name: h })).toBeInTheDocument()
     }
-    expect(rowFor(table, 'Andrew')[standings.wins]).toBe('1')
-    expect(rowFor(table, 'Andrew')[standings.losses]).toBe('0')
-    expect(rowFor(table, 'Juan')[standings.wins]).toBe('1')
-    expect(rowFor(table, 'Maria')[standings.wins]).toBe('0')
-    expect(rowFor(table, 'Maria')[standings.losses]).toBe('1')
+    expect(rowFor(table, 'Andrew')[standings.record]).toBe('1–0')
+    expect(rowFor(table, 'Juan')[standings.record]).toBe('1–0')
+    expect(rowFor(table, 'Maria')[standings.record]).toBe('0–1')
+    expect(rowFor(table, 'Jose')[standings.record]).toBe('0–1')
+    expect(rowFor(table, 'Ana')[standings.record]).toBe('0–0')
     expect(rowFor(table, 'Andrew')[standings.diff]).toContain('6')
     const rows = within(table).getAllByRole('row').map((r) => r.textContent ?? '')
     const at = (n: string) => rows.findIndex((t) => t.includes(n))
@@ -289,11 +334,11 @@ describe('StackPage board (T5.3)', () => {
     expectOnCourt(1, ['Andrew', 'Maria', 'Juan', 'Jose'])
   })
 
-  it('skip score rotates without recording a result', async () => {
+  it('no score rotates without recording a result', async () => {
     const user = userEvent.setup()
     renderPage()
     await startStack(user)
-    await user.click(within(court(1)).getByRole('button', { name: board.skipScore }))
+    await noScore(user, 1)
     expectOnCourt(1, ['Ana', 'Ben', 'Andrew', 'Maria'])
     expectLine(['Juan', 'Jose'])
     const toggle =
@@ -318,8 +363,7 @@ describe('StackPage board (T5.3)', () => {
     renderPage()
     await startStack(user, { names: `${SIX}\n7. Cara` })
     expectLine(['Ana', 'Ben', 'Cara'])
-    const ana = within(upNext()).getAllByRole('listitem')[0]
-    await user.click(within(ana).getByRole('button', { name: re(board.timeOut) }))
+    await lineOption(user, 0, 'Ana', board.takeBreak)
     expectLine(['Ben', 'Cara'])
     expect(screen.getByText(board.onBreak)).toBeInTheDocument()
     const back = screen.getByRole('button', { name: re(board.backInLine) })
@@ -335,8 +379,7 @@ describe('StackPage board (T5.3)', () => {
     const user = userEvent.setup()
     renderPage()
     await startStack(user, { names: `${SIX}\n7. Cara` })
-    const ana = within(upNext()).getAllByRole('listitem')[0]
-    await user.click(within(ana).getByRole('button', { name: re(board.timeOut) }))
+    await lineOption(user, 0, 'Ana', board.takeBreak)
     await enterScore(user, 1, 11, 7)
     expectOnCourt(1, ['Ben', 'Cara', 'Andrew', 'Maria'])
     expect(court(1)).not.toHaveTextContent('Ana')
@@ -348,7 +391,7 @@ describe('StackPage board (T5.3)', () => {
     await startStack(user)
     const ben = within(upNext()).getAllByRole('listitem')[1]
     expect(ben).toHaveTextContent('Ben')
-    await user.click(within(ben).getByRole('button', { name: re(board.remove) }))
+    await lineOption(user, 1, 'Ben', board.leaves)
     expectLine(['Ana'])
     expect(loadStack()?.session.players.find((p) => p.name === 'Ben')?.status).toBe('removed')
   })
@@ -368,7 +411,7 @@ describe('StackPage board (T5.3)', () => {
     const user = userEvent.setup()
     renderPage()
     await startStack(user, { names: 'Andrew\nMaria\nJuan\nJose' })
-    expect(screen.getByText(board.lineEmpty)).toBeInTheDocument()
+    expect(within(upNext()).getByText(board.lineEmpty)).toBeInTheDocument()
   })
 })
 
@@ -398,7 +441,7 @@ describe('StackPage storage (T5.3)', () => {
     expectOnCourt(1, ['Ana', 'Ben', 'Andrew', 'Maria'])
     expectLine(['Juan', 'Jose'])
     const table = await standingsTable(user)
-    expect(rowFor(table, 'Andrew')[standings.wins]).toBe('1')
+    expect(rowFor(table, 'Andrew')[standings.record]).toBe('1–0')
   })
 
   it('opens a session saved earlier straight on the board', () => {
@@ -446,7 +489,7 @@ describe('StackPage storage (T5.3)', () => {
     const user = userEvent.setup()
     renderPage()
     await startStack(user)
-    await user.click(screen.getByRole('button', { name: paddleStack.restart }))
+    await menuItem(user, paddleStack.restart)
     if (confirm.mock.calls.length > 0) {
       expect(confirm).toHaveBeenCalledWith(paddleStack.restartConfirm)
     } else {
@@ -465,7 +508,7 @@ describe('StackPage end session (T5.3)', () => {
     const user = userEvent.setup()
     renderPage()
     await startStack(user)
-    await user.click(screen.getByRole('button', { name: end.button }))
+    await menuItem(user, end.button)
     expect(screen.getByText(end.confirm)).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: end.no }))
     expect(screen.queryByText(end.confirm)).not.toBeInTheDocument()
@@ -478,14 +521,15 @@ describe('StackPage end session (T5.3)', () => {
     renderPage()
     await startStack(user)
     await enterScore(user, 1, 11, 5)
-    await user.click(screen.getByRole('button', { name: end.button }))
+    await menuItem(user, end.button)
     await user.click(screen.getByRole('button', { name: end.yes }))
 
     expect(screen.getByRole('heading', { name: ended.title })).toBeInTheDocument()
-    const table = screen.getByRole('table', { name: ended.title })
-    expect(rowFor(table, 'Andrew')[standings.wins]).toBe('1')
-    expect(rowFor(table, 'Maria')[standings.losses]).toBe('1')
-    expect(screen.queryByRole('button', { name: board.enterScore })).not.toBeInTheDocument()
+    const table = await finalTable(user)
+    expect(rowFor(table, 'Andrew')[standings.record]).toBe('1–0')
+    expect(rowFor(table, 'Maria')[standings.record]).toBe('0–1')
+    expect(screen.queryByRole('region', { name: `${board.court} 1` })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: session.menu })).not.toBeInTheDocument()
     expect(screen.queryByRole('region', { name: board.upNext })).not.toBeInTheDocument()
     expect(loadStack()?.ended).toBe(true)
   })
@@ -495,20 +539,20 @@ describe('StackPage end session (T5.3)', () => {
     const first = renderPage()
     await startStack(user)
     await enterScore(user, 1, 11, 5)
-    await user.click(screen.getByRole('button', { name: end.button }))
+    await menuItem(user, end.button)
     await user.click(screen.getByRole('button', { name: end.yes }))
     first.unmount()
 
     renderPage()
-    expect(screen.getByRole('table', { name: ended.title })).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: board.enterScore })).not.toBeInTheDocument()
+    expect(rowFor(await finalTable(user), 'Andrew')[standings.record]).toBe('1–0')
+    expect(screen.queryByRole('region', { name: `${board.court} 1` })).not.toBeInTheDocument()
   })
 
   it('"Start a new session" goes back to the start screen and clears storage', async () => {
     const user = userEvent.setup()
     renderPage()
     await startStack(user)
-    await user.click(screen.getByRole('button', { name: end.button }))
+    await menuItem(user, end.button)
     await user.click(screen.getByRole('button', { name: end.yes }))
     await user.click(screen.getByRole('button', { name: ended.again }))
     expect(screen.getByRole('button', { name: start.submit })).toBeInTheDocument()
@@ -530,18 +574,21 @@ describe('StackPage venue block (T5.3)', () => {
     expectVenueBlock()
   })
 
-  it('keeps the venue block under the board', async () => {
+  it('hides the venue block and the lead while a session runs (T10.3a)', async () => {
     const user = userEvent.setup()
     renderPage()
-    await startStack(user)
     expectVenueBlock()
+    await startStack(user)
+    expect(screen.queryByText(venueCta.title)).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: venueCta.link })).not.toBeInTheDocument()
+    expect(screen.queryByText(paddleStack.lead)).not.toBeInTheDocument()
   })
 
   it('keeps the venue block under the final standings', async () => {
     const user = userEvent.setup()
     renderPage()
     await startStack(user)
-    await user.click(screen.getByRole('button', { name: end.button }))
+    await menuItem(user, end.button)
     await user.click(screen.getByRole('button', { name: end.yes }))
     expectVenueBlock()
   })

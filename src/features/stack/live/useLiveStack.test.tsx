@@ -3,11 +3,12 @@
 // end(session), forget() }. goLive calls the API's goLive({ turnstileToken, courts, title }), saves the key
 // (version 0), starts a publisher and publishes the session at once; a LiveError sets `error` to its code.
 // A key already in storage is loaded on mount with status null (publishing resumes on the next change).
+// The `courts` sent is how many are open, since a court other than the last can be closed (T10.8, user 2026-12-24).
 // The API is mocked; the publisher and the key storage are the real ones.
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { supabase } from '../../../lib/supabase'
-import { createSession, fillCourts } from '../engine'
+import { closeCourt, createSession, fillCourts } from '../engine'
 import type { Session } from '../types'
 import { LiveError, type LiveErrorCode } from './api'
 import { LIVE_KEY_STORAGE_KEY, loadLiveKey, saveLiveKey } from './liveKey'
@@ -127,6 +128,17 @@ describe('useLiveStack: goLive (T6.2)', () => {
     })
     expect(goLive).toHaveBeenCalledTimes(1)
     expect(goLive).toHaveBeenCalledWith({ turnstileToken: 'turnstile-token-1', courts: 3, title: 'Friday Smash' })
+  })
+
+  it('sends how many courts are open, not the highest number: Court 1 of 3 closed (T10.8)', async () => {
+    const result = mount()
+    const s = fillCourts(closeCourt(createSession({ format: 'fair', courts: 3, title: 'Friday Smash', names: ['Ana', 'Ben', 'Cy', 'Dee', 'Eli'] }), 1))
+    expect(s).toMatchObject({ courts: 3, closed: [1] })
+    await act(async () => {
+      await result.current.goLive('turnstile-token-1', s)
+    })
+    expect(goLive).toHaveBeenCalledTimes(1)
+    expect(goLive).toHaveBeenCalledWith({ turnstileToken: 'turnstile-token-1', courts: 2, title: 'Friday Smash' })
   })
 
   it('on success saves the key in storage and exposes it, with no error', async () => {

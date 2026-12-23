@@ -4,7 +4,7 @@
  * the size, that it is an object and its `v`; the rest is ours. Nothing secret goes in it, and no levels or
  * partner links: the player view doesn't use them.
  */
-import { MAX_COURTS, MAX_SCORE, MAX_TITLE, MIN_COURTS } from '../engine'
+import { gamesAhead, MAX_COURTS, MAX_SCORE, MAX_TITLE, MIN_COURTS } from '../engine'
 import type { Format, Game, GameStatus, Play, PlayerStatus, Session, Team } from '../types'
 
 /**
@@ -27,6 +27,8 @@ export type SnapshotGame = {
   scoreB?: number
   /** v2 only: a Winner only game's winning team. */
   winner?: 'A' | 'B'
+  /** T10.2: when a playing game went on court, epoch ms. No new `v`: an older page drops fields it doesn't know. */
+  startedAt?: number
 }
 
 export type LiveSnapshot = {
@@ -36,10 +38,19 @@ export type LiveSnapshot = {
   title: string
   play: Play
   format: Format
+  /** The highest court number in use. */
   courts: number
+  /** The closed court numbers below it, lowest first, when there are any. No new `v`: an older page shows them as free. */
+  closed?: number[]
   players: SnapshotPlayer[]
   /** Waiting player ids, front of the line first. */
   line: string[]
+  /**
+   * How many games go on before each waiting player's, beside `line` (T10.6a). Only in Fair rotation, and only when
+   * pairs or fixed matches make it differ from counting the line by the courtful: the snapshot carries neither. Null for
+   * a player the line doesn't settle (a lone solo among pairs).
+   */
+  ahead?: (number | null)[]
   /** Every game in the order it went on court. */
   games: SnapshotGame[]
 }
@@ -74,12 +85,15 @@ function toSnapshotGame(game: Game): SnapshotGame {
     ...(game.scoreA !== undefined ? { scoreA: game.scoreA } : {}),
     ...(game.scoreB !== undefined ? { scoreB: game.scoreB } : {}),
     ...(game.winner !== undefined ? { winner: game.winner } : {}),
+    ...(game.status === 'playing' && game.startedAt !== undefined ? { startedAt: game.startedAt } : {}),
   }
 }
 
 /** Projects a session onto the snapshot. The session is not changed. */
 export function buildSnapshot(session: Session): LiveSnapshot {
   const winnerOnly = session.scoring === 'winner'
+  const perCourt = session.play === 'singles' ? 2 : 4
+  const ahead = session.format === 'fair' ? gamesAhead(session) : []
   return {
     v: winnerOnly ? 2 : 1,
     ...(winnerOnly ? { scoring: 'winner' as const } : {}),
@@ -87,8 +101,10 @@ export function buildSnapshot(session: Session): LiveSnapshot {
     play: session.play,
     format: session.format,
     courts: session.courts,
+    ...(session.closed?.length ? { closed: [...session.closed] } : {}),
     players: session.players.map(({ id, name, status }) => ({ id, name, status })),
     line: [...session.line],
+    ...(ahead.some((n, i) => n !== Math.floor(i / perCourt)) ? { ahead } : {}),
     games: session.games.map(toSnapshotGame),
   }
 }
@@ -103,6 +119,7 @@ export function sessionFromSnapshot(snapshot: LiveSnapshot): Session {
     play: snapshot.play,
     format: snapshot.format,
     courts: snapshot.courts,
+    ...(snapshot.closed ? { closed: [...snapshot.closed] } : {}),
     players: snapshot.players.map(({ id, name, status }) => ({ id, name, status })),
     line: [...snapshot.line],
     games: snapshot.games.map((g) => ({
@@ -114,6 +131,7 @@ export function sessionFromSnapshot(snapshot: LiveSnapshot): Session {
       ...(g.scoreA !== undefined ? { scoreA: g.scoreA } : {}),
       ...(g.scoreB !== undefined ? { scoreB: g.scoreB } : {}),
       ...(g.winner !== undefined ? { winner: g.winner } : {}),
+      ...(g.startedAt !== undefined ? { startedAt: g.startedAt } : {}),
     })),
     ...(snapshot.scoring === 'winner' ? { scoring: 'winner' as const } : {}),
   }
@@ -139,10 +157,13 @@ export function readSnapshot(value: unknown): LiveSnapshot | null {
   const winnerOnly = v === 2
   if (encoder.encode(JSON.stringify(value)).length > MAX_SNAPSHOT_BYTES) return null
 
-  const { title, play, format, courts, players: rawPlayers, line: rawLine, games: rawGames } = value
+  const { title, play, format, courts, closed: rawClosed, players: rawPlayers, line: rawLine, ahead: rawAhead, games: rawGames } = value
   if (!isStr(title) || Array.from(title).length > MAX_TITLE) return null
   if (!oneOf(PLAYS, play) || !oneOf(FORMATS, format)) return null
   if (!isInt(courts, MIN_COURTS, MAX_COURTS)) return null
+  // Lowest first, each once, all under `courts`, which is an open court.
+  if (rawClosed !== undefined && !(Array.isArray(rawClosed) && rawClosed.length > 0 && rawClosed.every((c, i) => isInt(c, 1, courts - 1) && (i === 0 || c > rawClosed[i - 1])))) return null
+  const closed = rawClosed as number[] | undefined
   if (!Array.isArray(rawPlayers) || !Array.isArray(rawLine) || !Array.isArray(rawGames)) return null
 
   const players: SnapshotPlayer[] = []
@@ -159,6 +180,8 @@ export function readSnapshot(value: unknown): LiveSnapshot | null {
     line.push(id)
   }
   if (new Set(line).size !== line.length) return null
+  if (rawAhead !== undefined && !(Array.isArray(rawAhead) && rawAhead.length === line.length && rawAhead.every((n) => n === null || isInt(n, 0, line.length + courts)))) return null
+  const ahead = rawAhead as (number | null)[] | undefined
 
   const perSide = play === 'singles' ? 1 : 2
   const teamOf = (t: unknown): string[] | null =>
@@ -166,17 +189,19 @@ export function readSnapshot(value: unknown): LiveSnapshot | null {
 
   const games: SnapshotGame[] = []
   for (const g of rawGames) {
-    // A finished game may sit on a court removed later (T9.4); a playing game is on a court in use.
+    // A finished game may sit on a court that has closed (T9.4); a playing game is on an open court.
     if (!isObj(g) || !isStr(g.id) || !isInt(g.court, 1, g.status === 'playing' ? courts : MAX_COURTS)) return null
+    if (g.status === 'playing' && closed?.includes(g.court)) return null
     const teamA = teamOf(g.teamA)
     const teamB = teamOf(g.teamB)
     if (!teamA || !teamB || !oneOf(GAME_STATUSES, g.status)) return null
-    const { scoreA, scoreB, winner } = g
+    const { scoreA, scoreB, winner, startedAt } = g
     if (scoreA !== undefined && !isInt(scoreA, 0, MAX_SCORE)) return null
     if (scoreB !== undefined && !isInt(scoreB, 0, MAX_SCORE)) return null
     // Winner only: a scored game names its winner and has no scores; nothing else has a winner.
     if (winnerOnly && g.status === 'scored' && (!(winner === 'A' || winner === 'B') || scoreA !== undefined || scoreB !== undefined)) return null
     if ((!winnerOnly || g.status !== 'scored') && winner !== undefined) return null
+    if (startedAt !== undefined && (g.status !== 'playing' || !isInt(startedAt, 0, Number.MAX_SAFE_INTEGER))) return null
     games.push({
       id: g.id,
       court: g.court,
@@ -186,8 +211,9 @@ export function readSnapshot(value: unknown): LiveSnapshot | null {
       ...(scoreA !== undefined ? { scoreA } : {}),
       ...(scoreB !== undefined ? { scoreB } : {}),
       ...(winner === 'A' || winner === 'B' ? { winner } : {}),
+      ...(startedAt !== undefined ? { startedAt } : {}),
     })
   }
 
-  return { v, ...(winnerOnly ? { scoring: 'winner' as const } : {}), title, play, format, courts, players, line, games }
+  return { v, ...(winnerOnly ? { scoring: 'winner' as const } : {}), title, play, format, courts, ...(closed ? { closed: [...closed] } : {}), players, line, ...(ahead ? { ahead: [...ahead] } : {}), games }
 }

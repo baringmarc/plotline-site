@@ -22,11 +22,17 @@
 // - T9.1: `groupCardPages(session, { date, size })` → `GroupCardData[]`, one per image, in order; each
 //   `{ title, date, rows: { place, name, record, diff }[], columns: 1 | 2, rowHeight, page, pages, footer }` (no
 //   `more`); `title` falls back to `share.defaultTitle`; `page` is 1-based, `pages` the number of images;
-// - `groupLayout(count, size)` → `{ columns, rowHeight }` for a page of `count` rows: one column at
-//   `GROUP_ROW_HEIGHT[size]` while count ≤ 18 (story) / 11 (post); above that two columns, row height
-//   min(GROUP_ROW_HEIGHT, rows area / ceil(count / 2)), never below `GROUP_MIN_ROW_HEIGHT`;
-// - `GROUP_ROW_HEIGHT = { story: 68, post: 62 }`, `GROUP_MIN_ROW_HEIGHT = 40`, `groupPageCapacity(size)` = the most
-//   players one image holds (two columns at the minimum row height: 64 on a story, 36 on a post).
+//
+// T10.7a (TASKS.md Milestone 10, the user's calls, 2026-12-23): "A row of dots shows the last games." and "the top three
+// as a podium of paddles, everyone else in rows under it, … with every player still on the card and the T9.1 rules for
+// long lists (the podium on the first image only; its row counts are set again from the drawing)". So T9.1's fixed
+// counts (18 and 11 in a column, 64 and 36 on an image) are gone; its rules are checked by what they follow from:
+// - `PlayerCardData.results`: `'W' | 'L'`, the last `MAX_RESULTS` (8), oldest first;
+// - `GroupCardData.podium`: the first three rows of the standings with a game played and a place of 3 or better, on the
+//   first image only (`[]` on the others, and before the first score); `rows`: everyone else;
+// - `groupPageCapacity(size, podium)`: the most rows one image holds, with the podium above them or without it;
+// - `groupLayout(count, size, podium)` → `{ columns, rowHeight }` for `count` rows: one column while its rows are
+//   `GROUP_ONE_COLUMN_MIN` (46) px or more, then two, down to `GROUP_MIN_ROW_HEIGHT` (40), then another image.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { paddleStack } from '../../../config/site'
 import { standings } from '../engine'
@@ -34,8 +40,9 @@ import type { Game, Player, Session } from '../types'
 import {
   CARD_SIZES,
   GROUP_MIN_ROW_HEIGHT,
-  GROUP_ROW_HEIGHT,
+  GROUP_ONE_COLUMN_MIN,
   MAX_CARD_NAME,
+  MAX_RESULTS,
   bestStreak,
   groupCardPages,
   groupLayout,
@@ -218,6 +225,48 @@ describe('playerCardData: the player card’s layout data', () => {
       title: 'Saturday open play',
       date: expect.stringMatching(THU_12_NOV),
       footer: share.footer,
+      results: ['W', 'W', 'L', 'W'],
+    })
+  })
+
+  describe('the last games, for the row of dots (T10.7a)', () => {
+    const results = (s: Session, id = 'p1') => playerCardData(s, id, { date: NOON_UTC })!.results
+    const both = [
+      ['p1', 'W', 'L'],
+      ['p2', 'L', 'W'],
+    ] as const
+
+    it('are every game’s result, oldest first, up to 8', () => {
+      expect(MAX_RESULTS).toBe(8)
+      for (const [id, won, lost] of both) {
+        expect(results(run('WLL'), id)).toEqual([won, lost, lost])
+        expect(results(run('LWWWWWWL'), id)).toEqual([lost, ...Array(6).fill(won), lost])
+      }
+    })
+
+    it('are the last 8 of more, dropping the oldest', () => {
+      expect(results(run('LLWWWWWWWL'))).toEqual(['W', 'W', 'W', 'W', 'W', 'W', 'W', 'L'])
+      expect(results(run('LWWWWWWWW'))).toEqual(Array(8).fill('W'))
+    })
+
+    it('leave out skipped, cancelled and unfinished games, and other players’ games', () => {
+      const s = run('WSLCW', [player('p3'), player('p4')])
+      s.games.splice(1, 0, scored(['p3'], ['p4'], 11, 2))
+      s.games.push(ended(['p1'], ['p2'], 'playing'))
+      expect(results(s)).toEqual(['W', 'L', 'W'])
+      expect(results(s, 'p4')).toEqual(['L'])
+    })
+
+    it('are none before the first score', () => {
+      expect(results(run('SC'))).toEqual([])
+    })
+
+    it('come from the winner in a Winner only session', () => {
+      const s = run('')
+      s.scoring = 'winner'
+      s.games = (['A', 'B', 'A'] as const).map((winner) => ({ ...ended(['p1'], ['p2'], 'playing'), status: 'scored' as const, winner }))
+      expect(results(s)).toEqual(['W', 'L', 'W'])
+      expect(results(s, 'p2')).toEqual(['L', 'W', 'L'])
     })
   })
 
@@ -391,18 +440,12 @@ describe('playerCardData: the player card’s layout data', () => {
 // ---------- group card (T9.1: every player) ----------
 
 const SIZES: CardSize[] = ['story', 'post']
-/** Rows one column holds (SPEC §6 2026-12-07: "today 18 on a story, 11 on a post"). */
-const ONE_COLUMN: Record<CardSize, number> = { story: 18, post: 11 }
-/** Players one image holds (the plan gate: two columns at the minimum row height). */
-const CAPACITY: Record<CardSize, number> = { story: 64, post: 36 }
-/**
- * The rows area a column has, as implied by the capacity: ceil(capacity / 2) rows of GROUP_MIN_ROW_HEIGHT fit, one
- * more doesn't. A two-column page's row height is min(GROUP_ROW_HEIGHT, area / rows per column).
- */
-const area = (size: CardSize) => ({ min: (CAPACITY[size] / 2) * 40, max: (CAPACITY[size] / 2 + 1) * 40 })
+/** Players the first image holds once games are scored: its podium of three and two full columns of rows. */
+const CAPACITY: Record<CardSize, number> = { story: 3 + groupPageCapacity('story', true), post: 3 + groupPageCapacity('post', true) }
 
 const pagesOf = (n: number, size: CardSize, title = '') => groupCardPages(ladder(n, title), { date: NOON_UTC, size })
-const allRows = (pages: GroupCardData[]) => pages.flatMap((p) => p.rows)
+/** Everyone on the images: the podium, then the rows. */
+const allRows = (pages: GroupCardData[]) => pages.flatMap((p) => [...p.podium, ...p.rows])
 
 /** Every player exactly once, in place order, across all the images. */
 function expectEveryPlayerOnce(pages: GroupCardData[], s: Session, label: string) {
@@ -413,15 +456,23 @@ function expectEveryPlayerOnce(pages: GroupCardData[], s: Session, label: string
   expect(new Set(rows.map((r) => r.name)).size, `${label}: nobody twice`).toBe(want.length)
 }
 
-/** Each image: numbered 1..pages, full but for the last, laid out by groupLayout for its own rows, header and footer on it. */
-function expectPagesWellFormed(pages: GroupCardData[], n: number, size: CardSize, label: string) {
-  const cap = groupPageCapacity(size)
+/**
+ * Each image: numbered 1..pages, the podium on the first only, full but for the last, laid out by groupLayout for its
+ * own rows, header and footer on it.
+ */
+function expectPagesWellFormed(pages: GroupCardData[], size: CardSize, label: string) {
   pages.forEach((p, i) => {
     const at = `${label}, image ${i + 1}`
+    const podium = p.podium.length > 0
     expect(p.page, at).toBe(i + 1)
     expect(p.pages, at).toBe(pages.length)
-    expect(p.rows.length, at).toBe(i < pages.length - 1 ? cap : n - cap * (pages.length - 1))
-    expect({ columns: p.columns, rowHeight: p.rowHeight }, at).toEqual(groupLayout(p.rows.length, size))
+    if (i > 0) {
+      expect(p.podium, at).toEqual([])
+      expect(p.rows.length, `${at}: not an empty image`).toBeGreaterThan(0)
+    }
+    if (i < pages.length - 1) expect(p.rows.length, `${at}: full`).toBe(groupPageCapacity(size, podium))
+    else expect(p.rows.length, at).toBeLessThanOrEqual(groupPageCapacity(size, podium))
+    expect({ columns: p.columns, rowHeight: p.rowHeight }, at).toEqual(groupLayout(p.rows.length, size, podium))
     expect(p, `${at}: no "+N more"`).not.toHaveProperty('more')
     expect(p.date, at).toMatch(THU_12_NOV)
     expect(p.footer, at).toBe(share.footer)
@@ -429,20 +480,21 @@ function expectPagesWellFormed(pages: GroupCardData[], n: number, size: CardSize
   })
 }
 
-describe('group card sizes (T9.1 plan gate)', () => {
-  it('GROUP_ROW_HEIGHT is today’s row step: 68 on a story, 62 on a post', () => {
-    expect(GROUP_ROW_HEIGHT).toEqual({ story: 68, post: 62 })
-  })
-
-  it('GROUP_MIN_ROW_HEIGHT is 40 card pixels', () => {
+describe('group card sizes (T9.1, set again by T10.7a)', () => {
+  it('rows are 46 card pixels or more in one column and 40 or more in two', () => {
+    expect(GROUP_ONE_COLUMN_MIN).toBe(46)
     expect(GROUP_MIN_ROW_HEIGHT).toBe(40)
   })
 
-  it('groupPageCapacity: one image holds 64 players on a story and 36 on a post (two columns at the smallest rows)', () => {
-    expect(groupPageCapacity('story')).toBe(CAPACITY.story)
-    expect(groupPageCapacity('post')).toBe(CAPACITY.post)
-    // Two columns at GROUP_MIN_ROW_HEIGHT: an even number of rows.
-    for (const size of SIZES) expect(groupPageCapacity(size) % 2, size).toBe(0)
+  it('groupPageCapacity: two full columns, fewer under the podium, more on a story than on a post', () => {
+    for (const size of SIZES) {
+      for (const podium of [true, false]) {
+        expect(groupPageCapacity(size, podium), `${size} ${podium}`).toBeGreaterThan(0)
+        expect(groupPageCapacity(size, podium) % 2, `${size} ${podium}`).toBe(0)
+      }
+      expect(groupPageCapacity(size, true), size).toBeLessThan(groupPageCapacity(size, false))
+    }
+    expect(groupPageCapacity('post', true)).toBeLessThan(groupPageCapacity('story', true))
   })
 
   it('the old one-column cut is gone (groupCardData, groupRowsFit and share.more)', async () => {
@@ -455,133 +507,136 @@ describe('group card sizes (T9.1 plan gate)', () => {
 
 describe('groupLayout: one or two columns, rows that shrink as the list grows', () => {
   for (const size of SIZES) {
-    it(`${size}: one column at the full row height up to ${ONE_COLUMN[size]} players`, () => {
-      for (let count = 1; count <= ONE_COLUMN[size]; count++) {
-        expect(groupLayout(count, size), `${count} players`).toEqual({ columns: 1, rowHeight: GROUP_ROW_HEIGHT[size] })
-      }
-    })
+    for (const podium of [true, false]) {
+      const under = podium ? 'under the podium' : 'without a podium'
+      /** Rows each count from 1 to a full image takes. */
+      const each = () => Array.from({ length: groupPageCapacity(size, podium) }, (_, i) => ({ count: i + 1, ...groupLayout(i + 1, size, podium) }))
 
-    it(`${size}: two columns from ${ONE_COLUMN[size] + 1} players up to the image’s capacity`, () => {
-      for (let count = ONE_COLUMN[size] + 1; count <= CAPACITY[size]; count++) {
-        expect(groupLayout(count, size).columns, `${count} players`).toBe(2)
-      }
-    })
+      it(`${size}, ${under}: one column for a short list, then two for good, up to a full image`, () => {
+        const columns = each().map((l) => l.columns)
+        expect(columns[0]).toBe(1)
+        expect(columns[columns.length - 1]).toBe(2)
+        expect(columns).toEqual([...columns].sort())
+      })
 
-    it(`${size}: in two columns the row height is min(GROUP_ROW_HEIGHT, rows area / rows per column), never below 40`, () => {
-      const { min, max } = area(size)
-      for (let count = ONE_COLUMN[size] + 1; count <= CAPACITY[size]; count++) {
-        const perColumn = Math.ceil(count / 2)
-        const { rowHeight } = groupLayout(count, size)
-        expect(rowHeight, `${count} players: at least the minimum`).toBeGreaterThanOrEqual(GROUP_MIN_ROW_HEIGHT)
-        expect(rowHeight, `${count} players: at most the full row height`).toBeLessThanOrEqual(GROUP_ROW_HEIGHT[size])
-        expect(rowHeight * perColumn, `${count} players: the column fits the rows area`).toBeLessThanOrEqual(max)
-        // As big as the area allows (one pixel of rounding).
-        expect(rowHeight, `${count} players: no smaller than it needs to be`).toBeGreaterThanOrEqual(Math.min(GROUP_ROW_HEIGHT[size], min / perColumn) - 1)
-      }
-    })
+      it(`${size}, ${under}: rows of 46 px or more in one column, 40 or more in two, never growing with the list`, () => {
+        for (const columns of [1, 2] as const) {
+          let last = Infinity
+          for (const { count, rowHeight } of each().filter((l) => l.columns === columns)) {
+            expect(rowHeight, `${count} rows`).toBeGreaterThanOrEqual(columns === 1 ? GROUP_ONE_COLUMN_MIN : GROUP_MIN_ROW_HEIGHT)
+            expect(rowHeight, `${count} rows`).toBeLessThanOrEqual(last)
+            last = rowHeight
+          }
+        }
+      })
 
-    it(`${size}: rows never grow as the list grows`, () => {
-      let last = Infinity
-      for (let count = 1; count <= CAPACITY[size]; count++) {
-        const { rowHeight } = groupLayout(count, size)
-        expect(rowHeight, `${count} players`).toBeLessThanOrEqual(last)
-        last = rowHeight
-      }
-    })
+      it(`${size}, ${under}: no second column, and no second image, before it’s needed`, () => {
+        // One more row at the smallest height wouldn't have fitted under the longest single column, nor in a full image.
+        const one = each().filter((l) => l.columns === 1).at(-1)!
+        expect(one.count * one.rowHeight).toBeLessThan((one.count + 1) * GROUP_ONE_COLUMN_MIN)
+        const full = each().at(-1)!
+        expect((full.count / 2) * full.rowHeight).toBeLessThan((full.count / 2 + 1) * GROUP_MIN_ROW_HEIGHT)
+      })
+    }
   }
+})
 
-  it('keeps the full row height while two columns still have room: 19 and 24 on a story, 12, 18 and 19 on a post', () => {
-    expect(groupLayout(19, 'story')).toEqual({ columns: 2, rowHeight: 68 })
-    expect(groupLayout(24, 'story')).toEqual({ columns: 2, rowHeight: 68 })
-    expect(groupLayout(12, 'post')).toEqual({ columns: 2, rowHeight: 62 })
-    expect(groupLayout(18, 'post')).toEqual({ columns: 2, rowHeight: 62 })
-    expect(groupLayout(19, 'post')).toEqual({ columns: 2, rowHeight: 62 })
+describe('GroupCardData.podium: the top three (T10.7a)', () => {
+  const card = (s: Session) => groupCardPages(s, { date: NOON_UTC, size: 'post' })[0]
+  const names = (rows: { name: string }[]) => rows.map((r) => r.name)
+
+  it('is the first three places, with everyone else in the rows', () => {
+    const { podium, rows } = card(ladder(5))
+    expect(podium.map((r) => [r.place, r.name, r.record])).toEqual([
+      [1, 'Player 1', `4${EN_DASH}0`],
+      [2, 'Player 2', `3${EN_DASH}1`],
+      [3, 'Player 3', `2${EN_DASH}2`],
+    ])
+    expect(names(rows)).toEqual(['Player 4', 'Player 5'])
   })
 
-  it('shrinks the rows for a long list: 40 on a story (20 per column) and 36 on a post (18 per column)', () => {
-    const story40 = groupLayout(40, 'story').rowHeight
-    expect(story40).toBeGreaterThanOrEqual(63)
-    expect(story40).toBeLessThanOrEqual(66)
-    const post36 = groupLayout(36, 'post').rowHeight
-    expect(post36).toBeGreaterThanOrEqual(GROUP_MIN_ROW_HEIGHT)
-    expect(post36).toBeLessThanOrEqual(42.3)
+  it('three players are all on it, with no rows left', () => {
+    const { podium, rows } = card(ladder(3))
+    expect(podium).toHaveLength(3)
+    expect(rows).toEqual([])
   })
 
-  it('at capacity the rows are at least the minimum height (64 on a story, 36 on a post)', () => {
-    expect(groupLayout(64, 'story').rowHeight).toBeGreaterThanOrEqual(GROUP_MIN_ROW_HEIGHT)
-    expect(groupLayout(64, 'story').rowHeight).toBeLessThan(41.25 + 0.01)
-    expect(groupLayout(36, 'post').rowHeight).toBeGreaterThanOrEqual(GROUP_MIN_ROW_HEIGHT)
+  it('holds three when more share the places, the rest going on in the rows', () => {
+    const s = session(
+      ['Ana', 'Ben', 'Cy', 'Dee', 'Eli', 'Fe', 'Gus', 'Hal'].map((name) => player(name)),
+      [scored(['Ana'], ['Eli'], 11, 5), scored(['Ben'], ['Fe'], 11, 5), scored(['Cy'], ['Gus'], 11, 5), scored(['Dee'], ['Hal'], 11, 5)],
+    )
+    const { podium, rows } = card(s)
+    expect(podium.map((r) => [r.place, r.name])).toEqual([
+      [1, 'Ana'],
+      [1, 'Ben'],
+      [1, 'Cy'],
+    ])
+    expect(rows[0]).toMatchObject({ place: 1, name: 'Dee' })
+    expect(rows).toHaveLength(5)
+  })
+
+  it('leaves out who hasn’t played, and who is past third place', () => {
+    // Ana beat Dee; Ben and Cy waited, so they stand second together and Dee (a point difference of −6) fourth.
+    const s = session(['Ana', 'Ben', 'Cy', 'Dee'].map((name) => player(name)), [scored(['Ana'], ['Dee'], 11, 5)])
+    expect(names(card(s).podium)).toEqual(['Ana'])
+    expect(names(card(s).rows)).toEqual(['Ben', 'Cy', 'Dee'])
+    // In a Winner only session Dee's loss leaves them level with the two who waited, but Dee has played.
+    const w: Session = { ...s, scoring: 'winner', games: [{ ...ended(['Ana'], ['Dee'], 'playing'), status: 'scored', winner: 'A' }] }
+    expect(names(card(w).podium)).toEqual(['Ana', 'Dee'])
+    expect(names(card(w).rows)).toEqual(['Ben', 'Cy'])
+  })
+
+  it('is empty before the first score', () => {
+    const { podium, rows } = card(session([player('p1'), player('p2'), player('p3')], [ended(['p1'], ['p2'], 'skipped')]))
+    expect(podium).toEqual([])
+    expect(rows).toHaveLength(3)
   })
 })
 
 describe('groupCardPages: every player on the group card (T9.1)', () => {
-  // TASKS.md T9.1 Acceptance: 1, 11, 12, 18, 19, 24, 40 and the overflow count on both sizes.
-  const cases: { n: number; story: { pages: number; columns: (1 | 2)[] }; post: { pages: number; columns: (1 | 2)[] } }[] = [
-    { n: 1, story: { pages: 1, columns: [1] }, post: { pages: 1, columns: [1] } },
-    { n: 11, story: { pages: 1, columns: [1] }, post: { pages: 1, columns: [1] } },
-    { n: 12, story: { pages: 1, columns: [1] }, post: { pages: 1, columns: [2] } },
-    { n: 18, story: { pages: 1, columns: [1] }, post: { pages: 1, columns: [2] } },
-    { n: 19, story: { pages: 1, columns: [2] }, post: { pages: 1, columns: [2] } },
-    { n: 24, story: { pages: 1, columns: [2] }, post: { pages: 1, columns: [2] } },
-    // 40 is past a post's two columns (36): 36 on the first image, 4 on the second (one column).
-    { n: 40, story: { pages: 1, columns: [2] }, post: { pages: 2, columns: [2, 1] } },
-  ]
-
-  for (const c of cases) {
+  // TASKS.md T10.7a Acceptance: 3, 11, 24, 40 and 70 players on the standings card, each on it once.
+  for (const n of [1, 3, 11, 24, 40, 70]) {
     for (const size of SIZES) {
-      const want = c[size]
-      it(`${c.n} player${c.n === 1 ? '' : 's'} on a ${size}: ${want.pages} image${want.pages === 1 ? '' : 's'}, ${want.columns.join(' then ')} column(s), everyone exactly once in place order`, () => {
-        const s = ladder(c.n)
+      it(`${n} player${n === 1 ? '' : 's'} on a ${size}: everyone exactly once in place order, the podium first`, () => {
+        const s = ladder(n)
         const pages = groupCardPages(s, { date: NOON_UTC, size })
-        expect(pages, 'images').toHaveLength(want.pages)
-        expect(pages.map((p) => p.columns), 'columns').toEqual(want.columns)
-        expectEveryPlayerOnce(pages, s, `${c.n} on ${size}`)
-        expectPagesWellFormed(pages, c.n, size, `${c.n} on ${size}`)
+        expect(pages[0].podium).toHaveLength(n < 3 ? 0 : 3) // one player alone hasn't played
+        const left = n - CAPACITY[size]
+        expect(pages, 'images').toHaveLength(left <= 0 ? 1 : 1 + Math.ceil(left / groupPageCapacity(size, false)))
+        expectEveryPlayerOnce(pages, s, `${n} on ${size}`)
+        expectPagesWellFormed(pages, size, `${n} on ${size}`)
       })
     }
   }
 
   for (const size of SIZES) {
-    it(`${size}: a second image only past the two-column limit (${CAPACITY[size]} on one image, ${CAPACITY[size] + 1} on two)`, () => {
+    it(`${size}: a second image only once the podium and two full columns are taken`, () => {
       const cap = CAPACITY[size]
       const full = groupCardPages(ladder(cap), { date: NOON_UTC, size })
       expect(full, `${cap} players`).toHaveLength(1)
-      expect(full[0].rows, `${cap} players`).toHaveLength(cap)
+      expect(full[0].rows, `${cap} players`).toHaveLength(cap - 3)
       expect(full[0]).toMatchObject({ columns: 2, page: 1, pages: 1 })
 
       const over = ladder(cap + 1)
       const pages = groupCardPages(over, { date: NOON_UTC, size })
       expect(pages, `${cap + 1} players`).toHaveLength(2)
-      expect(pages[0].rows).toHaveLength(cap)
+      expect(pages[1].podium).toEqual([])
       expect(pages[1].rows).toHaveLength(1)
       expect(pages[1].rows[0]).toMatchObject({ place: cap + 1, name: `Player ${cap + 1}` })
-      expect(pages.map((p) => [p.page, p.pages])).toEqual([
-        [1, 2],
-        [2, 2],
-      ])
-      // The second image is laid out for its own rows: one player, one column at the full height.
-      expect({ columns: pages[1].columns, rowHeight: pages[1].rowHeight }).toEqual({ columns: 1, rowHeight: GROUP_ROW_HEIGHT[size] })
+      expect(pages[1].columns).toBe(1)
       expectEveryPlayerOnce(pages, over, `${cap + 1} on ${size}`)
-      expectPagesWellFormed(pages, cap + 1, size, `${cap + 1} on ${size}`)
+      expectPagesWellFormed(pages, size, `${cap + 1} on ${size}`)
     })
 
-    it(`${size}: a third image past two full images (${2 * CAPACITY[size] + 1} players)`, () => {
-      const n = 2 * CAPACITY[size] + 1
+    it(`${size}: a third image past two full ones, the podium still on the first only`, () => {
+      const n = CAPACITY[size] + groupPageCapacity(size, false) + 1
       const s = ladder(n)
       const pages = groupCardPages(s, { date: NOON_UTC, size })
-      expect(pages).toHaveLength(3)
-      expect(pages.map((p) => p.rows.length)).toEqual([CAPACITY[size], CAPACITY[size], 1])
+      expect(pages.map((p) => p.podium.length)).toEqual([3, 0, 0])
+      expect(pages[2].rows).toHaveLength(1)
       expectEveryPlayerOnce(pages, s, `${n} on ${size}`)
-      expectPagesWellFormed(pages, n, size, `${n} on ${size}`)
-    })
-
-    it(`${size}: a second image with more than one column’s worth is laid out in two columns by the same rule`, () => {
-      const n = CAPACITY[size] + ONE_COLUMN[size] + 2
-      const pages = groupCardPages(ladder(n), { date: NOON_UTC, size })
-      expect(pages).toHaveLength(2)
-      expect(pages[1].rows).toHaveLength(ONE_COLUMN[size] + 2)
-      expect({ columns: pages[1].columns, rowHeight: pages[1].rowHeight }).toEqual(groupLayout(ONE_COLUMN[size] + 2, size))
-      expect(pages[1].columns).toBe(2)
+      expectPagesWellFormed(pages, size, `${n} on ${size}`)
     })
   }
 
@@ -604,7 +659,7 @@ describe('groupCardPages: every player on the group card (T9.1)', () => {
     ])
     const pages = groupCardPages(s, { date: NOON_UTC, size: 'post' })
     expect(pages).toHaveLength(1)
-    expect(pages[0].rows).toEqual(
+    expect(allRows(pages)).toEqual(
       standings(s).map((r) => ({
         place: r.place,
         name: r.name,
@@ -612,17 +667,21 @@ describe('groupCardPages: every player on the group card (T9.1)', () => {
         diff: r.pointsFor - r.pointsAgainst > 0 ? `+${r.pointsFor - r.pointsAgainst}` : r.pointsFor === r.pointsAgainst ? '0' : `${MINUS}${r.pointsAgainst - r.pointsFor}`,
       })),
     )
-    expect(pages[0].rows[0]).toEqual({ place: 1, name: 'Andrew', record: `2${EN_DASH}0`, diff: '+6' })
+    expect(pages[0].podium[0]).toEqual({ place: 1, name: 'Andrew', record: `2${EN_DASH}0`, diff: '+6' })
   })
 
   it('keeps shared places for tied players across the page break', () => {
-    // Everyone 0–0: all tied on place 1, so each image's rows carry place 1.
-    const players = Array.from({ length: CAPACITY.post + 3 }, (_, i) => player(`p${i + 1}`, `Waiting ${i + 1}`))
+    // Everyone 0–0: all tied on place 1, so each image's rows carry place 1. Nobody has scored, so there's no podium
+    // and the first image has the room of one without it.
+    const players = Array.from({ length: groupPageCapacity('post', false) + 3 }, (_, i) => player(`p${i + 1}`, `Waiting ${i + 1}`))
     const s = session(players)
     const pages = groupCardPages(s, { date: NOON_UTC, size: 'post' })
     expect(pages).toHaveLength(2)
+    expect(pages[0].podium).toEqual([])
+    expect(pages[1].rows.map((r) => r.place)).toEqual([1, 1, 1])
     expect(allRows(pages).map((r) => r.place)).toEqual(standings(s).map((r) => r.place))
     expectEveryPlayerOnce(pages, s, 'tied')
+    expectPagesWellFormed(pages, 'post', 'tied')
   })
 
   it('leaves removed players out of every image', () => {
@@ -649,7 +708,7 @@ describe('groupCardPages: every player on the group card (T9.1)', () => {
 
     it('cuts long names on the rows the same way as the player card', () => {
       const s = session([player('p1', long(1)), player('p2')], [scored(['p1'], ['p2'], 11, 3)])
-      const row = groupCardPages(s, { date: NOON_UTC, size: 'story' })[0].rows[0]
+      const row = groupCardPages(s, { date: NOON_UTC, size: 'story' })[0].podium[0]
       expect(row.name.endsWith('…')).toBe(true)
       expect(Array.from(row.name).length).toBeLessThanOrEqual(MAX_CARD_NAME)
       expect(row.name).toBe(playerCardData(s, 'p1', { date: NOON_UTC })!.name)
@@ -657,7 +716,8 @@ describe('groupCardPages: every player on the group card (T9.1)', () => {
 
     for (const size of SIZES) {
       it(`${size}: cuts every long name in two columns and on a second image`, () => {
-        const n = CAPACITY[size] + 4
+        // Nobody has scored: no podium, so the first image has the room of one without it.
+        const n = groupPageCapacity(size, false) + 4
         const players = Array.from({ length: n }, (_, i) => player(`p${i + 1}`, long(i + 1)))
         const s = session(players)
         const pages = groupCardPages(s, { date: NOON_UTC, size })
@@ -684,7 +744,7 @@ describe('groupCardPages: every player on the group card (T9.1)', () => {
   it('makes one empty image for a session with no players', () => {
     const pages = groupCardPages(session([]), { date: NOON_UTC, size: 'story' })
     expect(pages).toHaveLength(1)
-    expect(pages[0].rows).toEqual([])
+    expect(allRows(pages)).toEqual([])
     expect(pages[0]).toMatchObject({ page: 1, pages: 1, columns: 1 })
     expect(pages[0]).not.toHaveProperty('more')
   })

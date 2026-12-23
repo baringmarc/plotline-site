@@ -12,6 +12,8 @@
 // - a pair's partners stand in the line in the order they joined the session.
 // Teams are compared as sets of players where SPEC doesn't fix the order inside a team; team A is checked where SPEC
 // names it ("Team A is the team holding the side that was first in line").
+// T10.1 (user, 2026-12-23): four solos are split by the partner rule and go back in the order they stood in line; the
+// sweeps' references (`partnerSplit`, `noteStood`, `backOrder`) follow that. Pairs are unchanged.
 import { describe, expect, it } from 'vitest'
 import {
   StackError,
@@ -219,16 +221,30 @@ function takeSides(sides: Side[], n: number): Side[] | null {
   return taken
 }
 
-/** SPEC "Fair rotation": a pair is one team; solos 1 & 3 against 2 & 4; team A holds the side first in line. */
-function fairTeams(taken: Side[]): [string[], string[]] {
+/**
+ * SPEC "Fair rotation", the partner rule (T10.1; user, 2026-12-23): four solos, in line order, split the way whose
+ * partners have played together the fewest times (both teams summed; cancelled games don't count); ties go to 1 & 3
+ * against 2 & 4, then 1 & 4 against 2 & 3, then 1 & 2 against 3 & 4.
+ */
+function partnerSplit(games: Game[], [p1, p2, p3, p4]: string[]): [string[], string[]] {
+  const together = (a: string, b: string) =>
+    games.filter((g) => g.status !== 'cancelled' && [g.teamA, g.teamB].some((t) => (t as string[]).includes(a) && (t as string[]).includes(b))).length
+  const splits: [string[], string[]][] = [
+    [[p1, p3], [p2, p4]],
+    [[p1, p4], [p2, p3]],
+    [[p1, p2], [p3, p4]],
+  ]
+  const costs = splits.map(([a, b]) => together(a[0], a[1]) + together(b[0], b[1]))
+  return splits[costs.indexOf(Math.min(...costs))]
+}
+
+/** SPEC "Fair rotation": a pair is one team; four solos by the partner rule (T10.1); team A holds the side first in line. */
+function fairTeams(games: Game[], taken: Side[]): [string[], string[]] {
   const pairs = taken.filter((x) => x.length === 2)
   const solos = taken.filter((x) => x.length === 1).map((x) => x[0])
   if (pairs.length === 2) return [pairs[0], pairs[1]]
   if (pairs.length === 1) return taken[0].length === 2 ? [pairs[0], solos] : [solos, pairs[0]]
-  return [
-    [solos[0], solos[2]],
-    [solos[1], solos[3]],
-  ]
+  return partnerSplit(games, solos)
 }
 
 interface Expected {
@@ -244,7 +260,7 @@ function expectedFair(s: Session): Expected[] {
   for (const court of freeCourts(s)) {
     const taken = takeSides(sides, 4)
     if (!taken) break
-    const [a, b] = fairTeams(taken)
+    const [a, b] = fairTeams(s.games, taken)
     out.push({ court, a, b })
     sides = sides.filter((x) => !taken.includes(x))
   }
@@ -263,11 +279,22 @@ function expectFill(before: Session, after: Session, expected: Expected[]) {
   expectConsistent(after)
 }
 
+/** Notes, for each game just started by four solos, the order they stood in line (T10.1: they go back in that order). */
+function noteStood(before: Session, after: Session, stood: Map<string, string[]>) {
+  for (const g of after.games.slice(before.games.length)) {
+    const on = playersOf(g)
+    if (on.every((x) => byId(before, x).partner === undefined)) stood.set(g.id, before.line.filter((x) => on.includes(x)))
+  }
+}
+
 /**
- * SPEC "Fair rotation": after a game everyone goes to the back in the order they came on, sides alternating between
- * the teams, team A's first (a locked pair counts as one side, its partners kept together in the order they joined).
+ * SPEC "Fair rotation": after a game everyone goes to the back in the order they came on: four solos teamed from the
+ * line in the order they stood in it (`stood`, T10.1); otherwise sides alternating between the teams, team A's first
+ * (a locked pair counts as one side, its partners kept together in the order they joined).
  */
-function backOrder(s: Session, g: Game): string[] {
+function backOrder(s: Session, g: Game, stood?: Map<string, string[]>): string[] {
+  const inLine = stood?.get(g.id)
+  if (inLine) return inLine
   const sidesOf = (team: readonly string[]): Side[] =>
     team.length === 2 && byId(s, team[0]).partner === team[1] ? [joinOrder(s, team)] : team.map((x) => [x])
   const a = sidesOf(g.teamA)
@@ -816,6 +843,7 @@ describe('Fair rotation with solos and locked pairs over many games (nobody wait
       if (events && m.solos < 6) continue
       let s = mixed('fair', m)
       const waits = new Map<string, number>()
+      const stood = new Map<string, string[]>()
       const state: { out?: string } = {}
       let seen = s.games.length
       for (let i = 0; i < 60; i++) {
@@ -823,15 +851,16 @@ describe('Fair rotation with solos and locked pairs over many games (nobody wait
         const before = s
         s = fillCourts(s)
         expectFill(before, s, expectedFair(before))
+        noteStood(before, s, stood)
         expectFreeCourtsUnfillable(s)
         trackWaits(s, waits, s.games.length - seen)
         seen = s.games.length
         const live = playing(s)
         expect(live.length, `a game is on court (step ${i})`).toBeGreaterThan(0)
         const g = i % 4 === 3 ? live[live.length - 1] : live[0]
-        const queue = [...s.line, ...backOrder(s, g)]
+        const queue = [...s.line, ...backOrder(s, g, stood)]
         s = i % 5 === 4 ? skipGame(s, g.id) : recordScore(s, g.id, ...score(i))
-        expect(s.line, 'everyone in the game goes to the back, sides alternating, team A first').toEqual(queue)
+        expect(s.line, 'everyone in the game goes to the back in the order they came on').toEqual(queue)
         expectConsistent(s)
       }
     }
@@ -1033,6 +1062,7 @@ describe('Skill groups and Winners vs Losers pick sides (SPEC §4)', () => {
             if (events && m.solos < 6) continue
             let s = mixed(format, m, levels)
             const waits = new Map<string, number>()
+            const stood = new Map<string, string[]>()
             const state: { out?: string } = {}
             let seen = s.games.length
             for (let i = 0; i < 60; i++) {
@@ -1040,6 +1070,7 @@ describe('Skill groups and Winners vs Losers pick sides (SPEC §4)', () => {
               const before = s
               s = fillCourts(s)
               expectConsistent(s)
+              noteStood(before, s, stood)
               expectFrontGoesOn(before, s)
               expectFreeCourtsUnfillable(s)
               trackWaits(s, waits, s.games.length - seen)
@@ -1047,7 +1078,7 @@ describe('Skill groups and Winners vs Losers pick sides (SPEC §4)', () => {
               const live = playing(s)
               expect(live.length, `a game is on court (step ${i})`).toBeGreaterThan(0)
               const g = i % 4 === 3 ? live[live.length - 1] : live[0]
-              const queue = [...s.line, ...backOrder(s, g)]
+              const queue = [...s.line, ...backOrder(s, g, stood)]
               s = i % 5 === 4 ? skipGame(s, g.id) : recordScore(s, g.id, ...score(i))
               expect(s.line, 'everyone in the game goes to the back in the order they came on').toEqual(queue)
               expectConsistent(s)
@@ -1262,9 +1293,9 @@ describe('saving (SPEC §4 "Saving": version 3, no teams)', () => {
     return s
   }
 
-  it('serialize writes version 5 (4 since T9.3, 5 since T9.6) and no teams', () => {
+  it('serialize writes version 6 (4 since T9.3, 5 since T9.6, 6 since T10.2) and no teams', () => {
     const json = serialize(mixedMidPlay())
-    expect(JSON.parse(json).version).toBe(5)
+    expect(JSON.parse(json).version).toBe(6)
     expect(json).not.toContain('"teams"')
   })
 
@@ -1304,7 +1335,7 @@ describe('saving (SPEC §4 "Saving": version 3, no teams)', () => {
     expect(teamsNamed(next, onCourt(next, 1))).toEqual(['Cy|Dee', 'Eli|Fay'])
     expect(lineNames(next)).toEqual(['Ana', 'Ben'])
     expectConsistent(next)
-    expect(JSON.parse(serialize(next)).version).toBe(5)
+    expect(JSON.parse(serialize(next)).version).toBe(6)
     expect(deserialize(serialize(next))).toEqual(next)
   })
 
@@ -1317,7 +1348,7 @@ describe('saving (SPEC §4 "Saving": version 3, no teams)', () => {
     expect(player(s!, 'Cy').level).toBe(3)
     const next = fillCourts(recordScore(s!, 'g1', 11, 8))
     expect(playing(next)).toHaveLength(1)
-    expect(JSON.parse(serialize(next)).version).toBe(5)
+    expect(JSON.parse(serialize(next)).version).toBe(6)
   })
 
   it.each<[string, (d: SaveData) => void]>([
@@ -1387,7 +1418,7 @@ describe('deserialize refuses version 3 locks the engine could never make', () =
     expect(broken(idleSave, edit)).toBeNull()
   })
 
-  it.each([6, 0, '4', 2.5, null])('refuses version %j instead of guessing', (version) => {
+  it.each([7, 0, '4', 2.5, null])('refuses version %j instead of guessing', (version) => {
     const d = idleSave()
     d.version = version as number
     expect(deserialize(JSON.stringify(d))).toBeNull()

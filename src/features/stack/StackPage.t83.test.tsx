@@ -7,9 +7,10 @@
 //   radio group (fieldset, legend `start.playLabel`) with one radio per `start.plays[].label`, doubles checked by
 //   default; in singles the `winners-split` format radio is not shown, and if it was chosen the choice resets to
 //   Fair rotation; singles needs 2 players (`start.needTwo`), doubles 4 (`start.needFour`);
-// - the trimmed title reaches the session (`session.title`), and the board shows it as a heading with class
-//   `stack-title` when set;
-// - a singles court shows one name a side (no "&"), its score boxes are named `${board.scoreFor} <name>`;
+// - the trimmed title reaches the session (`session.title`), and the page's `h1` is that title while the session runs,
+//   or `paddleStack.title` with none (T10.3a's header);
+// - a singles court shows one name a side (no "&"): each side is a button `board.sideWon(name, n)`; the score boxes
+//   behind Other score on the sheet are named `${board.scoreFor} <name>`;
 // - with call-outs on, a filled singles court is called "Court 1: A, versus B.".
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -31,7 +32,7 @@ vi.mock('./voice', async (importOriginal) => {
   }
 })
 
-const { start, board, standings, tv } = paddleStack
+const { start, board, session: menu, standings, tv } = paddleStack
 const SIX = '1. Andrew\n2. Maria\n3. Juan\n4. Jose\n5. Ana\n6. Ben'
 
 type User = ReturnType<typeof userEvent.setup>
@@ -78,8 +79,17 @@ const playRadio = (id: 'singles' | 'doubles') => within(playGroup()).getByRole('
 const titleBox = () => screen.getByRole('textbox', { name: start.titleLabel })
 const court = (n: number) => screen.getByRole('region', { name: `${board.court} ${n}` })
 
+/** Taps Andrew's side on court 1 and opens Other score on the sheet. */
+async function openOtherScore(user: User) {
+  await user.click(within(court(1)).getByRole('button', { name: board.sideWon('Andrew', 1) }))
+  const sheet = within(screen.getByRole('dialog', { name: board.score.title(1) }))
+  await user.click(sheet.getByRole('button', { name: board.score.other }))
+  return sheet
+}
+
 async function fillStart(user: User, opts: { title?: string; play?: 'singles' | 'doubles'; format?: string; names?: string } = {}) {
-  await user.selectOptions(screen.getByLabelText(start.courtsLabel), '1')
+  // The Courts stepper (T10.4): 2 at first, so one press for 1.
+  await user.click(within(screen.getByRole('group', { name: start.courtsLabel })).getByRole('button', { name: start.fewerCourts }))
   if (opts.play) await user.click(playRadio(opts.play))
   if (opts.format) await user.click(formatRadio(opts.format)!)
   if (opts.title !== undefined) {
@@ -89,7 +99,7 @@ async function fillStart(user: User, opts: { title?: string; play?: 'singles' | 
   const box = screen.getByRole('textbox', { name: start.namesLabel })
   await user.click(box)
   await user.paste(opts.names ?? SIX)
-  await user.click(screen.getByRole('button', { name: start.submit }))
+  await user.click(screen.getByRole('button', { name: start.submitWith((opts.names ?? SIX).split('\n').length, 1) }))
 }
 
 describe('start form: title box (T8.3)', () => {
@@ -201,7 +211,7 @@ describe('start form: Singles or Doubles (T8.3)', () => {
     await fillStart(user, { play: 'singles', names: 'Andrew' })
     expect(screen.getByRole('alert')).toHaveTextContent(start.needTwo)
     expect(loadStack()).toBeNull()
-    expect(screen.getByRole('button', { name: start.submit })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: start.submitWith(1, 1) })).toBeInTheDocument()
   })
 
   it('doubles with 3 players still shows start.needFour', async () => {
@@ -221,32 +231,32 @@ describe('start form: Singles or Doubles (T8.3)', () => {
 })
 
 describe('the board shows the title (T8.3)', () => {
-  it('shows the title as a heading with class stack-title', async () => {
+  it('shows the title as the page’s h1', async () => {
     const user = userEvent.setup()
     renderPage()
     await fillStart(user, { title: 'Sunday Open Play (ALL LEVELS)' })
-    const heading = screen.getByRole('heading', { name: 'Sunday Open Play (ALL LEVELS)' })
-    expect(heading).toHaveClass('stack-title')
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/^Sunday Open Play \(ALL LEVELS\)$/)
   })
 
-  it('shows no title heading when the session has none', async () => {
+  it('the h1 stays the page’s own title when the session has none', async () => {
     const user = userEvent.setup()
-    const { container } = renderPage()
+    renderPage()
     await fillStart(user)
-    expect(container.querySelector('.stack-title')).toBeNull()
+    expect(screen.getByRole('heading', { level: 1 }).textContent?.trim()).toBe(paddleStack.title)
   })
 
   it('a saved session’s title shows after a reload', () => {
     saveStack({ session: fillCourts(createSession({ format: 'fair', courts: 1, title: 'Friday Night', names: ['A', 'B', 'C', 'D'] })), ended: false })
     renderPage()
-    expect(screen.getByRole('heading', { name: 'Friday Night' })).toHaveClass('stack-title')
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/^Friday Night$/)
   })
 
   it('TV mode shows the title too (class stack-tv-title)', async () => {
     const user = userEvent.setup()
     const { container } = renderPage()
     await fillStart(user, { title: 'Sunday Open Play' })
-    await user.click(screen.getByRole('button', { name: tv.open }))
+    await user.click(screen.getByRole('button', { name: menu.menu }))
+    await user.click(within(screen.getByRole('dialog', { name: menu.menu })).getByRole('button', { name: tv.open }))
     const el = container.querySelector('.stack-tv-title')
     expect(el).not.toBeNull()
     expect(el).toHaveTextContent('Sunday Open Play')
@@ -258,11 +268,10 @@ describe('a singles board (T8.3: one name a side)', () => {
     const user = userEvent.setup()
     renderPage()
     await fillStart(user, { play: 'singles' })
-    const teams = court(1).querySelector('.stack-teams')!
-    expect(teams).toHaveTextContent('Andrew')
-    expect(teams).toHaveTextContent('Maria')
-    expect(teams).toHaveTextContent(board.vs)
-    expect(teams.textContent).not.toContain('&')
+    expect(within(court(1)).getByRole('button', { name: board.sideWon('Andrew', 1) })).toHaveTextContent('Andrew')
+    expect(within(court(1)).getByRole('button', { name: board.sideWon('Maria', 1) })).toHaveTextContent('Maria')
+    expect(within(court(1)).getAllByRole('button', { name: (n) => n.endsWith(board.sideWon('', 1)) })).toHaveLength(2)
+    expect(court(1).textContent).not.toContain('&')
     expect(court(1)).not.toHaveTextContent('Juan')
   })
 
@@ -270,9 +279,9 @@ describe('a singles board (T8.3: one name a side)', () => {
     const user = userEvent.setup()
     renderPage()
     await fillStart(user, { play: 'singles' })
-    await user.click(within(court(1)).getByRole('button', { name: board.enterScore }))
-    const a = within(court(1)).getByRole('textbox', { name: `${board.scoreFor} Andrew` })
-    const b = within(court(1)).getByRole('textbox', { name: `${board.scoreFor} Maria` })
+    const sheet = await openOtherScore(user)
+    const a = sheet.getByRole('textbox', { name: `${board.scoreFor} Andrew` })
+    const b = sheet.getByRole('textbox', { name: `${board.scoreFor} Maria` })
     const labelText = (el: HTMLElement) => [...((el as HTMLInputElement).labels ?? [])].map((l) => l.textContent ?? '').join(' ')
     expect(labelText(a)).toContain('Andrew')
     expect(labelText(a)).not.toContain('&')
@@ -283,15 +292,16 @@ describe('a singles board (T8.3: one name a side)', () => {
     const user = userEvent.setup()
     renderPage()
     await fillStart(user, { play: 'singles' })
-    await user.click(within(court(1)).getByRole('button', { name: board.enterScore }))
-    await user.type(within(court(1)).getByRole('textbox', { name: `${board.scoreFor} Andrew` }), '11')
-    await user.type(within(court(1)).getByRole('textbox', { name: `${board.scoreFor} Maria` }), '6')
-    await user.click(within(court(1)).getByRole('button', { name: board.saveScore }))
+    const sheet = await openOtherScore(user)
+    await user.type(sheet.getByRole('textbox', { name: `${board.scoreFor} Andrew` }), '11')
+    await user.type(sheet.getByRole('textbox', { name: `${board.scoreFor} Maria` }), '6')
+    await user.click(sheet.getByRole('button', { name: board.saveScore }))
     expect(court(1)).toHaveTextContent('Juan')
     expect(court(1)).toHaveTextContent('Jose')
     const table = screen.getByRole('table', { name: standings.title })
     const andrew = within(table).getAllByRole('row').find((r) => r.textContent?.includes('Andrew'))!
-    expect(andrew.querySelectorAll('td')[2]).toHaveTextContent('1')
+    const column = within(table).getAllByRole('columnheader').findIndex((h) => h.textContent?.trim() === standings.record)
+    expect(andrew.querySelectorAll('td, th')[column]).toHaveTextContent(/^1–0$/)
   })
 
   it('call-outs name one player a side: "Court 1: Andrew, versus Maria."', async () => {

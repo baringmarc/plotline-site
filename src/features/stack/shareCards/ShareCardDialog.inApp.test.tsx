@@ -6,7 +6,7 @@
 //
 // The plan's names: the dialog reads `navigator.userAgent` and `window.matchMedia('(pointer: coarse)')` (guarded when
 // matchMedia is missing); copy `paddleStack.share.inAppNote` (above the Share button) and `paddleStack.share.holdHint`
-// (under the preview).
+// (under the preview). T10.7b keeps both; the note is above Save as well as Share.
 import { render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { paddleStack } from '../../../config/site'
@@ -24,7 +24,7 @@ vi.mock('./drawCard', () => ({
 
 vi.mock('../shareImage', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../shareImage')>()
-  return { ...actual, shareOrDownload: vi.fn(() => Promise.resolve('shared' as const)) }
+  return { ...actual, saveImages: vi.fn(), shareOrDownloadMany: vi.fn(() => Promise.resolve('shared' as const)) }
 })
 
 const { share } = paddleStack
@@ -124,6 +124,7 @@ describe('ShareCardDialog in Messenger, Facebook or Instagram: the in-app note a
       const note = within(d).getByText(share.inAppNote)
       const shareBtn = within(d).getByRole('button', { name: share.shareButton })
       expect(before(note, shareBtn)).toBe(true)
+      expect(before(note, within(d).getByRole('button', { name: share.saveButton }))).toBe(true)
     })
   }
 
@@ -146,16 +147,17 @@ describe('ShareCardDialog in other browsers: the hold hint on a touch screen', (
   it('shows the hold hint under the preview in Safari on a touch screen, and no in-app note', async () => {
     device(UA.safariIos, true)
     const d = await open()
-    const hint = within(d).getByText(share.holdHint)
     const img = await within(d).findByRole('img', { name: share.previewAlt })
+    const hint = within(d).getByText(share.holdHint)
     expect(before(img, hint)).toBe(true)
+    expect(before(hint, within(d).getByRole('tablist')), 'above the tabs').toBe(true)
     expect(within(d).queryByText(share.inAppNote)).not.toBeInTheDocument()
   })
 
   it('shows the hold hint in Chrome on Android (coarse pointer)', async () => {
     device(UA.chromeAndroid, true)
     const d = await open()
-    expect(within(d).getByText(share.holdHint)).toBeInTheDocument()
+    expect(await within(d).findByText(share.holdHint)).toBeInTheDocument()
     expect(within(d).queryByText(share.inAppNote)).not.toBeInTheDocument()
   })
 

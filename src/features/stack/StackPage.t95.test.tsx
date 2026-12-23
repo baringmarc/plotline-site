@@ -9,8 +9,10 @@
 // SPEC §6 2026-12-08: "the replace control is the player's name on the court card ("Replace Ana"), and the destination
 // is two buttons, Front of the line and Time out".
 //
-// Plan names: in `StackPage.tsx` `Court`, each solo name on a court card is a button named `board.replaceLabel(name)`
-// ("Replace Ana"); a locked pair is one button named `board.replaceLabel('Ana & Ben')`. It opens `ReplaceDialog`
+// T10.3a moves the control: names on the card are no longer Replace buttons. The court's menu (`board.courtOptions(n)`,
+// dialog `board.courtMenu(n)`) has `board.replaceOpen` "Replace a player", which shows `board.replaceWho` "Who’s going
+// off?" with one button per side: a solo by name, a locked pair as "Ana & Ben".
+// Plan names: that button opens `ReplaceDialog`
 // (dialog named `board.replaceTitle(names)`), with a select labelled `board.replaceIn` whose first option is
 // `board.replaceNext(names)`, then each candidate side; the question `board.replaceWhere(names)`; buttons
 // `board.replaceFront` and `board.replaceTimeOut`, each doing the replacement; `board.cancel`. The board calls out a
@@ -86,15 +88,23 @@ function renderWith(session: Session) {
 }
 
 const court = (n: number) => screen.getByRole('region', { name: `${board.court} ${n}` })
-const replaceButton = (label: string) => within(court(1)).getByRole('button', { name: board.replaceLabel(label) })
+const side = (team: string) => within(court(1)).getByRole('button', { name: board.sideWon(team, 1) })
 const saved = () => loadStack()!.session
 const idOf = (s: Session, name: string) => s.players.find((p) => p.name === name)!.id
 const nameList = (s: Session, ids: readonly string[]) => ids.map((id) => s.players.find((p) => p.id === id)!.name)
 const statusOf = (s: Session, name: string) => s.players.find((p) => p.name === name)!.status
 const gameById = (s: Session, id: string) => s.games.find((g) => g.id === id)!
 
+/** Opens court 1's menu and its "Who's going off?" list. */
+async function openWho(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(within(court(1)).getByRole('button', { name: board.courtOptions(1) }))
+  const menu = () => within(screen.getByRole('dialog', { name: board.courtMenu(1) }))
+  await user.click(menu().getByRole('button', { name: board.replaceOpen }))
+  return menu()
+}
+
 async function openReplace(user: ReturnType<typeof userEvent.setup>, label: string, title: string[]) {
-  await user.click(replaceButton(label))
+  await user.click((await openWho(user)).getByRole('button', { name: label }))
   return screen.getByRole('dialog', { name: board.replaceTitle(title) })
 }
 
@@ -102,8 +112,8 @@ async function openReplace(user: ReturnType<typeof userEvent.setup>, label: stri
 
 describe('the replace copy (T9.5)', () => {
   it('is in paddleStack.board, as the plan names it', () => {
-    expect(board.replaceLabel('Ana')).toBe('Replace Ana')
-    expect(board.replaceLabel('Ana & Ben')).toBe('Replace Ana & Ben')
+    expect(board.replaceOpen).toBe('Replace a player')
+    expect(board.replaceWho).toBe('Who’s going off?')
     expect(board.replaceTitle(['Ana'])).toBe('Replace Ana')
     expect(board.replaceTitle(['Ana', 'Ben'])).toBe('Replace Ana & Ben')
     expect(board.replaceIn).toBe('Who comes in')
@@ -112,7 +122,7 @@ describe('the replace copy (T9.5)', () => {
     expect(board.replaceWhere(['Ana'])).toBe('Where does Ana go?')
     expect(board.replaceWhere(['Ana', 'Ben'])).toContain('Ana & Ben')
     expect(board.replaceFront).toBe('Front of the line')
-    expect(board.replaceTimeOut).toBe('Time out')
+    expect(board.replaceTimeOut).toBe('On a break') // T10.8: T10.3b's word for it
     expect(board.replaceNobody).toBe('Nobody is waiting to come in.')
   })
 
@@ -123,27 +133,39 @@ describe('the replace copy (T9.5)', () => {
 
 // ---------- the controls on the court card ----------
 
-describe('each name on a court card is a Replace button (T9.5)', () => {
-  it('four solos: one button per player, showing the name', () => {
+describe('"Who’s going off?" in the court menu has a button per side (T9.5, T10.3a)', () => {
+  it('four solos: one button per player, showing the name, and none on the card itself', async () => {
+    const user = userEvent.setup()
     renderWith(six())
+    expect(within(court(1)).queryAllByRole('button', { name: /^Replace / })).toHaveLength(0)
+    const who = await openWho(user)
+    expect(who.getByText(board.replaceWho)).toBeInTheDocument()
     for (const name of ['Ana', 'Cy', 'Ben', 'Dee']) {
-      expect(replaceButton(name)).toHaveTextContent(name)
+      expect(who.getByRole('button', { name })).toHaveTextContent(name)
     }
   })
 
-  it('a locked pair is one button, "Replace Ana & Ben", with no button for either partner alone', () => {
+  it('a locked pair is one button, "Ana & Ben", with no button for either partner alone', async () => {
+    const user = userEvent.setup()
     renderWith(withPairs())
-    expect(replaceButton('Ana & Ben')).toBeInTheDocument()
-    expect(within(court(1)).queryByRole('button', { name: board.replaceLabel('Ana') })).toBeNull()
-    expect(within(court(1)).queryByRole('button', { name: board.replaceLabel('Ben') })).toBeNull()
-    expect(replaceButton('Cy')).toBeInTheDocument()
-    expect(replaceButton('Dee')).toBeInTheDocument()
+    const who = await openWho(user)
+    expect(who.getByRole('button', { name: 'Ana & Ben' })).toBeInTheDocument()
+    expect(who.queryByRole('button', { name: 'Ana' })).toBeNull()
+    expect(who.queryByRole('button', { name: 'Ben' })).toBeNull()
+    expect(who.getByRole('button', { name: 'Cy' })).toBeInTheDocument()
+    expect(who.getByRole('button', { name: 'Dee' })).toBeInTheDocument()
   })
 
-  it('an empty court has no Replace buttons, while the busy one has one per player', () => {
+  it('an empty court offers no Replace, while the busy one has one button per player', async () => {
+    const user = userEvent.setup()
     renderWith(fillCourts(createSession({ format: 'fair', courts: 2, names: NAMES.slice(0, 4) })))
-    for (const name of ['Ana', 'Ben', 'Cy', 'Dee']) expect(replaceButton(name)).toBeInTheDocument()
-    expect(within(court(2)).queryAllByRole('button', { name: /^Replace / })).toHaveLength(0)
+    const who = await openWho(user)
+    for (const name of ['Ana', 'Ben', 'Cy', 'Dee']) expect(who.getByRole('button', { name })).toBeInTheDocument()
+    await user.keyboard('{Escape}')
+    // The free last court can still be closed, so it has a menu; Replace isn't in it.
+    await user.click(within(court(2)).getByRole('button', { name: board.courtOptions(2) }))
+    const menu = within(screen.getByRole('dialog', { name: board.courtMenu(2) }))
+    expect(menu.queryAllByRole('button', { name: /^Replace / })).toHaveLength(0)
   })
 })
 
@@ -165,8 +187,8 @@ describe('replacing from the board (T9.5)', () => {
     expect(nameList(after, g.teamB)).toEqual(['Ben', 'Dee'])
     expect(nameList(after, after.line)).toEqual(['Cy', 'Fay'])
     // The court card now shows Eli, and Cy is first in Up next.
-    expect(replaceButton('Eli')).toBeInTheDocument()
-    expect(within(court(1)).queryByRole('button', { name: board.replaceLabel('Cy') })).toBeNull()
+    expect(side('Ana & Eli')).toBeInTheDocument()
+    expect(court(1)).not.toHaveTextContent('Cy')
     const upNext = screen.getByRole('region', { name: board.upNext })
     expect(within(upNext).getAllByRole('listitem')[0]).toHaveTextContent('Cy')
   })
@@ -203,7 +225,7 @@ describe('replacing from the board (T9.5)', () => {
     expect(nameList(after, g.teamB)).toEqual(['Cy', 'Dee'])
     expect([...nameList(after, after.line.slice(0, 2))].sort()).toEqual(['Ana', 'Ben'])
     expect(nameList(after, after.line.slice(2))).toEqual(['Eli', 'Fay'])
-    expect(replaceButton('Gus & Hal')).toBeInTheDocument()
+    expect(side(nameList(after, g.teamA).join(' & '))).toBeInTheDocument()
   })
 
   it('a locked pair by default: the next two solos come in', async () => {

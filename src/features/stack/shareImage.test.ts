@@ -8,12 +8,17 @@
 // `<a download>` and `URL.createObjectURL`, then revokes the URL after `DOWNLOAD_URL_LIFETIME_MS`, at least 60 s, so
 // iOS Safari's "Download?" prompt can still read it: test dispute 2026-11-18). The standings image's own functions
 // are gone.
+//
+// T10.7b (the card studio): Share goes through `shareOrDownloadMany` for one image too, and Save through the new
+// `saveImages(images: { blob, fileName }[]): void`, which only downloads. Nothing needs `shareOrDownload` any more, so
+// its tests run on `shareOrDownloadMany` with one image, and it may go.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { paddleStack } from '../../config/site'
 import * as shareImage from './shareImage'
 
 const { share } = paddleStack
-const { shareOrDownload } = shareImage
+/** One image, as the studio shares it. */
+const shareOrDownload = (blob: Blob, fileName: string) => shareImage.shareOrDownloadMany([{ blob, fileName }])
 
 /** Catches any network use: fetch, XHR and beacons. */
 function watchNetwork() {
@@ -71,7 +76,7 @@ function stubDownload() {
 const FILE_NAME = share.groupFileName
 const png = () => new Blob(['png'], { type: 'image/png' })
 
-describe('shareOrDownload (T5.5; T8.7 shares the cards through it)', () => {
+describe('sharing one image (T5.5, T8.7)', () => {
   let saved: { canShare: unknown; share: unknown; create: unknown; revoke: unknown }
   beforeEach(() => {
     saved = { canShare: nav.canShare, share: nav.share, create: URL.createObjectURL, revoke: URL.revokeObjectURL }
@@ -274,9 +279,9 @@ describe('shareOrDownloadMany: several images shared together (T9.1)', () => {
     Object.defineProperty(URL, 'revokeObjectURL', { value: saved.revoke, configurable: true, writable: true })
   })
 
-  it('is exported next to shareOrDownload', () => {
+  it('is exported next to saveImages (T10.7b)', () => {
     expect(typeof (shareImage as Record<string, unknown>).shareOrDownloadMany).toBe('function')
-    expect(typeof shareImage.shareOrDownload).toBe('function')
+    expect(typeof (shareImage as Record<string, unknown>).saveImages).toBe('function')
   })
 
   it('passes every file together in one share sheet when the browser can share them', async () => {
@@ -401,6 +406,63 @@ describe('shareOrDownloadMany: several images shared together (T9.1)', () => {
     setNav('canShare', undefined)
     setNav('share', undefined)
     await many()(threeFiles())
+    check()
+  })
+})
+
+// ---------- Save (T10.7b) ----------
+
+describe('saveImages: Save always downloads (T10.7b)', () => {
+  let saved: { canShare: unknown; share: unknown; create: unknown; revoke: unknown }
+  beforeEach(() => {
+    saved = { canShare: nav.canShare, share: nav.share, create: URL.createObjectURL, revoke: URL.revokeObjectURL }
+  })
+  afterEach(() => {
+    setNav('canShare', saved.canShare)
+    setNav('share', saved.share)
+    Object.defineProperty(URL, 'createObjectURL', { value: saved.create, configurable: true, writable: true })
+    Object.defineProperty(URL, 'revokeObjectURL', { value: saved.revoke, configurable: true, writable: true })
+  })
+
+  it('downloads one image under its name, though the browser could share it', () => {
+    const dl = stubDownloads()
+    const shareFn = vi.fn(() => Promise.resolve())
+    setNav('canShare', vi.fn(() => true))
+    setNav('share', shareFn)
+    const image = { blob: png(), fileName: share.playerFileName('Maximo Wenceslao Mañalac') }
+    shareImage.saveImages([image])
+    expect(dl.createObjectURL).toHaveBeenCalledExactlyOnceWith(image.blob)
+    expect(dl.clicked).toEqual([{ href: dl.urls[0], download: 'paddle-stack-maximo-wenceslao-manalac.png' }])
+    expect(shareFn).not.toHaveBeenCalled()
+    expect(document.querySelector('a[download]'), 'no link left on the page').toBeNull()
+  })
+
+  it('downloads several images in order, each under its own name', () => {
+    const dl = stubDownloads()
+    const files = threeFiles()
+    shareImage.saveImages(files)
+    files.forEach((f, i) => expect(dl.createObjectURL).toHaveBeenNthCalledWith(i + 1, f.blob))
+    expect(dl.clicked).toEqual(pageNames.map((download, i) => ({ href: dl.urls[i], download })))
+  })
+
+  it('keeps each URL alive for DOWNLOAD_URL_LIFETIME_MS, as iOS reads it after its question, then revokes it', () => {
+    vi.useFakeTimers()
+    try {
+      const dl = stubDownloads()
+      shareImage.saveImages(threeFiles())
+      vi.advanceTimersByTime(shareImage.DOWNLOAD_URL_LIFETIME_MS - 1)
+      expect(dl.revokeObjectURL).not.toHaveBeenCalled()
+      vi.advanceTimersByTime(1)
+      expect(dl.revokeObjectURL.mock.calls).toEqual(dl.urls.map((url) => [url]))
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('makes no network request', () => {
+    const check = watchNetwork()
+    stubDownloads()
+    shareImage.saveImages(threeFiles())
     check()
   })
 })
