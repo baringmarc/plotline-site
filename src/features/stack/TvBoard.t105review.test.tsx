@@ -1,4 +1,4 @@
-// T10.5, mine: in Americano and Mexicano the line doesn't settle who plays after the next round, so the TV names no one;
+// T10.5, mine: in Americano and Mexicano turns, not the line, pick who plays after the next game, so the TV names no one;
 // and what sizes a name when it may take 1 to 4 lines (the reviewer: "Juan dela Cruz" was always set on three).
 import { render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'

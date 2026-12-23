@@ -45,10 +45,12 @@ export const MAX_TITLE = 60
 export const LEVELS: readonly Level[] = [1, 2, 3]
 /** Winners stay, split up: a player goes off after this many wins in a row on one court. */
 export const WIN_CAP = 2
-/** Americano pairs are searched exactly up to this many players a round. */
+/** Americano pairs are searched exactly up to this many players going on together. */
 const EXACT_PAIRING_LIMIT = 24
 /** Step limit for the pairing search, so a phone never hangs. */
 const SEARCH_STEPS = 200_000
+/** The same for mixing the courts filled together; enough for every way to fill three (T10.6c). */
+const MIX_STEPS = 400_000
 
 const FORMATS: readonly Format[] = [
   'fair',
@@ -292,8 +294,8 @@ export const locksOffered = (play: Play, format: Format): boolean =>
 /** A Round Robin started with pairs: all its players are paired (SPEC §4 "Combinations"). */
 const pairedRoundRobin = (s: Session) => s.format === 'round-robin' && s.players.some((p) => p.partner !== undefined)
 
-/** Round formats start a new round only when no game is on any court; the others fill courts as they free up. */
-export const isRoundFormat = (format: Format): boolean => format === 'americano' || format === 'mexicano'
+/** Formats that take the waiting players with the fewest turns, not the front of the line (SPEC §4 "Formats"). */
+export const picksByTurns = (format: Format): boolean => format === 'americano' || format === 'mexicano'
 
 // ---------- session ----------
 
@@ -675,11 +677,11 @@ export function fillCourts(session: Session, now?: number): Session {
 
 function fillFree(s: Session) {
   if (s.format === 'americano') {
-    startAmericanoRound(s)
+    startAmericano(s)
     return
   }
   if (s.format === 'mexicano') {
-    startMexicanoRound(s)
+    startMexicano(s)
     return
   }
   const n = perCourt(s)
@@ -714,14 +716,16 @@ function fillFree(s: Session) {
 
 /**
  * The game that goes on when any court's game ends (T10.3a; SPEC §4 "Next game"), when that's already settled: the same
- * teams whichever game ends and however. Null in rounds and Winners stay (the result decides), with too few waiting,
+ * teams whichever game ends and however. Null in Winners stay (the result decides), with too few waiting,
  * with a court free, or with nothing on court. A closing court takes no new game, so it doesn't count.
  */
 export function nextGame(session: Session): { teamA: Team; teamB: Team } | null {
-  if (isRoundFormat(session.format) || session.format === 'winners-split') return null
+  if (session.format === 'winners-split') return null
   if (session.line.length < perCourt(session) || freeCourts(session).length > 0) return null
   const ending = playingGames(session).filter((g) => !(session.closing && g.court === session.courts))
   const winnerOnly = scoringOf(session) === 'winner'
+  // The same players against each other, whoever is listed first in a team.
+  const key = (g: { teamA: Team; teamB: Team }) => [g.teamA, g.teamB].map((t) => [...t].sort().join('+')).join(' vs ')
   let next: { teamA: Team; teamB: Team } | null = null
   for (const g of ending) {
     const outcomes = [
@@ -733,8 +737,8 @@ export function nextGame(session: Session): { teamA: Team; teamB: Team } | null 
       const [started, ...more] = fillCourts(after).games.slice(session.games.length)
       if (!started || more.length > 0) return null
       const { teamA, teamB } = started
-      if (next && String([next.teamA, next.teamB]) !== String([teamA, teamB])) return null
-      next = { teamA, teamB }
+      if (next && key(next) !== key(started)) return null
+      next ??= { teamA, teamB }
     }
   }
   return next
@@ -858,11 +862,17 @@ function afterGameMoves(s: Session, g: Game) {
 
 // ---------- Americano ----------
 
-/** Who plays in a round (Americano, Mexicano): fewest turns played first, then line order; [] when no round can start. */
-function roundPlayers(s: Session): string[] {
-  if (playingGames(s).length > 0) return []
+/** How many times two players have been partners, or opponents. */
+type PairCost = (a: string, b: string) => number
+type Pair = [number, number]
+
+/**
+ * Who goes on the free courts (Americano, Mexicano): fewest turns played first, then line order; [] when no court can
+ * be filled. The free courts are filled together, so their players mix (T10.6c).
+ */
+function nextByTurns(s: Session): string[] {
   const n = perCourt(s)
-  const courtsInUse = Math.min(s.courts, Math.floor(s.line.length / n))
+  const courtsInUse = Math.min(freeCourts(s).length, Math.floor(s.line.length / n))
   if (courtsInUse === 0) return []
   const turns = turnsPlayed(s)
   const order = new Map(s.line.map((id, i) => [id, i]))
@@ -871,8 +881,8 @@ function roundPlayers(s: Session): string[] {
     .slice(0, courtsInUse * n)
 }
 
-function startAmericanoRound(s: Session) {
-  const chosen = roundPlayers(s)
+function startAmericano(s: Session) {
+  const chosen = nextByTurns(s)
   if (chosen.length === 0) return
 
   const partnered = new Map<string, number>()
@@ -893,7 +903,7 @@ function startAmericanoRound(s: Session) {
   const courts = freeCourts(s)
 
   if (s.play === 'singles') {
-    // No partners: pair the round's players as opponents, avoiding repeat opponents.
+    // No partners: pair the players as opponents, avoiding repeat opponents.
     const matches = pairPartners(chosen, (a, b) => opposed.get(pairKey(a, b)) ?? 0)
     matches.forEach(([a, b], c) => {
       s.games.push({ id: nextGameId(s), court: courts[c], teamA: [a], teamB: [b], status: 'playing' })
@@ -903,30 +913,77 @@ function startAmericanoRound(s: Session) {
     return
   }
 
-  const teams = pairPartners(chosen, (a, b) => partnered.get(pairKey(a, b)) ?? 0)
-  const oppCost = (t: Team, u: Team) =>
-    t.reduce((sum, a) => sum + u.reduce((acc, b) => acc + (opposed.get(pairKey(a, b)) ?? 0), 0), 0)
+  const partnerCost = (a: string, b: string) => partnered.get(pairKey(a, b)) ?? 0
+  const opponentCost = (a: string, b: string) => opposed.get(pairKey(a, b)) ?? 0
+  mixCourts(chosen, partnerCost, opponentCost).forEach((sides, c) => startTeams(s, courts[c], ...sides))
+}
 
-  // Match teams on courts, keeping repeat opponents low (greedy).
-  const left: Team[] = [...teams]
-  let c = 0
+/**
+ * Splits players into doubles games with the fewest repeat partners, then the fewest repeat opponents (T10.6c). Exact
+ * for up to three courts filled together; above that the best found within a step limit, so a phone never hangs.
+ */
+function mixCourts(players: string[], partnerCost: PairCost, opponentCost: PairCost): [Team, Team][] {
+  // Any number of repeat opponents weighs less than one repeat partner. Players are numbers here, so a cost is a lookup.
+  const PARTNER = 1e6
+  const table = (cost: PairCost, weight: number) => players.map((a) => players.map((b) => (a === b ? 0 : weight * cost(a, b))))
+  const withCost = table(partnerCost, PARTNER)
+  const vsCost = table(opponentCost, 1)
+  const against = ([a, b]: Pair, [c, d]: Pair) => vsCost[a][c] + vsCost[a][d] + vsCost[b][c] + vsCost[b][d]
+  const costOf = ([t, u]: [Pair, Pair]) => withCost[t[0]][t[1]] + withCost[u[0]][u[1]] + against(t, u)
+
+  // To start with: the fewest repeat partners, then each team against the one it has met least.
+  const at = new Map(players.map((id, i) => [id, i]))
+  const left = pairPartners(players, partnerCost).map(([a, b]): Pair => [at.get(a)!, at.get(b)!])
+  const fewest = left.reduce((sum, [a, b]) => sum + withCost[a][b], 0)
+  let best: [Pair, Pair][] = []
   while (left.length >= 2) {
     const t = left.shift()!
-    let best = 0
-    for (let i = 1; i < left.length; i++) if (oppCost(t, left[i]) < oppCost(t, left[best])) best = i
-    const [u] = left.splice(best, 1)
-    const game: Game = { id: nextGameId(s), court: courts[c++], teamA: t, teamB: u, status: 'playing' }
-    s.games.push(game)
-    setStatus(s, [...t, ...u], 'playing')
+    let least = 0
+    for (let i = 1; i < left.length; i++) if (against(t, left[i]) < against(t, left[least])) least = i
+    best.push([t, left.splice(least, 1)[0]])
   }
-  s.line = s.line.filter((id) => !chosen.includes(id))
+  let bestCost = best.reduce((sum, sides) => sum + costOf(sides), 0)
+
+  let steps = 0
+  const search = (free: number[], games: [Pair, Pair][], acc: number) => {
+    if (free.length === 0) {
+      best = games
+      bestCost = acc
+      return
+    }
+    // The first free player's court: every three to join them, split every way, cheapest first.
+    const [a, ...rest] = free
+    const options: { sides: [Pair, Pair]; cost: number }[] = []
+    const offer = (sides: [Pair, Pair]) => {
+      steps++
+      const cost = costOf(sides)
+      if (acc + cost < bestCost) options.push({ sides, cost })
+    }
+    for (let i = 0; i < rest.length; i++)
+      for (let j = i + 1; j < rest.length; j++)
+        for (let k = j + 1; k < rest.length; k++) {
+          const [b, c, d] = [rest[i], rest[j], rest[k]]
+          offer([[a, b], [c, d]])
+          offer([[a, c], [b, d]])
+          offer([[a, d], [b, c]])
+        }
+    options.sort((x, y) => x.cost - y.cost)
+    for (const { sides, cost } of options) {
+      if (acc + cost >= bestCost || bestCost === fewest || steps > MIX_STEPS) return
+      const [[, b], [c, d]] = sides
+      search(rest.filter((x) => x !== b && x !== c && x !== d), [...games, sides], acc + cost)
+    }
+  }
+  if (bestCost > fewest) search(players.map((_, i) => i), [], 0)
+  const team = ([a, b]: Pair): Team => [players[a], players[b]]
+  return best.map(([t, u]) => [team(t), team(u)])
 }
 
 /**
  * Pairs players to minimise the total repeat count (zero whenever a pairing without repeats exists).
  * Exact branch-and-bound up to EXACT_PAIRING_LIMIT players, greedy above.
  */
-export function pairPartners(players: string[], cost: (a: string, b: string) => number): [string, string][] {
+export function pairPartners(players: string[], cost: PairCost): [string, string][] {
   const n = players.length
   const greedy = (): [string, string][] => {
     const left = [...players]
@@ -981,9 +1038,9 @@ export function pairPartners(players: string[], cost: (a: string, b: string) => 
 
 // ---------- Mexicano ----------
 
-/** Mexicano: the round's players ordered by level (first round) or standings, 1 & 4 against 2 & 3 (singles 1 against 2). */
-function startMexicanoRound(s: Session) {
-  const chosen = roundPlayers(s)
+/** Mexicano: the players ordered by level (before any score) or standings, 1 & 4 against 2 & 3 (singles 1 against 2). */
+function startMexicano(s: Session) {
+  const chosen = nextByTurns(s)
   if (chosen.length === 0) return
   const lineOrder = new Map(s.line.map((id, i) => [id, i]))
   const byLine = (a: string, b: string) => lineOrder.get(a)! - lineOrder.get(b)!

@@ -1,6 +1,6 @@
 import { useId, useMemo } from 'react'
 import { paddleStack } from '../../config/paddleStack'
-import { isRoundFormat, nextGame } from './engine'
+import { nextGame } from './engine'
 import { Paddle } from './Paddle'
 import { namer } from './sides'
 import type { Session } from './types'
@@ -15,7 +15,6 @@ export function NextGame({ session }: { session: Session }) {
   const id = useId()
   const next = useMemo(() => nextGame(session), [session])
   const nameOf = namer(session)
-  const roundOn = isRoundFormat(session.format) && session.games.some((g) => g.status === 'playing')
   const paddles = (ids: readonly string[], tone: 'a' | 'b' | 'plain') =>
     ids.map((p) => (
       <span key={p} className="sb-next-player">
@@ -44,7 +43,6 @@ export function NextGame({ session }: { session: Session }) {
       ) : (
         <p>{board.lineEmpty}</p>
       )}
-      {roundOn && <p>{board.roundWait}</p>}
     </section>
   )
 }

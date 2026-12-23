@@ -1,9 +1,10 @@
 // T10.3a "Next game" on the organizer's board (TASKS.md Milestone 10; SPEC §6 rows of 2026-12-23).
-// Do: "'Next game' shows the next four as paddles in their teams when the line already settles them; otherwise (rounds,
+// Do: "'Next game' shows the next four as paddles in their teams when the line already settles them; otherwise (…
 // Winners stay, too few waiting) it shows who is at the front of the line, with no teams."
 // Plan: "Region `board.nextGame` 'Next game' with 'vs' and `board.nextFree` 'First free court' when it's known;
-// otherwise region `board.frontOfLine` 'Front of the line' with the first 2 or 4 waiting, no 'vs', or `board.lineEmpty`;
-// in rounds with a game on, `board.roundWait`."
+// otherwise region `board.frontOfLine` 'Front of the line' with the first 2 or 4 waiting, no 'vs', or `board.lineEmpty`."
+// Since T10.6c (user, 2026-12-23) Americano and Mexicano refill a court at once, so they show the next game like the
+// others and `board.roundWait` ("The next round starts when every court is done.") is gone.
 // Which game is next is `nextGame`'s job (engine.nextGame.t103a.test.ts); here, what the board shows of it.
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -13,7 +14,7 @@ import { paddleStack } from '../../config/site'
 import { addMatch, createSession, fillCourts } from './engine'
 import { StackPage } from './StackPage'
 import { loadStack, saveStack } from './storage'
-import type { Format, Session, Team } from './types'
+import type { Format, Level, Session, Team } from './types'
 
 vi.mock('./voice', async (importOriginal) => {
   const actual = await importOriginal<typeof import('./voice')>()
@@ -94,7 +95,7 @@ describe('the next game, once the line settles it (T10.3a)', () => {
     expect(read(next())).toEqual(['Eli', 'Hal', 'vs', 'Fay', 'Gus'])
   })
 
-  it.each(['fair', 'skill-groups', 'winners-losers'] as const)('%s: the game it shows is the one that goes on', async (format) => {
+  it.each(['fair', 'skill-groups', 'winners-losers', 'americano', 'mexicano'] as const)('%s: the game it shows is the one that goes on', async (format) => {
     const user = userEvent.setup()
     renderWith(start(format, 1, 12))
     const shown = read(next())
@@ -130,17 +131,19 @@ describe('the front of the line, when the next game isn’t settled (T10.3a)', (
   })
 
   it('singles: the first two at most', () => {
-    renderWith(start('americano', 1, 6, { play: 'singles' }))
-    const s = loadStack()!.session
-    expect(s.line.length).toBeGreaterThan(2)
-    expectFront(s.line.slice(0, 2).map((id) => s.players.find((p) => p.id === id)!.name))
+    // Skill groups, 2 courts: Ana v Ben (Advanced) and Cy v Dee (Beginner). Eli (Advanced) plays Ana if court 1 ends
+    // first, or Fay if court 2 does.
+    const levels: Level[] = [3, 3, 1, 1, 3, 1, 2]
+    renderWith(start('skill-groups', 2, 7, { play: 'singles', names: levels.map((level, i) => ({ name: NAMES[i], level })) }))
+    expect(loadStack()!.session.line).toHaveLength(3)
+    expectFront(['Eli', 'Fay'])
   })
 
-  it.each(['americano', 'mexicano'] as const)('%s, with a game on: says when the next round starts', (format) => {
-    renderWith(start(format, 1, 8))
-    expect(screen.queryByRole('region', { name: board.nextGame })).toBeNull()
-    expect(front()).toHaveTextContent(board.roundWait)
-    expect(read(front())).not.toContain('vs')
+  it.each(['americano', 'mexicano'] as const)('%s, with too few waiting: who is, and nothing about rounds (T10.6c)', (format) => {
+    renderWith(start(format, 1, 7))
+    expectFront(['Eli', 'Fay', 'Gus'])
+    expect(front()).not.toHaveTextContent(/\brounds?\b/i)
+    expect(board).not.toHaveProperty('roundWait')
   })
 
   it('nobody waiting: says so', () => {

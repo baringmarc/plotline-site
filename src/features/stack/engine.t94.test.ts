@@ -1,10 +1,10 @@
 // T9.4 Add or remove a court during a session: the engine (TASKS.md Milestone 9; SPEC §4 "Paddle Stack rules";
 // SPEC §6 rows of 2026-12-07). Do (the user's calls): "engine `setCourts(session, n)` within 1–12 (`bad-courts`
 // outside) … − Court removes only the highest-numbered court and only while no game is on it (refused with its own
-// code otherwise …). A new court fills at once in continuous formats (`fillCourts` after the action); in Americano
-// and Mexicano it's used from the next round. Round Robin keeps its schedule and simply has one more court to fill."
-// Acceptance: "tests cover adding a court in a continuous format (filled at once from the front of the line) and in a
-// round format (used next round), removing a free last court, refusing a busy one and refusing past 1 and 12".
+// code otherwise …). A new court fills at once … (`fillCourts` after the action) … Round Robin keeps its schedule and
+// simply has one more court to fill." Acceptance: "tests cover adding a court …, removing a free last court, refusing a
+// busy one and refusing past 1 and 12". Since T10.6c (user, 2026-12-23) a new court fills at once in Americano and
+// Mexicano too, instead of from the next round.
 //
 // Plan names: `setCourts(session, n): Session` returns the session with `courts` set to n and does not fill courts
 // itself (the board runs `fillCourts` after every action). `StackError` code `'bad-courts'` for a non-integer or
@@ -147,20 +147,23 @@ describe('adding a court in a continuous format fills it at once from the front 
   })
 })
 
-describe('adding a court in a round format uses it from the next round (T9.4)', () => {
+describe('adding a court in Americano and Mexicano fills it at once (T10.6c; from the next round before)', () => {
   for (const format of ['americano', 'mexicano'] as Format[]) {
-    it(`${format}: the new court stays free while the round is on, and the next round uses both courts`, () => {
+    it(`${format}: those waiting go on the new court while court 1 plays, and both courts go on refilling`, () => {
       const s = start(format, 1, 8)
       expect(playing(s)).toHaveLength(1)
+      const waiting = team(s, s.line)
       let next = fillCourts(setCourts(s, 2))
       expect(next.courts).toBe(2)
-      expect(on(next, 2)).toBeUndefined()
-      expect(playing(next)).toHaveLength(1)
-      expect(next.line).toHaveLength(4)
+      const added = onCourt(next, 2)
+      expect(team(next, [...added.teamA, ...added.teamB])).toEqual(waiting)
+      expect(onCourt(next, 1)).toEqual(onCourt(s, 1))
+      expect(playing(next)).toHaveLength(2)
+      expect(next.line).toEqual([])
 
       next = fillCourts(recordScore(next, onCourt(next, 1).id, 11, 5))
       expect(on(next, 1)).toBeDefined()
-      expect(on(next, 2)).toBeDefined()
+      expect(onCourt(next, 2)).toEqual(added)
       expect(next.line).toEqual([])
       const players = playing(next).flatMap((g) => [...g.teamA, ...g.teamB])
       expect(new Set(players).size).toBe(8)
@@ -205,7 +208,7 @@ describe('removing a free last court (T9.4)', () => {
     expect(setCourts(s, 1).courts).toBe(1)
   })
 
-  it('in a round format, a court the round left free can go mid-round', () => {
+  it('in Americano, a court with too few waiting to fill it can go while the other plays', () => {
     const s = start('americano', 2, 6)
     expect(on(s, 2)).toBeUndefined()
     const next = setCourts(s, 1)
@@ -231,7 +234,7 @@ describe('refusing to remove a busy court (T9.4)', () => {
     expectCode(() => setCourts(s, 1), 'court-busy')
   })
 
-  it("in a round format, a court with the round's game still on is refused", () => {
+  it('in Mexicano too, a court with a game still on is refused', () => {
     const s = deepFreeze(start('mexicano', 2, 8))
     expect(on(s, 2)).toBeDefined()
     expectCode(() => setCourts(s, 1), 'court-busy')

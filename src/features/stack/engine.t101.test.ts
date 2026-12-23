@@ -281,7 +281,7 @@ describe('after the game the four go back in the order they stood in line (user,
 
 // ---------- what doesn't change ----------
 
-describe('pairs, fixed matches, singles and the round formats are unchanged', () => {
+describe('pairs, fixed matches, singles, Americano, Mexicano and Round Robin are unchanged', () => {
   const often: Past[] = [['Ana', 'Ben'], ['Ana', 'Ben'], ['Ana', 'Ben']]
 
   it('a pair against two solos: the solos stay a team however often they partnered, and go back A1, the pair, A2', () => {

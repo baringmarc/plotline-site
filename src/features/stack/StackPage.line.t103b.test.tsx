@@ -205,8 +205,27 @@ describe('the line is grouped by game (T10.3b)', () => {
     expect(groups()).toEqual([[null, '1 Eli', '2 Fay', '3 Gus']])
   })
 
-  it.each(['americano', 'mexicano', 'winners-split'] as const)('%s, whose next game isn’t settled: one list in line order, with no headings', (format) => {
-    const s = start(format, 12)
+  it.each(['americano', 'mexicano'] as const)('%s: grouped like the others, now that a court refills at once (T10.6c)', (format) => {
+    renderWith(start(format, 12))
+    expect(groups()).toEqual([
+      [board.nextGame, '1 Eli', '2 Fay', '3 Gus', '4 Hal'],
+      [board.afterThat, '5 Ida', '6 Jo', '7 Kit', '8 Lu'],
+    ])
+  })
+
+  it.each(['americano', 'mexicano'] as const)('%s: the next game goes by turns, so a late arrival can be in it from the back of the line (T10.6c)', (format) => {
+    // Ana to Dee have played once; Eli to Hal are on; two late arrivals haven't played.
+    const s = addPlayers(endGame(start(format, 8), 'score'), ['Ida', 'Jo'])
+    const [first, second, third, fourth] = s.line.map((id) => s.players.find((p) => p.id === id)!.name)
+    renderWith(s)
+    expect(groups()).toEqual([
+      [board.nextGame, `1 ${first}`, `2 ${second}`, '5 Ida', '6 Jo'],
+      [board.afterThat, `3 ${third}`, `4 ${fourth}`],
+    ])
+  })
+
+  it('Winners stay, whose next game isn’t settled: one list in line order, with no headings', () => {
+    const s = start('winners-split', 12)
     renderWith(s)
     const line = s.line.map((id) => s.players.find((p) => p.id === id)!.name)
     expect(line).toHaveLength(8)

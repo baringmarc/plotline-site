@@ -2,7 +2,7 @@ import QrCreator from 'qr-creator'
 import { useEffect, useMemo, useRef, type CSSProperties } from 'react'
 import { paddleStack } from '../../config/paddleStack'
 import { CourtLines } from './CourtLines'
-import { isRoundFormat, nextGame } from './engine'
+import { nextGame, picksByTurns } from './engine'
 import { minutesOnCourt } from './gameTime'
 import { venueLogoUrl } from './live/handoff'
 import { joinUrl, shortJoinLink } from './live/joinLink'
@@ -118,8 +118,8 @@ export function TvBoard({
   const perCourt = session.play === 'singles' ? 2 : 4
   const front = session.line.slice(0, perCourt)
   const upNext = next ? [...next.teamA, ...next.teamB] : front
-  // In Americano and Mexicano each round picks its own players, so the line doesn't say who comes after.
-  const then = isRoundFormat(session.format) ? [] : session.line.filter((id) => !upNext.includes(id)).slice(0, perCourt)
+  // Americano and Mexicano go by turns played, so the line doesn't say who comes after.
+  const then = picksByTurns(session.format) ? [] : session.line.filter((id) => !upNext.includes(id)).slice(0, perCourt)
   const onBreak = session.players.filter((p) => p.status === 'out')
   const formatLabel = paddleStack.formats.find((f) => f.id === session.format)?.label ?? ''
   const playLabel = paddleStack.start.plays.find((p) => p.id === session.play)?.label ?? ''

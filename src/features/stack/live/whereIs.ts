@@ -1,5 +1,5 @@
 /** Where one player stands on a live board, and the games they have played (T10.6a). Pure: worked out on their phone. */
-import { gameWinner, isRoundFormat } from '../engine'
+import { gameWinner, picksByTurns } from '../engine'
 import { namer } from '../sides'
 import type { Session } from '../types'
 
@@ -7,7 +7,7 @@ export type Where =
   | { kind: 'court'; court: number; with: string[]; against: string[] }
   /** `ahead`: how many games go on before theirs; null when the line doesn't settle it (another format, or a lone solo among pairs). */
   | { kind: 'line'; place: number; ahead: number | null }
-  /** Waiting in a format that doesn't play in line order (rounds, Round Robin). */
+  /** Waiting in a format that doesn't play in line order (Americano, Mexicano, Round Robin). */
   | { kind: 'waiting' }
   | { kind: 'break' }
 
@@ -26,7 +26,7 @@ export function whereIs(session: Session, playerId: string, ahead?: readonly (nu
     return { kind: 'court', court: game.court, with: mine.filter((id) => id !== playerId).map(nameOf), against: theirs.map(nameOf) }
   }
   const at = session.line.indexOf(playerId)
-  if (at < 0 || isRoundFormat(session.format) || session.format === 'round-robin') return { kind: 'waiting' }
+  if (at < 0 || picksByTurns(session.format) || session.format === 'round-robin') return { kind: 'waiting' }
   const perCourt = session.play === 'singles' ? 2 : 4
   return { kind: 'line', place: at + 1, ahead: session.format !== 'fair' ? null : ahead ? ahead[at] : Math.floor(at / perCourt) }
 }

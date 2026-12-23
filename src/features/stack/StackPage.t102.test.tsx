@@ -276,8 +276,8 @@ type Case = [label: string, session: () => Session, action: (user: User, s: Sess
 const CASES: Case[] = [
   ['a score', twelve, (user) => enterScore(user, 1, 11, 7)],
   ['a score in Winners stay', () => twelve({ format: 'winners-split' }), (user) => enterScore(user, 1, 11, 7)],
-  ['a score that starts an Americano round', () => twelve({ format: 'americano', courts: 1 }), (user) => enterScore(user, 1, 7, 11)],
-  ['a score that starts a Mexicano round', () => twelve({ format: 'mexicano', courts: 1 }), (user) => enterScore(user, 1, 7, 11)],
+  ['a score that refills an Americano court while the other plays (T10.6c)', () => twelve({ format: 'americano' }), (user) => enterScore(user, 1, 7, 11)],
+  ['a score that refills a Mexicano court while the other plays (T10.6c)', () => twelve({ format: 'mexicano' }), (user) => enterScore(user, 1, 7, 11)],
   ['a score in Round Robin', () => twelve({ format: 'round-robin' }), (user) => enterScore(user, 2, 11, 9)],
   ['a score in Skill groups', () => twelve({ format: 'skill-groups' }), (user) => enterScore(user, 2, 11, 9)],
   ['a score in Winners vs Losers', () => twelve({ format: 'winners-losers' }), (user) => enterScore(user, 2, 11, 9)],

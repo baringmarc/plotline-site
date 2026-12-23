@@ -1,18 +1,20 @@
 // T10.3a Board, "Next game" (TASKS.md Milestone 10; SPEC §6 rows of 2026-12-23).
-// Do: "Next game shows the next four as paddles in their teams when the line already settles them; otherwise (rounds,
+// Do: "Next game shows the next four as paddles in their teams when the line already settles them; otherwise (…
 // Winners stay, too few waiting) it shows who is at the front of the line, with no teams". Acceptance: "Next game
-// matching the game that then starts in each continuous format".
+// matching the game that then starts in each continuous format". Since T10.6c (user, 2026-12-23) Americano and Mexicano
+// refill a court at once, so it answers there too "when the next game is the same however the courts end".
 //
 // Plan name: `nextGame(session): { teamA: Team; teamB: Team } | null` in `engine.ts`, read-only: "the teams of the game
 // that goes on when any court's game ends, when that's the same whichever court ends and however (either side, or no
-// score); null in rounds and Winners stay, with too few waiting, with a free court, or with nothing on court. The
-// closing court doesn't count."
+// score); null in … Winners stay, with too few waiting, with a free court, or with nothing on court. The closing court
+// doesn't count."
 //
 // The sweeps don't restate the rule: they end every game that could end, in every way it could end, and read which game
 // then starts. The engine's own tests cover that game; here `nextGame` must have said it beforehand.
 import { describe, expect, it } from 'vitest'
 import {
   addMatch,
+  addPlayers,
   backInLine,
   closeLastCourt,
   createSession,
@@ -79,6 +81,14 @@ function expected(s: Session): string | null {
   return keys.size === 1 ? [...keys][0] : null
 }
 
+/** Mexicano (T10.6c): every end gives the same two teams, but not always the same one as team A. Either answer will do. */
+function onlySidesDiffer(s: Session): boolean {
+  if (s.line.length < perCourt(s) || freeCourt(s)) return false
+  const all = outcomes(s)
+  const either = new Set(all.map((t) => t && key(t).split(' v ').sort().join(' v ')))
+  return s.format === 'mexicano' && all.length > 0 && !either.has(null) && either.size === 1 && expected(s) === null
+}
+
 /** A small seeded generator, so a failure repeats. */
 function rng(seed: number) {
   let x = seed
@@ -112,7 +122,7 @@ function sweep(setup: Setup, seeds = 12, steps = 14) {
     if (setup.pairs === 'all') count -= count % 2
     const pairCount = setup.pairs === 'all' ? count / 2 : (setup.pairs ?? 0)
     const locks = Array.from({ length: pairCount }, (_, i): [string, string] => [NAMES[i * 2], NAMES[i * 2 + 1]])
-    const levelled = setup.format === 'skill-groups'
+    const levelled = setup.format === 'skill-groups' || setup.format === 'mexicano'
     let s = fillCourts(
       createSession({
         format: setup.format,
@@ -127,7 +137,7 @@ function sweep(setup: Setup, seeds = 12, steps = 14) {
       const want = expected(s)
       const got = nextGame(s)
       const label = `${setup.format}, seed ${seed}, step ${step}: line ${names(s, s.line).join(', ')}`
-      expect(got && key(got), label).toBe(want)
+      if (!onlySidesDiffer(s)) expect(got && key(got), label).toBe(want)
       if (want === null) unknown++
       else known++
       // Then something happens on the board: mostly a result, now and then a break, a fixed match or a closing court.
@@ -175,6 +185,11 @@ describe('nextGame is the game that then starts, whichever court ends and howeve
     ['Round Robin', { format: 'round-robin' }],
     ['Round Robin in pairs', { format: 'round-robin', pairs: 'all' }],
     ['Round Robin, singles', { format: 'round-robin', play: 'singles' }],
+    ['Americano (T10.6c)', { format: 'americano' }],
+    ['Americano, singles (T10.6c)', { format: 'americano', play: 'singles' }],
+    ['Mexicano (T10.6c)', { format: 'mexicano' }],
+    ['Mexicano, singles (T10.6c)', { format: 'mexicano', play: 'singles' }],
+    ['Mexicano, Winner only (T10.6c)', { format: 'mexicano', scoring: 'winner' }],
   ])('%s', (_, setup) => {
     const { known, unknown } = sweep(setup)
     // Both answers came up, so the walk tested each.
@@ -227,13 +242,65 @@ describe('nextGame, examples (T10.3a)', () => {
   })
 })
 
-describe('nextGame is null when the line doesn’t settle it (T10.3a)', () => {
-  it('in the round formats and Winners stay, however many are waiting', () => {
-    for (const format of ['americano', 'mexicano', 'winners-split'] as const) {
-      const s = start(format, 1, 12)
-      expect(onCourt(s, 1), format).toBeDefined()
-      expect(nextGame(s), format).toBeNull()
+describe('nextGame in Americano and Mexicano (T10.6c)', () => {
+  /** 1 court, 8 players: Ana to Dee on court, Eli to Hal waiting with these levels. */
+  const mexicano = (levels: Level[]) =>
+    fillCourts(
+      createSession({ format: 'mexicano', courts: 1, names: NAMES.slice(0, 8).map((name, i) => (i < 4 ? name : { name, level: levels[i - 4] })) }),
+    )
+
+  it('Americano: the four who have waited longest, in the teams that then go on', () => {
+    const s = start('americano', 1, 12)
+    const next = nextGame(s)
+    expect([...named(s, next)!.flat()].sort()).toEqual(['Eli', 'Fay', 'Gus', 'Hal'])
+    for (const how of HOWS) expect(key(onCourt(finish(s, onCourt(s, 1)!, how), 1)!), how).toBe(key(next!))
+  })
+
+  it('Mexicano: 1 and 4 against 2 and 3 of those who go on', () => {
+    const s = start('mexicano', 1, 12)
+    expect(named(s, nextGame(s))).toEqual([['Eli', 'Hal'], ['Fay', 'Gus']])
+  })
+
+  it('singles: the next two', () => {
+    for (const format of ['americano', 'mexicano'] as const) {
+      const s = start(format, 1, 5, { play: 'singles' })
+      expect(named(s, nextGame(s))!.flat(), format).toEqual(['Cy', 'Dee'])
     }
+  })
+
+  it('late arrivals with fewer turns are named, not those ahead of them in the line', () => {
+    let s = finish(start('americano', 1, 8), onCourt(start('americano', 1, 8), 1)!, 'A')
+    s = addPlayers(s, ['Wes', 'Xi', 'Yan', 'Zed'])
+    expect([...named(s, nextGame(s))!.flat()].sort()).toEqual(['Wes', 'Xi', 'Yan', 'Zed'])
+  })
+
+  it('Mexicano is null while the first score could change the teams: by level with no score, by line order with one', () => {
+    // Skipped, by level: Fay, Gus, Hal, Eli. Scored, nobody waiting has a place yet, so by line order: Eli, Fay, Gus, Hal.
+    const s = mexicano([1, 3, 2, 2])
+    expect(new Set(outcomes(s).map((t) => key(t!))).size).toBe(2)
+    expect(nextGame(s)).toBeNull()
+  })
+
+  it('Mexicano: the same two teams are the same game, whoever is listed first in a team', () => {
+    // By level Hal, Fay, Gus, Eli; by line order Eli, Fay, Gus, Hal: Eli & Hal against Fay & Gus both ways.
+    const s = mexicano([1, 2, 2, 3])
+    const next = named(s, nextGame(s))
+    expect(next?.map((t) => [...t].sort())).toEqual([['Eli', 'Hal'], ['Fay', 'Gus']])
+  })
+
+  it('null with too few waiting, though the players who come off will fill the court', () => {
+    for (const format of ['americano', 'mexicano'] as const) {
+      expect(nextGame(start(format, 1, 7)), format).toBeNull()
+      expect(nextGame(start(format, 2, 8)), format).toBeNull()
+    }
+  })
+})
+
+describe('nextGame is null when the line doesn’t settle it (T10.3a)', () => {
+  it('in Winners stay, however many are waiting', () => {
+    const s = start('winners-split', 1, 12)
+    expect(onCourt(s, 1)).toBeDefined()
+    expect(nextGame(s)).toBeNull()
   })
 
   it('with too few waiting: 3 in doubles, 1 in singles', () => {

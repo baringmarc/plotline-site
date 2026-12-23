@@ -318,23 +318,34 @@ describe('the closing court goes when its game ends, and nobody starts on it (T9
   )
 })
 
-describe('a closing court in a round format (T9.4, 2026-12-08)', () => {
+describe('a closing court in Americano and Mexicano (T9.4, 2026-12-08; T10.6c)', () => {
   it.each([['americano'], ['mexicano']] as const)(
-    '%s: the closing court goes when its game ends, and the next round uses the courts that are left',
+    '%s: the closing court goes when its game ends, and its players go on when court 1 ends',
     (format) => {
       const closing = closeLastCourt(start(format, 2, 8))
       expect(closing.closing).toBe(true)
-      let s = fillCourts(recordScore(closing, onCourt(closing, 2).id, 11, 5))
+      const off = onCourt(closing, 2)
+      let s = fillCourts(recordScore(closing, off.id, 11, 5))
       expect(s.courts).toBe(1)
       expect(s.closing).toBeUndefined()
-      // Court 1's game is still on, so the round isn't over: nothing new starts.
-      expect(playing(s).map((g) => g.court)).toEqual([1])
+      // Court 1's game is still on and court 2 is gone: nothing new starts.
+      expect(playing(s)).toEqual([onCourt(closing, 1)])
       expect(s.line).toHaveLength(4)
       s = fillCourts(recordScore(s, onCourt(s, 1).id, 11, 2))
       expect(playing(s).map((g) => g.court)).toEqual([1])
+      const next = onCourt(s, 1)
+      expect(names(s, [...next.teamA, ...next.teamB]).sort()).toEqual(names(s, [...off.teamA, ...off.teamB]).sort())
       expect(s.line).toHaveLength(4)
     },
   )
+
+  it.each([['americano'], ['mexicano']] as const)('%s: court 1 refills at once while court 2 is closing (T10.6c)', (format) => {
+    const closing = closeLastCourt(start(format, 2, 12))
+    const s = fillCourts(recordScore(closing, onCourt(closing, 1).id, 11, 5))
+    expect(names(s, [...onCourt(s, 1).teamA, ...onCourt(s, 1).teamB]).sort()).toEqual(['Ida', 'Jo', 'Kim', 'Lu'])
+    expect(s.closing).toBe(true)
+    expect(onCourt(s, 2)).toEqual(onCourt(closing, 2))
+  })
 })
 
 // ---------- Winners stay ----------

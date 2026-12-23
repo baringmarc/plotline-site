@@ -482,6 +482,24 @@ for (const theme of themes) {
       await checkPage(page, testInfo, { name: `stack-winner-only-${theme}`, cards: boardCards })
     })
 
+    for (const format of ['Americano (Round Robin)', 'Mexicano'])
+      test(`${format}: a court that finishes takes its next game while the other plays on (T10.6c)`, async ({ page }, testInfo) => {
+        await open(page, theme)
+        await page.getByRole('radio', { name: format }).check()
+        await startStack(page)
+        const court = (n: number) => page.getByRole('region', { name: `Court ${n}`, exact: true })
+        const sides = (n: number) => court(n).getByRole('button', { name: / won, court / })
+        const names = async (n: number) => (await sides(n).evaluateAll((all) => all.map((b) => b.getAttribute('aria-label')))).join()
+        const [first, second] = [await names(1), await names(2)]
+        await twoTaps(page, 1, 7)
+        await expect(sides(1)).toHaveCount(2)
+        // The two who were waiting are on, and the other court's game is untouched.
+        expect(await names(1)).not.toBe(first)
+        for (const waiting of ['Ines', 'Jun']) await expect(court(1)).toContainText(waiting)
+        expect(await names(2)).toBe(second)
+        await checkPage(page, testInfo, { name: `stack-refill-${format.slice(0, 8)}-${theme}`, cards: boardCards })
+      })
+
     test('adding and removing a court during a session (T9.4)', async ({ page }, testInfo) => {
       await open(page, theme)
       await startStack(page)

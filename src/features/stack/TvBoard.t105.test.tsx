@@ -246,8 +246,18 @@ describe('T10.5 bottom band: the next game, once the line settles it', () => {
     expectNext(['Eli', 'Hal'], ['Fay', 'Gus'])
   })
 
-  it('is the game that then goes on court', () => {
-    const s = start('fair', 1, 10)
+  it.each(['americano', 'mexicano'] as const)('%s, now that a court refills at once (T10.6c); nobody is named after it', (format) => {
+    const s = start(format, 1, 12)
+    const next = nextGame(s)
+    expect([...names(s, [...next!.teamA, ...next!.teamB])].sort()).toEqual(['Eli', 'Fay', 'Gus', 'Hal'])
+    renderTv(s)
+    expectNext(names(s, next!.teamA), names(s, next!.teamB))
+    expect(thenRegion()).toBeNull()
+    expect(upNext()).not.toHaveTextContent(/\brounds?\b/i)
+  })
+
+  it.each(['fair', 'americano', 'mexicano'] as const)('%s: is the game that then goes on court', (format) => {
+    const s = start(format, 1, 10)
     const { rerender } = renderTv(s)
     const shown = shownNext()
     expect(shown).toHaveLength(4)
@@ -272,17 +282,28 @@ describe('T10.5 bottom band: the front of the line, when the next game isn’t s
     expectFront(['Eli', 'Fay', 'Gus'])
   })
 
-  it.each(['winners-split', 'americano', 'mexicano'] as const)('%s: the first four of the line', (format) => {
-    const s = start(format, 1, 12)
+  it('Winners stay: the first four of the line', () => {
+    const s = start('winners-split', 1, 12)
     expect(nextGame(s)).toBeNull()
     renderTv(s)
     expectFront(names(s, s.line.slice(0, 4)))
   })
 
-  it('singles: the first two at most', () => {
-    const s = start('americano', 1, 6, { play: 'singles' })
+  it.each(['americano', 'mexicano'] as const)('%s, with too few waiting: who is (T10.6c)', (format) => {
+    const s = start(format, 1, 7)
+    expect(nextGame(s)).toBeNull()
     renderTv(s)
-    expectFront(names(s, s.line.slice(0, 2)))
+    expectFront(['Eli', 'Fay', 'Gus'])
+  })
+
+  it('singles: the first two at most', () => {
+    // Skill groups, 2 courts: Eli (Advanced) plays Ana or Ben if court 1 ends first, or Fay if court 2 does.
+    const levels: Level[] = [3, 3, 1, 1, 3, 1, 2]
+    const s = start('skill-groups', 2, 7, { play: 'singles', names: levels.map((level, i) => ({ name: NAMES[i], level })) })
+    expect(nextGame(s)).toBeNull()
+    expect(s.line).toHaveLength(3)
+    renderTv(s)
+    expectFront(['Eli', 'Fay'])
   })
 
   it('nobody waiting: says so, promises no game and shows nobody after', () => {

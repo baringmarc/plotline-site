@@ -357,7 +357,18 @@ describe('Winners vs Losers after winner-only results (T9.3): pools from the win
 })
 
 describe('Mexicano after winner-only results (T9.3): ordered by the standings', () => {
-  it('round 2 orders the winners first (line order among equals), 1 & 4 against 2 & 3 on each court', () => {
+  it('one court refills at once, its winners first, while the other plays (T10.6c)', () => {
+    const s = winnerSession('mexicano', 2, 8)
+    // Ben & Cy beat Ana & Dee; nobody else waits. The line is Ana, Ben, Dee, Cy; the order Ben, Cy, Ana, Dee.
+    const next = won(s, 1, 'B')
+    expect(teams(next, 1).map((t) => [...t].sort())).toEqual([
+      ['Ben', 'Dee'],
+      ['Ana', 'Cy'],
+    ])
+    expect(onCourt(next, 2)).toEqual(onCourt(s, 2))
+  })
+
+  it('courts filled together order the winners first (line order among equals), 1 & 4 against 2 & 3 on each', () => {
     let s = winnerSession('mexicano', 2, 8)
     expect(teams(s, 1)).toEqual([
       ['Ana', 'Dee'],
@@ -367,8 +378,9 @@ describe('Mexicano after winner-only results (T9.3): ordered by the standings', 
       ['Eli', 'Hal'],
       ['Fay', 'Gus'],
     ])
-    s = fillCourts(recordWinner(s, onCourt(s, 1).id, 'B'))
-    expect(playing(s)).toHaveLength(1) // a round starts only when every court is done
+    // Both courts end before they are filled.
+    s = recordWinner(s, onCourt(s, 1).id, 'B')
+    expect(playing(s)).toHaveLength(1)
     s = won(s, 2, 'A')
     // Winners Ben, Cy, Eli, Hal (1–0); losers Ana, Dee, Fay, Gus (0–1).
     expect(teams(s, 1)).toEqual([
@@ -439,7 +451,7 @@ describe('a winner-only result moves players exactly as the same result with poi
     playTwins('winners-losers', 'doubles', 10, 2, 30, { skips: true, locks: [['Cy', 'Dee']] })
   })
 
-  it('mexicano doubles, 8 players on 2 courts (everyone plays every round)', () => {
+  it('mexicano doubles, 8 players on 2 courts (nobody else waits, so each four goes straight back on)', () => {
     playTwins('mexicano', 'doubles', 8, 2, 24, { skips: false })
   })
 

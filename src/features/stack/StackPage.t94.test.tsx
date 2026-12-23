@@ -1,11 +1,10 @@
 // T9.4 Add or remove a court during a session: the organizer's board (TASKS.md Milestone 9; SPEC §4; SPEC §6 rows
 // of 2026-12-07). Do (the user's calls): "the board gets **+ Court** and **− Court**. − Court removes only the
 // highest-numbered court and only while no game is on it (refused with its own code otherwise, and the button says
-// why). A new court fills at once in continuous formats (`fillCourts` after the action); in Americano and Mexicano
-// it's used from the next round … The TV board and the live snapshot follow". Acceptance: "tests cover adding a court
-// in a continuous format (filled at once from the front of the line) and in a round format (used next round),
-// removing a free last court, refusing a busy one and refusing past 1 and 12, the TV and the snapshot showing the new
-// count".
+// why). A new court fills at once … (`fillCourts` after the action) … The TV board and the live snapshot follow".
+// Acceptance: "tests cover adding a court …, removing a free last court, refusing a busy one and refusing past 1 and
+// 12, the TV and the snapshot showing the new count". Since T10.6c (user, 2026-12-23) a new court fills at once in
+// Americano and Mexicano too, instead of from the next round.
 // Plan names (renamed by T10.3a): in `Board`, a row under the courts with `board.courtsOpen(n)` ("2 courts open") and
 // two buttons. Add: `board.addCourt` ("Add a court"), disabled at 12 courts with the hint `board.courtsMax`. Remove:
 // `board.closeCourt(n)` ("Close court 2") for the last court n, disabled at 1 court. Each side of a game is a button on
@@ -148,25 +147,28 @@ describe('adding a court in a continuous format fills it at once from the front 
   })
 })
 
-describe('adding a court in a round format uses it from the next round (T9.4)', () => {
-  it('Americano: Court 2 appears waiting while the round is on, then the next round puts a game on it', async () => {
+describe('adding a court in Americano and Mexicano fills it at once (T10.6c; from the next round before)', () => {
+  it.each(['americano', 'mexicano'] as const)('%s: Court 2 opens with a game on it, and Court 1 refills when its game ends', async (format) => {
     const user = userEvent.setup()
-    renderWith(start('americano', 1, 8))
+    renderWith(start(format, 1, 8))
+    const first = playingOn(saved(), 1)!
     await user.click(addButton())
     expect(saved().courts).toBe(2)
-    expect(within(court(2)).getByText(board.waiting)).toBeInTheDocument()
-    expect(within(screen.getByRole('region', { name: board.frontOfLine })).getByText(board.roundWait)).toBeInTheDocument()
-    expect(playingOn(saved(), 2)).toBeUndefined()
+    expect(within(court(2)).queryByText(board.waiting)).toBeNull()
+    for (const name of ['Eli', 'Fay', 'Gus', 'Hal']) expect(court(2)).toHaveTextContent(name)
+    const added = playingOn(saved(), 2)!
+    expect(playingOn(saved(), 1)).toEqual(first)
+    expect(saved().line).toEqual([])
 
-    // End the round on court 1: the first side wins 11–6, in two taps (T10.3a).
+    // Court 1 ends: the first side wins 11–6, in two taps (T10.3a).
     await user.click(within(court(1)).getAllByRole('button', { name: (name) => name.endsWith(board.sideWon('', 1)) })[0])
     await user.click(within(screen.getByRole('dialog', { name: board.score.title(1) })).getByRole('button', { name: board.score.points(6) }))
     expect(saved().games[0]).toMatchObject({ status: 'scored', scoreA: 11, scoreB: 6 })
 
-    expect(within(court(2)).queryByText(board.waiting)).toBeNull()
     const s = saved()
     expect(playingOn(s, 1)).toBeDefined()
-    expect(playingOn(s, 2)).toBeDefined()
+    expect(within(court(1)).queryByText(board.waiting)).toBeNull()
+    expect(playingOn(s, 2)).toEqual(added)
     expect(s.line).toEqual([])
   })
 })

@@ -80,9 +80,9 @@ export const paddleStack = {
       column: "left",
       label: "Americano (Round Robin)",
       badge: "New partners",
-      hint: "A new partner every game, in rounds.",
+      hint: "A new partner every game.",
       details:
-        "Games are played in rounds. Each round the players with the fewest games go on, with partners they haven’t had yet, so over the night everyone partners as many people as the numbers allow. Everyone keeps their own wins, losses and points. In singles it’s a new opponent every game. Partners change every game, so pairs can’t be locked.",
+        "The waiting players with the fewest games take the free court, with the partners they’ve had least, so over the night everyone partners as many people as the numbers allow. Everyone keeps their own wins, losses and points. In singles it’s a new opponent every game. Partners change every game, so pairs can’t be locked.",
     },
     {
       id: "winners-split",
@@ -98,9 +98,9 @@ export const paddleStack = {
       column: "right",
       label: "Mexicano",
       badge: "Score matching",
-      hint: "Rounds matched by the standings, so games stay close.",
+      hint: "Matched by the standings, so games stay close.",
       details:
-        "Games are played in rounds. The first round is matched by skill level where you set one; after that, by the live standings. In each group of four, 1st and 4th play 2nd and 3rd; in singles, 1st plays 2nd. Partners change every round, so pairs can’t be locked.",
+        "The waiting players with the fewest games take the free court. The first games are matched by skill level where you set one; after that, by the live standings. In each group of four, 1st and 4th play 2nd and 3rd; in singles, 1st plays 2nd. Partners change from game to game, so pairs can’t be locked.",
     },
     {
       id: "winners-losers",
@@ -219,7 +219,6 @@ export const paddleStack = {
     addPairFirst: "First player",
     addPairSecond: "Second player",
     addPairSubmit: "Add pair",
-    roundWait: "The next round starts when every court is done.",
     /** T9.4: add or remove a court during a session. */
     courtsOpen: (n: number) => (n === 1 ? "1 court open" : `${n} courts open`),
     addCourt: "Add a court",
@@ -577,7 +576,7 @@ export const paddleStack = {
       },
       {
         title: "Americano (Round Robin) and Mexicano",
-        body: "Both play in rounds and change partners. Americano (Round Robin) gives everyone a new partner every game for as long as the numbers allow. Mexicano matches each round by the standings, 1st and 4th against 2nd and 3rd, so games stay close. Each player keeps their own wins, losses and points.",
+        body: "Both change partners, and the players with the fewest games go on first. Americano (Round Robin) gives everyone a new partner every game for as long as the numbers allow. Mexicano matches the four by the standings, 1st and 4th against 2nd and 3rd, so games stay close. Both mix best with a few players waiting: with nobody waiting, the same four go back on. Each player keeps their own wins, losses and points.",
       },
       {
         title: "Skill groups and Winners vs Losers",

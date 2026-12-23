@@ -352,32 +352,36 @@ describe('Fair rotation in singles (T8.3: the 2 waiting longest play each other)
   })
 })
 
-describe('Americano in singles (T8.3: rounds, fewest turns first, avoiding repeat opponents)', () => {
-  it('a round uses min(courts, floor(available / 2)) courts, one a side', () => {
+describe('Americano in singles (T8.3: fewest turns first, avoiding repeat opponents; T10.6c: a court refills at once)', () => {
+  it('as many free courts are filled as there are twos waiting, one a side', () => {
     const s = fillCourts(createSession({ format: 'americano', courts: 3, play: 'singles', names: names(5) }))
     expect(playing(s)).toHaveLength(2)
     expectConsistent(s, 1)
     expect(s.line).toHaveLength(1)
   })
 
-  it('starts a new round only when no game is on any court', () => {
+  it('refills a court at once, while the other plays (T10.6c; it waited for every court before)', () => {
     let s = fillCourts(createSession({ format: 'americano', courts: 2, play: 'singles', names: names(5) }))
     const [g1, g2] = playing(s)
+    const [sat] = s.line
     s = fillCourts(recordScore(s, g1.id, 11, 4))
-    expect(playing(s).map((g) => g.id)).toEqual([g2.id])
+    expect(playing(s)).toHaveLength(2)
+    expect(onCourt(s, 2)).toEqual(g2)
+    expect(playersOf(onCourt(s, 1))).toContain(sat)
     s = fillCourts(skipGame(s, g2.id))
     expect(playing(s)).toHaveLength(2)
     expect(playing(s).map((g) => g.id)).not.toContain(g2.id)
+    expectConsistent(s, 1)
   })
 
-  it('the player who sat out plays in the next round', () => {
+  it('the player who sat out plays in the next game', () => {
     let s = fillCourts(createSession({ format: 'americano', courts: 1, play: 'singles', names: names(3) }))
     const sat = s.line[0]
     s = fillCourts(recordScore(s, onCourt(s, 1).id, 11, 6))
     expect(playersOf(onCourt(s, 1))).toContain(sat)
   })
 
-  it('4 players on 2 courts: everyone meets everyone once in 3 rounds', () => {
+  it('4 players on 2 courts that end together: everyone meets everyone once in 3 games each', () => {
     let s = createSession({ format: 'americano', courts: 2, play: 'singles', names: names(4) })
     const met = new Set<string>()
     for (let r = 0; r < 3; r++) {
@@ -393,14 +397,27 @@ describe('Americano in singles (T8.3: rounds, fewest turns first, avoiding repea
     expect(met.size).toBe(6)
   })
 
-  it('removing a player on court: the opponent waits for the next round', () => {
+  it('removing a player on court: the opponent goes straight on with whoever is waiting (T10.6c)', () => {
     let s = fillCourts(createSession({ format: 'americano', courts: 2, play: 'singles', names: names(5) }))
     const [g1, g2] = playing(s)
+    const [sat] = s.line
     const [gone, other] = playersOf(g1)
     s = removePlayer(s, gone)
     expect(s.games.find((g) => g.id === g1.id)!.status).toBe('cancelled')
     expect(s.players.find((p) => p.id === other)!.status).toBe('waiting')
-    expect(playing(fillCourts(s)).map((g) => g.id)).toEqual([g2.id])
+    s = fillCourts(s)
+    expect([...playersOf(onCourt(s, 1))].sort()).toEqual([other, sat].sort())
+    expect(onCourt(s, 2)).toEqual(g2)
+    expectConsistent(s, 1)
+  })
+
+  it('removing a player on court with nobody waiting: the opponent waits, and the court stays free', () => {
+    let s = fillCourts(createSession({ format: 'americano', courts: 2, play: 'singles', names: names(4) }))
+    const [g1, g2] = playing(s)
+    const [gone, other] = playersOf(g1)
+    s = fillCourts(removePlayer(s, gone))
+    expect(playing(s).map((g) => g.id)).toEqual([g2.id])
+    expect(s.line).toEqual([other])
     expectConsistent(s, 1)
   })
 

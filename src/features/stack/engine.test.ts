@@ -364,7 +364,7 @@ describe('removePlayer', () => {
     expect(rows.find((r) => r.name === 'Ben')).toMatchObject({ losses: 1, games: 1 })
   })
 
-  it('in Americano the other three wait for the next round, which starts once the round is over', () => {
+  it('in Americano the other three wait while they are too few, then go on at once with whoever comes off (T10.6c)', () => {
     let s = fillCourts(createSession({ format: 'americano', courts: 2, names: names(8) }))
     expect(playing(s)).toHaveLength(2)
     const [g1, g2] = playing(s)
@@ -372,12 +372,14 @@ describe('removePlayer', () => {
     expect(s.games.find((g) => g.id === g1.id)!.status).toBe('cancelled')
     const others = playersOf(g1).slice(1)
     for (const pid of others) expect(s.players.find((p) => p.id === pid)!.status).toBe('waiting')
-    // the other court is still playing, so no new round yet
+    // three can't fill a court, so only the other one is playing
     expect(playing(fillCourts(s)).map((g) => g.id)).toEqual([g2.id])
     s = fillCourts(recordScore(s, g2.id, 11, 5))
     // 7 left → floor(7 / 4) = 1 court
     expect(playing(s)).toHaveLength(1)
     expect(playersOf(playing(s)[0])).not.toContain(g1.teamA[0])
+    // the cancelled game was no turn, so the three who waited are on
+    for (const pid of others) expect(playersOf(playing(s)[0])).toContain(pid)
     expectConsistent(s)
   })
 })
@@ -527,7 +529,7 @@ describe('Winners stay, split up', () => {
 // ---------- Americano ----------
 
 describe('Americano', () => {
-  it('4 players: a new partner every game for 3 rounds, then a repeat because it can’t be avoided', () => {
+  it('4 players: a new partner every game for 3 games, then a repeat because it can’t be avoided', () => {
     let s = createSession({ format: 'americano', courts: 1, names: names(4) })
     const pairings = new Set<string>()
     const partners = new Set<string>()
@@ -546,17 +548,22 @@ describe('Americano', () => {
     expect(playing(s)).toHaveLength(1)
   })
 
-  it('starts a new round only when no game is on any court', () => {
+  it('refills a court at once, while the other plays (T10.6c; it waited for every court before)', () => {
     let s = fillCourts(createSession({ format: 'americano', courts: 2, names: names(9) }))
     const [g1, g2] = playing(s)
+    const [sat] = s.line
     s = fillCourts(recordScore(s, g1.id, 11, 4))
-    expect(playing(s).map((g) => g.id)).toEqual([g2.id])
+    expect(playing(s)).toHaveLength(2)
+    expect(onCourt(s, 2)).toEqual(g2)
+    expect(onCourt(s, 1).id).not.toBe(g1.id)
+    expect(playersOf(onCourt(s, 1))).toContain(sat)
     s = fillCourts(skipGame(s, g2.id))
     expect(playing(s)).toHaveLength(2)
     expect(playing(s).map((g) => g.id)).not.toContain(g2.id)
+    expectConsistent(s)
   })
 
-  it('a round uses min(courts, floor(available / 4)) courts; players on time out are not available', () => {
+  it('courts free together: as many are filled as there are fours; players on time out are not available', () => {
     let s = fillCourts(createSession({ format: 'americano', courts: 3, names: names(9) }))
     expect(playing(s)).toHaveLength(2)
     for (const g of playing(s)) s = recordScore(s, g.id, 11, 2)
@@ -581,6 +588,7 @@ describe('Americano', () => {
       expect(rows.find((r) => r.playerId === pid)).toMatchObject({ wins: 0, losses: 1, games: 1, pointsFor: 7, pointsAgainst: 11 })
   })
 
+  // Every court ends before any refills here; courts that end one by one are in engine.t106c.test.ts.
   it.each(GRID)('%i players on %i courts: fewest turns play, and no repeat partner until it can’t be avoided', (n, courts) => {
     let s = createSession({ format: 'americano', courts, names: names(n) })
     const busy = Math.min(courts, Math.floor(n / 4))
