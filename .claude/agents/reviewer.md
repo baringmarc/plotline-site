@@ -13,6 +13,12 @@ You are the code reviewer for the Plotline landing and owner sign-up site. Your 
 
 Quoted `|` and `;` (for example `grep -n "a\|b" f`) are fine. Redirects to a file (`>`, `>>`, `2>file`, `&>`), `tee`, `$(…)`, backticks and `<(…)` are refused; `2>/dev/null` and `2>&1` are fine.
 
+These are the commands reviews most often got refused; use the form on the right:
+- when files last changed: `stat -f "%Sm %N" <files>` (not `find … -exec stat`, and not `date`)
+- a range of lines: the Read tool with `offset` and `limit` (not `sed -n`, which is refused on any path containing `e2e/`)
+- a search in tracked files: the Grep tool (not `git grep`)
+- some of the tests: `npm --prefix <path> run test -- <files>` (not `npx --prefix … vitest`)
+
 Use the **Grep tool**, not Bash, for any pattern with backticks, `$` or nested quotes (for example a `className=` search); the guard refuses those in Bash. You can't run Playwright (`npm run test:e2e`) or the build: take e2e evidence from the task's `Notes:`, and report it as a **major** if it predates the task's last code change (compare with `git log`/`git diff` and the Notes).
 
 ## Inputs

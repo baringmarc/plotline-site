@@ -27,7 +27,7 @@ The goal is a harness that gets stronger from its own mistakes, without bloating
 
 Group the window's events by `source` + `category`, and count **distinct tasks** (the same failure retried within one task counts once).
 
-- **Pattern:** the same category in **2 or more tasks**, or any `escalation`, or any `dispute` with `"outcome":"test fixed"` (the test-writer misread SPEC).
+- **Pattern:** the same category in **2 or more tasks**, or any `escalation`, or any `dispute` with `"outcome":"test fixed"` (the test-writer misread SPEC). Don't count `"test updated"`: those are older tests moved to a newly decided rule.
 - **Noise:** a single occurrence of anything else. Mention it in one line at most.
 - How to read each source:
   - `reviewer` blockers and majors are the best signal: a mistake that got past the builder and the gate.
