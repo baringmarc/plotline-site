@@ -5,6 +5,7 @@
 // and a mixed doubles board (solos and locked pairs, Pair with… and Unlock).
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
+import { addPlayers, createSession, fillCourts, serialize } from '../src/features/stack/engine.ts'
 import { checkPage, setTheme, stubNetwork, watch } from './helpers.ts'
 import { themes, tvViewport } from './matrix.ts'
 
@@ -23,12 +24,12 @@ async function open(page: Page, theme: (typeof themes)[number], path = '/paddle-
   await page.goto(path)
 }
 
-async function startStack(page: Page, opts: { singles?: boolean; title?: string; winnerOnly?: boolean } = {}) {
+async function startStack(page: Page, opts: { singles?: boolean; title?: string; winnerOnly?: boolean; names?: string } = {}) {
   if (opts.title) await page.getByRole('textbox', { name: 'Game title (optional)' }).fill(opts.title)
   if (opts.singles) await page.getByRole('radio', { name: 'Singles' }).check()
   if (opts.winnerOnly) await page.getByRole('radio', { name: 'Winner only' }).check()
-  await page.getByRole('textbox', { name: 'Players' }).fill(NAMES)
-  await page.getByRole('button', { name: /^Start with 10 players on / }).click()
+  await page.getByRole('textbox', { name: 'Players' }).fill(opts.names ?? NAMES)
+  await page.getByRole('button', { name: /^Start with \d+ players on / }).click()
   await page.getByRole('button', { name: 'Session menu' }).waitFor()
 }
 
@@ -50,6 +51,7 @@ async function pairChips(page: Page, a: string, b: string) {
 
 /** Sets the number of courts on the start screen, from the first 2 (T10.4). */
 async function setCourts(page: Page, n: number) {
+  if (n < 2) await page.getByRole('button', { name: 'One court fewer' }).click()
   for (let i = 2; i < n; i++) await page.getByRole('button', { name: 'One court more' }).click()
   await expect(page.getByRole('group', { name: 'Courts' }).getByRole('status')).toHaveText(String(n))
 }
@@ -117,6 +119,49 @@ async function checkClearOf(page: Page, controls: string, bar: string) {
     })
   }, bar)
   expect(covered).toEqual([])
+}
+
+/** TV names that leave their half of the court, are cut, or run over a partner's name or a streak chip (T10.5). */
+const namesOutside = (page: Page) =>
+  page.locator('.stack-tv-side').evaluateAll((sides) =>
+    sides.flatMap((side) => {
+      const court = side.closest('.stack-tv-pitch')!.getBoundingClientRect()
+      const style = getComputedStyle(side)
+      const box = side.getBoundingClientRect()
+      const [left, right] = [box.left + parseFloat(style.paddingLeft), box.right - parseFloat(style.paddingRight)]
+      const items = [...side.querySelectorAll('.stack-tv-name, .stack-tv-streak')].map((el) => ({ el, r: el.getBoundingClientRect() }))
+      return items.flatMap(({ el, r }, i) => {
+        const wrong = []
+        if (el.matches('.stack-tv-name') && (r.left < left - 1 || r.right > right + 1)) wrong.push('leaves its box')
+        if (r.top < court.top - 1 || r.bottom > court.bottom + 1) wrong.push('leaves the court')
+        if (el.scrollWidth > el.clientWidth + 1) wrong.push('is cut')
+        if (items.slice(i + 1).some(({ r: o }) => r.bottom > o.top + 1 && o.bottom > r.top + 1)) wrong.push('runs over the next')
+        return wrong.map((w) => `${el.textContent} ${w}`)
+      })
+    }),
+  )
+
+/** Words of the TV's names (on court and in the next game) that a line break cuts in two (T10.5). */
+const brokenWords = (page: Page) =>
+  page.locator('.stack-tv-name, .stack-tv-next li > span:last-child').evaluateAll((els) =>
+    els.flatMap((el) => {
+      const text = el.firstChild!
+      return [...text.textContent!.matchAll(/[^\s-]+/g)].flatMap((m) => {
+        const range = document.createRange()
+        range.setStart(text, m.index)
+        range.setEnd(text, m.index + m[0].length)
+        return range.getClientRects().length > 1 ? [`${m[0]} in ${text.textContent}`] : []
+      })
+    }),
+  )
+
+/** A full board where team A has won twice on every court, with the names that are hardest to fit (T10.5). */
+function streakyStack(courts: number) {
+  const HARD = ['Maria Consolacion dela Cruz-Villanueva', 'Juan dela Cruz', 'Jose Miguel de la Cruz', 'Bartholomew Christopher Santos III', 'Ma. Theresa Cruz', 'Ana']
+  const names = Array.from({ length: courts * 4 + 8 }, (_, i) => HARD[i] ?? `${HARD[i % HARD.length]} ${i}`)
+  const s = fillCourts(addPlayers(createSession({ format: 'fair', courts, title: TITLE }), names))
+  const won = ['x', 'y'].flatMap((n) => s.games.map((g) => ({ ...g, id: `${g.id}${n}`, status: 'scored' as const, scoreA: 11, scoreB: 5 })))
+  return { ...s, games: [...won, ...s.games] }
 }
 
 /** Every name is inside its court, and no name is cut or runs over another. */
@@ -291,6 +336,8 @@ for (const theme of themes) {
       await startStack(page)
       await menu(page, 'TV mode')
       await page.getByRole('button', { name: 'Exit TV mode' }).waitFor()
+      // Not live, so the join QR's place takes no room (T10.5).
+      await expect(page.locator('.stack-tv-qr')).toBeHidden()
       await checkPage(page, testInfo, { name: `stack-tv-${theme}`, cards: tvCards })
     })
 
@@ -568,6 +615,78 @@ for (const theme of themes) {
       await expect(page.locator('.stack-tv-break')).toBeVisible()
       await checkPage(page, testInfo, { name: `stack-tv-results-${theme}`, cards: tvCards })
     })
+
+    // T10.5: the courts fill the screen, every name stays inside its box, and nothing scrolls.
+    for (const courts of [1, 2, 4, 6, 12]) {
+      test(`TV names fit their boxes on ${courts} court(s) (T10.5)`, async ({ page }, testInfo) => {
+        test.skip(!isTvProject(testInfo.project.name), 'the TV board runs only at 1920×1080')
+        await open(page, theme)
+        const names = Array.from({ length: courts * 4 + 8 }, (_, i) => (i % 3 === 0 ? `Maximiliana Santos ${i + 1}` : `Player ${i + 1}`))
+        await setCourts(page, courts)
+        await startStack(page, { names: names.join('\n'), title: TITLE })
+        // The window, since TV mode is full screen and can't be resized.
+        await page.evaluate(() => document.fonts.ready)
+        await page.goto('/paddle-stack?tv=1')
+        await expect(page.locator('.stack-tv-name')).toHaveCount(courts * 4)
+        await page.evaluate(() => document.fonts.ready)
+        // A TV, a small laptop, and a tablet both ways up.
+        for (const [width, height] of [[1280, 720], [1180, 820], [820, 1180], [1920, 1080]]) {
+          await page.setViewportSize({ width, height })
+          const outside = await namesOutside(page)
+          expect(outside, `${width} × ${height}`).toEqual([])
+          const { share, scroll } = await page.evaluate(() => {
+            const board = document.querySelector('.stack-tv')!
+            const box = document.querySelector('.stack-tv-courts')!.getBoundingClientRect()
+            return { share: box.height / innerHeight, scroll: board.scrollHeight - board.clientHeight }
+          })
+          expect(scroll, `${width} × ${height}: no scrolling`).toBeLessThanOrEqual(1)
+          expect(share, `${width} × ${height}: the courts take most of the screen`).toBeGreaterThan(0.45)
+          if (width !== 1920) await checkPage(page, testInfo, { name: `stack-tv-fit-${courts}-${width}-${theme}`, cards: tvCards })
+        }
+        await checkPage(page, testInfo, { name: `stack-tv-fit-${courts}-${theme}`, cards: tvCards })
+      })
+    }
+
+    // T10.5: the hard case. Names of three to five words, a win streak on every court and a venue in the header.
+    for (const courts of [1, 4, 12]) {
+      test(`TV with long names, streaks and a venue on ${courts} court(s) (T10.5)`, async ({ page }, testInfo) => {
+        test.skip(!isTvProject(testInfo.project.name), 'the TV board runs only at 1920×1080')
+        await open(page, theme)
+        await page.evaluate(
+          ([stack, key]) => {
+            localStorage.setItem('plotline.paddle-stack', stack)
+            localStorage.setItem('plotline.paddle-stack.live', key)
+          },
+          [
+            JSON.stringify({ ended: false, session: serialize(streakyStack(courts)), target: null }),
+            JSON.stringify({ code: 'k7m2q9', secret: 's', version: 0, venue: { name: 'Claudex Courts Quezon City', logoPath: null } }),
+          ],
+        )
+        await page.evaluate(() => document.fonts.ready)
+        await page.goto('/paddle-stack?tv=1')
+        await expect(page.locator('.stack-tv-name')).toHaveCount(courts * 4)
+        await expect(page.locator('.stack-tv-streak')).toHaveCount(courts)
+        await expect(page.locator('.stack-tv-venue')).toBeVisible()
+        await page.evaluate(() => document.fonts.ready)
+        for (const [width, height] of [[1280, 720], [820, 1180], [1920, 1080]]) {
+          await page.setViewportSize({ width, height })
+          expect(await namesOutside(page), `${width} × ${height}`).toEqual([])
+          expect(await brokenWords(page), `${width} × ${height}: words whole`).toEqual([])
+          const scroll = await page.locator('.stack-tv').evaluate((el) => el.scrollHeight - el.clientHeight)
+          expect(scroll, `${width} × ${height}: no scrolling`).toBeLessThanOrEqual(1)
+          await checkPage(page, testInfo, { name: `stack-tv-hard-${courts}-${width}-${theme}`, cards: tvJoinCards })
+        }
+        if (courts === 4) {
+          // As large as fits: a three-word name on a wide court fills its half on two lines, rather than shrinking to stand on three.
+          const lines = await page.locator('.stack-tv-side:not(.streak) .stack-tv-name', { hasText: /^Juan dela Cruz$/ }).evaluate((el) => {
+            const half = el.closest('.stack-tv-pitch')!.clientHeight / 2
+            return half / (parseFloat(getComputedStyle(el).fontSize) * 1.12)
+          })
+          expect(lines).toBeGreaterThan(1.9)
+          expect(lines).toBeLessThan(2.1)
+        }
+      })
+    }
 
     test('the ?tv=1 window', async ({ page }, testInfo) => {
       test.skip(!isTvProject(testInfo.project.name), 'the TV board runs only at 1920×1080')

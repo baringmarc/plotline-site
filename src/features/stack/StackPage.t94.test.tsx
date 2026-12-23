@@ -277,7 +277,8 @@ describe('the TV board follows the new count (T9.4)', () => {
     await user.click(addButton())
     await openTv(user)
     const c2 = screen.getByRole('region', { name: `${tv.court} 2` })
-    expect(within(c2).getByText(teamText('Eli & Gus'))).toBeInTheDocument()
+    // T10.5: the teams are one sentence for screen readers, "Eli & Gus vs Fay & Hal".
+    expect(within(c2).getByText(teamText(`Eli & Gus ${tv.vs} Fay & Hal`))).toBeInTheDocument()
   })
 
   it('after Close court, TV mode no longer shows Court 2', async () => {

@@ -625,8 +625,7 @@ form.formcard > .btn { align-self: flex-start; }
 .paddle-stack, .stack-sheet { --stack-display: 'Bricolage Grotesque', 'DM Sans', -apple-system, 'Segoe UI', Roboto, sans-serif; }
 .paddle-stack h1, .paddle-stack h2, .paddle-stack h3 { font-family: var(--stack-display); font-weight: 800; letter-spacing: -0.01em; }
 .paddle-stack .stack-teams, .paddle-stack .stack-line li span, .paddle-stack .stack-table td:nth-child(2),
-.paddle-stack .stack-tv-teams, .paddle-stack .stack-tv-banner, .paddle-stack .stack-tv-next li { font-family: var(--stack-display); }
-.paddle-stack .stack-tv-teams { font-weight: 800; }
+.paddle-stack .stack-tv-banner { font-family: var(--stack-display); }
 .paddle-stack h1, .paddle-stack .lead { margin: 0; }
 .paddle-stack .lead { font-size: 18px; color: var(--text-soft); max-width: 640px; }
 .paddle-stack section, .paddle-stack aside { padding: 0; }
@@ -672,7 +671,7 @@ form.formcard > .btn { align-self: flex-start; }
 .stack-replace-actions .btn { min-height: 44px; padding: 10px 18px; font-size: 15px; }
 .stack-teams { margin: 0; display: flex; flex-direction: column; gap: 4px; font-weight: 700; font-size: 18px; overflow-wrap: anywhere; }
 .stack-teams small { font-weight: 500; color: var(--text-soft); font-size: 14px; }
-/* T8.2: "vs" centred between two lines across the court card (board and TV). */
+/* T8.2: "vs" centred between two lines across the court card (the player view). */
 .paddle-stack .stack-vs { display: flex; align-items: center; gap: 0.75em; color: var(--text-soft); text-transform: lowercase; }
 .stack-vs::before, .stack-vs::after { content: ''; flex: 1; border-top: 1.5px solid var(--line); }
 
@@ -755,82 +754,124 @@ form.formcard > .btn { align-self: flex-start; }
 .stack-viewer .stack-ended { align-items: stretch; }
 .stack-ask { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 0 0 18px; }
 .stack-ask p { flex-basis: 100%; margin: 0; }
-/* TV board, design A "Court bands" (T8.6, the user's pick): logo and title on top, a coloured band per court,
-   Up next in a dark band along the bottom. Court tones carry brown text in both themes (AA: 6:1 or more). */
+/* TV board (T10.5; T8.6 before it): logo and title on top, the courts drawn as courts and filling the screen, the next
+   game in a dark band along the bottom. Court tones carry brown text in both themes (AA: 6:1 or more). */
 .stack-tv {
   position: fixed; inset: 0; z-index: 100; overflow: auto; background: var(--bg); color: var(--text);
-  display: flex; flex-direction: column; gap: clamp(12px, 1.6vw, 26px); padding: clamp(16px, 2.6vw, 48px);
+  display: flex; flex-direction: column; gap: clamp(10px, 1.3vw, 26px); padding: clamp(14px, 1.9vw, 38px) clamp(14px, 2.3vw, 44px) clamp(12px, 1.3vw, 26px);
 }
-.stack-tv h2 { margin: 0; font-size: clamp(16px, 1.6vw, 26px); text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-soft); }
-.stack-tv-head { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2.4fr) minmax(0, 1fr); align-items: center; gap: clamp(10px, 1.4vw, 24px); }
-.stack-tv-logo {
-  display: flex; align-items: center; gap: 0.4em; font-family: var(--serif); font-weight: 700;
-  font-size: clamp(20px, 1.9vw, 36px); text-transform: lowercase; color: var(--text);
-}
-.stack-tv-logo img { width: 1.8em; height: 1.8em; display: block; flex: none; }
+.stack-tv p { margin: 0; }
+.stack-tv-head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: clamp(12px, 1.6vw, 30px); }
+.stack-tv-logo { display: flex; align-items: center; gap: 0.45em; font-family: var(--serif); font-weight: 700; font-size: clamp(20px, 1.9vw, 36px); }
+.stack-tv-logo img { width: 2em; height: 2em; display: block; flex: none; }
+.stack-tv-heading { min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px clamp(12px, 1.6vw, 30px); }
+.paddle-stack .stack-tv-title { margin: 0; font-family: var(--stack-display); font-weight: 800; font-size: clamp(24px, 3.1vw, 60px); line-height: 1.05; overflow-wrap: anywhere; }
+.stack-tv-venue { display: flex; align-items: center; gap: 0.5em; font-weight: 700; font-size: clamp(16px, 1.5vw, 28px); overflow-wrap: anywhere; }
+.stack-tv-venue img { width: 1.9em; height: 1.9em; object-fit: contain; flex: none; }
 .stack-tv-banner-slot { display: flex; justify-content: flex-end; }
 .stack-tv-banner {
-  margin: 0; background: var(--sage); color: var(--brown); font-weight: 800; text-align: center;
-  font-size: clamp(16px, 1.6vw, 30px); padding: 0.4em 0.9em; border-radius: 999px; animation: stack-banner 0.6s ease-out;
-}
-.paddle-stack .stack-tv-title, .stack-tv-title {
-  margin: 0; font-family: var(--stack-display); font-weight: 800; font-size: clamp(24px, 3.2vw, 60px);
-  line-height: 1.05; text-align: center; overflow-wrap: anywhere;
+  background: var(--band); color: var(--on-band); font-weight: 800; text-align: center;
+  font-size: clamp(16px, 1.7vw, 32px); padding: 0.4em 0.9em; border-radius: 999px; animation: stack-banner 0.6s ease-out;
 }
 @keyframes stack-banner { from { transform: scale(0.85); opacity: 0; } to { transform: none; opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .stack-tv-banner { animation: none; } }
-.stack-tv-courts { flex: 1; display: grid; gap: clamp(12px, 1.4vw, 24px); grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); }
-.paddle-stack .stack-tv-court, .stack-tv-court {
-  background: var(--surface); border: 3px solid var(--tone, var(--line)); border-radius: 26px; overflow: hidden;
-  padding: 0; display: flex; flex-direction: column;
+.stack-tv-courts { flex: 1; display: grid; gap: clamp(10px, 1.3vw, 26px); grid-template-columns: repeat(var(--wide), minmax(0, 1fr)); grid-auto-rows: minmax(98px, 1fr); }
+.paddle-stack .stack-tv-court { min-width: 0; border-radius: clamp(16px, 1.7vw, 34px); overflow: hidden; background: var(--tone); color: var(--brown); display: flex; flex-direction: column; container-type: inline-size; }
+.paddle-stack .stack-tv-court.empty { background: var(--panel); color: var(--text); }
+.stack-tv-band { display: flex; align-items: center; gap: 0.7em; padding: 0.3em 0.9em; font-weight: 700; font-size: clamp(12px, min(4.2cqw, 1.6vw), 32px); }
+.paddle-stack .stack-tv-band h2 { flex: 1; margin: 0; color: inherit; font-size: 1.35em; line-height: 1.15; white-space: nowrap; }
+.stack-tv-last { font-weight: 500; font-size: 0.85em; white-space: nowrap; }
+.stack-tv-time { white-space: nowrap; font-variant-numeric: tabular-nums; }
+/* Each name is as large as its service box lets it (34% of the court's width, half its height), up to a share of the court. */
+.stack-tv-pitch { position: relative; flex: 1; min-height: 0; border-top: clamp(2px, 0.25vw, 5px) solid var(--warm-white); container-type: size; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.stack-tv .sb-lines { stroke-width: clamp(2px, 0.25vw, 5px); }
+.stack-tv .sb-lines .sb-net { stroke-width: clamp(3px, 0.3vw, 6px); }
+.stack-tv-side { --row: 50cqh; position: relative; min-width: 0; display: grid; grid-template-rows: repeat(2, minmax(0, 1fr)); padding-right: 32%; }
+.stack-tv-side ~ .stack-tv-side { padding: 0 0 0 32%; }
+.stack-tv-side.streak { --row: 38cqh; grid-template-rows: minmax(0, 1fr) auto minmax(0, 1fr); }
+.stack-tv-side.singles { --row: 90cqh; grid-template-rows: minmax(0, 1fr); }
+.stack-tv-side.singles.streak { --row: 60cqh; grid-template-rows: minmax(0, 1fr) auto; }
+.paddle-stack .stack-tv-name {
+  min-width: 0; align-self: center; padding: 0 0.1em; text-align: center; overflow-wrap: anywhere;
+  font-family: var(--stack-display); font-weight: 800; line-height: 1.04; font-size: clamp(15px, 2.4vw, 46px);
 }
-.paddle-stack .stack-tv-court.empty, .stack-tv-court.empty { background: transparent; border-style: dashed; border-color: var(--line); }
-.stack-tv-band {
-  display: flex; align-items: center; justify-content: space-between; gap: 12px;
-  padding: 0.5em 1.1em; background: var(--tone, var(--line)); color: var(--brown); font-size: clamp(14px, 1.3vw, 24px);
+@supports (width: 1cqh) {
+  /* --w1 … --w4: the longest line, in characters, when the name takes 1 … 4 lines (nameWraps). The largest that fits wins. */
+  .paddle-stack .stack-tv-name {
+    --in: calc(30cqw / 0.62); --row-line: calc(var(--row) / 1.12);
+    font-size: max(8px, min(8cqw, 30cqh, max(
+      min(var(--in) / var(--w1), var(--row-line)), min(var(--in) / var(--w2), var(--row-line) / 2),
+      min(var(--in) / var(--w3), var(--row-line) / 3), min(var(--in) / var(--w4), var(--row-line) / 4)
+    )));
+  }
 }
-.stack-tv-court.empty .stack-tv-band { background: var(--line); color: var(--text); }
-.paddle-stack .stack-tv-band h2, .stack-tv-band h2 {
-  margin: 0; color: inherit; font-family: var(--stack-display); font-weight: 800; font-size: clamp(18px, 1.8vw, 34px); letter-spacing: 0.04em;
-}
-.stack-tv-last { font-weight: 700; white-space: nowrap; }
-.stack-tv-teams {
-  margin: 0; flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 8px;
-  padding: clamp(12px, 1.4vw, 24px) clamp(16px, 1.8vw, 32px);
-  font-family: var(--serif); font-weight: 700; font-size: clamp(22px, 2.8vw, 54px); line-height: 1.1; overflow-wrap: anywhere;
-}
-.stack-tv-side { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3em 0.5em; }
 .stack-tv-streak {
-  font-family: var(--sans); font-weight: 700; font-size: 0.42em; white-space: nowrap;
-  background: var(--tone, var(--sage)); color: var(--brown); padding: 0.25em 0.7em; border-radius: 999px;
+  justify-self: center; z-index: 1; padding: 0.15em 0.6em 0.2em; border-radius: 999px; background: var(--brown); color: var(--cream);
+  font-weight: 700; font-size: clamp(11px, 1.3vw, 25px); line-height: 1.25; white-space: nowrap;
 }
-.stack-tv-teams small { font-family: var(--sans); font-weight: 500; font-size: 0.48em; color: var(--text-soft); }
-.stack-tv-waiting { margin: 0; flex: 1; display: flex; align-items: center; justify-content: center; padding: 16px; text-align: center; color: var(--text-soft); font-size: clamp(18px, 2vw, 34px); }
+.stack-tv-side.singles .stack-tv-streak { margin-bottom: 8%; }
+@supports (width: 1cqh) { .stack-tv-streak { font-size: clamp(11px, min(3.5cqw, 13cqh), 40px); } }
+.stack-tv .stack-tv-waiting {
+  position: relative; grid-column: 1 / -1; place-self: center; padding: 0.35em 1em; border-radius: 999px; background: var(--surface);
+  font-weight: 700; text-align: center; font-size: clamp(14px, 1.7vw, 34px);
+}
+.stack-tv-court.empty .sb-lines { opacity: 0.45; }
+.stack-tv-court.empty .sb-net { stroke: var(--text); }
 .stack-tv-bottom {
-  display: flex; align-items: center; gap: clamp(16px, 2vw, 36px); background: var(--band); color: var(--on-band);
-  border-radius: 28px; padding: clamp(14px, 1.4vw, 26px) clamp(18px, 1.8vw, 32px);
+  display: flex; align-items: center; gap: clamp(14px, 2vw, 40px); background: var(--band); color: var(--on-band);
+  border-radius: clamp(18px, 1.7vw, 34px); padding: clamp(12px, 1.2vw, 26px) clamp(16px, 1.9vw, 38px);
 }
-.stack-tv-bottom-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: clamp(8px, 0.8vw, 14px); }
-.stack-tv-next { display: flex; flex-direction: column; gap: clamp(8px, 0.8vw, 14px); }
-.stack-tv-next h2 { color: var(--on-band-soft); }
-.stack-tv-next ol { margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 10px 14px; counter-reset: next; }
-.stack-tv-next li {
-  counter-increment: next; background: var(--sage); color: var(--brown); border-radius: 999px; padding: 0.2em 0.8em;
-  font-weight: 800; font-size: clamp(20px, 2.3vw, 44px);
+.stack-tv-bottom-main { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: clamp(8px, 1vw, 20px) clamp(14px, 2vw, 40px); }
+.stack-tv-next { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: clamp(12px, 1.6vw, 32px); }
+.paddle-stack .stack-tv-next h2 { margin: 0; color: var(--on-band); font-size: clamp(20px, 2.4vw, 46px); line-height: 1.1; }
+.stack-tv-next p, .paddle-stack .stack-tv-then h2, .stack-tv-qr-link { color: var(--on-band-soft); font-size: clamp(14px, 1.45vw, 28px); }
+.stack-tv-next-teams { --gap: clamp(10px, 1.6vw, 32px); display: flex; justify-content: center; align-items: center; gap: var(--gap); min-width: 0; container-type: inline-size; }
+.stack-tv-next-teams > span { color: var(--on-band-soft); font-size: clamp(15px, 1.5vw, 28px); }
+.stack-tv-next ul { margin: 0; padding: 0; list-style: none; display: flex; gap: var(--gap); min-width: 0; }
+.paddle-stack .stack-tv-next li {
+  min-width: 0; display: grid; justify-items: center; align-content: start; gap: 0.15em; text-align: center; overflow-wrap: anywhere;
+  font: 800 clamp(16px, 2.1vw, 42px)/1.05 var(--stack-display);
 }
-.stack-tv-next li::before { content: counter(next) '. '; opacity: 0.75; }
-.stack-tv-bottom p { margin: 0; color: var(--on-band-soft); font-size: clamp(16px, 1.4vw, 26px); }
-.stack-tv-bottom .stack-tv-break { font-weight: 700; color: var(--on-band); }
-/* The join QR while the stack is live (T6.6), a little wider than the empty slot kept for it; both hidden below 640 px. */
-.stack-tv-qr { width: clamp(80px, 7.8vw, 150px); aspect-ratio: 1; flex: none; }
-.stack-tv-qr.has-code {
-  width: clamp(120px, 11vw, 220px); aspect-ratio: auto; display: flex; flex-direction: column; align-items: center; gap: 6px;
+/* Every player gets the same share of the band (--n of them, and "vs"), and a name as large as fits it, words whole. */
+@supports (width: 1cqw) {
+  .stack-tv-next ul { flex: none; }
+  .paddle-stack .stack-tv-next li {
+    --cell: calc((100cqw - var(--n) * var(--gap) - 3vw) / var(--n)); --in: calc(var(--cell) / 0.62); --cap: clamp(16px, 2.1vw, 42px);
+    max-width: var(--cell);
+    font-size: max(8px, min(var(--cap), max(
+      var(--in) / var(--w1), min(var(--in) / var(--w2), var(--cap)), min(var(--in) / var(--w3), var(--cap) * 0.73), min(var(--in) / var(--w4), var(--cap) * 0.55)
+    )));
+  }
 }
-.stack-tv-qr.has-code canvas { width: 100%; height: auto; aspect-ratio: 1; border-radius: 12px; }
-.stack-tv-bottom .stack-tv-qr-title { font-weight: 800; color: var(--on-band); font-size: clamp(13px, 1.1vw, 22px); text-align: center; }
-.stack-tv-bottom .stack-tv-qr-link { font-size: clamp(11px, 0.85vw, 17px); text-align: center; overflow-wrap: anywhere; }
-@media (max-width: 640px) { .stack-tv-qr, .stack-tv-qr.has-code { display: none; } .stack-tv-head { grid-template-columns: 1fr; justify-items: center; } .stack-tv-banner-slot { justify-content: center; } }
-.stack-tv-foot { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 16px; color: var(--text-soft); font-size: clamp(13px, 1.1vw, 20px); }
+.stack-tv-next .sb-paddle { width: clamp(32px, 3.7vw, 72px); height: auto; }
+.paddle-stack .stack-tv-then h2 { margin: 0; font-family: var(--sans); font-weight: 500; letter-spacing: 0; }
+.stack-tv-then { max-width: clamp(130px, 17vw, 340px); }
+.paddle-stack .stack-tv-then p { font: 700 clamp(16px, 1.7vw, 32px)/1.2 var(--stack-display); overflow-wrap: anywhere; }
+.stack-tv-break { grid-column: 1 / -1; font-weight: 700; font-size: clamp(15px, 1.35vw, 26px); overflow-wrap: anywhere; }
+/* The join QR while the stack is live (T6.6); hidden below 640 px, where the TV board is on the phone itself. */
+.stack-tv-qr:empty { display: none; }
+.stack-tv-qr.has-code { flex: none; display: flex; align-items: center; gap: clamp(10px, 1.1vw, 22px); text-align: right; }
+.stack-tv-qr.has-code > div { width: clamp(100px, 10.5vw, 200px); }
+.stack-tv-qr canvas { width: clamp(104px, 9.6vw, 190px); height: auto; aspect-ratio: 1; border-radius: 12px; display: block; }
+.stack-tv-qr-title { font-weight: 800; font-size: clamp(14px, 1.35vw, 26px); line-height: 1.2; }
+.stack-tv .stack-tv-qr-link { margin-top: 0.3em; font-size: clamp(12px, 0.9vw, 17px); overflow-wrap: anywhere; }
+.stack-tv-foot { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 4px 16px; color: var(--text-soft); font-size: clamp(13px, 1.1vw, 20px); }
+.stack-tv-foot .chipbtn { min-height: 44px; }
+/* An upright tablet or a narrow window: fewer courts a row, and the band's parts under each other. */
+@media (max-aspect-ratio: 1/1), (max-width: 900px) {
+  .stack-tv-courts { grid-template-columns: repeat(var(--tall), minmax(0, 1fr)); grid-auto-rows: minmax(112px, 1fr); }
+  .stack-tv-bottom-main { grid-template-columns: minmax(0, 1fr); }
+  .stack-tv-next { grid-template-columns: minmax(0, 1fr); }
+  .stack-tv-next-teams { justify-content: flex-start; }
+  .stack-tv-then { max-width: none; }
+  .stack-tv-qr.has-code { flex-direction: column-reverse; text-align: center; }
+}
+@media (max-width: 640px) {
+  .stack-tv-head { grid-template-columns: minmax(0, 1fr); }
+  .stack-tv-banner-slot { justify-content: flex-start; }
+  .stack-tv-courts { grid-template-columns: minmax(0, 1fr); }
+  .stack-tv-qr.has-code { display: none; }
+}
 
 /* Paddle Stack: "Share standings" under the standings table. */
 .stack-share { margin-top: 14px; display: flex; flex-direction: column; gap: 6px; max-width: 560px; }

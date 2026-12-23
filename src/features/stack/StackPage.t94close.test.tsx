@@ -324,7 +324,8 @@ describe('the TV shows nothing new for a closing court (T9.4, 2026-12-08)', () =
     expect(s.closing).toBe(true)
     render(<TvBoard session={s} nowOn={null} onExit={() => {}} />)
     const c2 = screen.getByRole('region', { name: `${tv.court} 2` })
-    expect(within(c2).getByText(teamText('Eli & Gus'))).toBeInTheDocument()
+    // T10.5: the teams are one sentence for screen readers, "Eli & Gus vs Fay & Hal".
+    expect(within(c2).getByText(teamText(`Eli & Gus ${tv.vs} Fay & Hal`))).toBeInTheDocument()
     expect(screen.queryByText(board.courtClosing)).toBeNull()
     expect(screen.queryByText(board.courtClosingHint(2))).toBeNull()
     expect(screen.queryByRole('button', { name: new RegExp(board.keepCourt) })).toBeNull()

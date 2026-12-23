@@ -2,18 +2,19 @@
 // (1) when entering a score, each box shows on screen which team it is for: the team's names as its visible label,
 //     still announced as "Score for <team>" (`paddleStack.board.scoreFor`), so the first and second team can't be
 //     mixed up;
-// (2) on the board's court cards (`.stack-teams`) and the TV's (`TvBoard`, `.stack-tv-teams`), "vs" sits centred
-//     between two lines that span the card's width (`———— vs ————`), drawn so it stays decorative for screen readers
-//     and works in both themes.
+// (2) on the court cards, "vs" sits centred between two lines that span the card's width (`———— vs ————`), drawn so it
+//     stays decorative for screen readers and works in both themes. Since T10.3a (the board) and T10.5 (the TV) those
+//     courts are drawn as courts, with the net between the teams; the "vs" row stays on the player view.
 //
 // Contract the tests rely on (the plan's names):
 // - since T10.3a the two boxes are in the score sheet (dialog `board.score.title(n)`) after `board.score.other`; each
 //   score input has an associated, visible `<label>` (not `.sr-only`) whose text holds that team's names
 //   ("Ana & Carla"); the input's accessible name stays `${board.scoreFor} ${team}`, team A first;
-// - on the TV and the player view the "vs" text (`paddleStack.tv.vs`, `board.vs`) is in an element with class
-//   `stack-vs`, between the two teams; the lines are drawn by CSS in `src/styles/global.css` (`.stack-vs` as a flex or
-//   grid row with `::before`/`::after` or child lines), not by dash characters in the DOM. Since T10.3a the board's
-//   court card is drawn as a court, a button per side, so it has the two teams but no "vs" row to check.
+// - on the player view the "vs" text (`board.vs`) is in an element with class `stack-vs`, between the two teams; the
+//   lines are drawn by CSS in `src/styles/global.css` (`.stack-vs` as a flex or grid row with `::before`/`::after` or
+//   child lines), not by dash characters in the DOM. Since T10.3a the board's court card is drawn as a court, a button
+//   per side, so it has the two teams but no "vs" row to check; since T10.5 the TV's court is drawn too, and its teams
+//   are one sentence for screen readers, "Ana & Carla vs Ben & Dino" (`tv.vs`).
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
@@ -160,23 +161,7 @@ describe('T8.2 (1): each score box shows which team it is for', () => {
   })
 })
 
-/** Checks a teams block: one `.stack-vs` holding exactly the copy, between team A and team B, with no dashes in text. */
-function expectVsBetween(teams: Element, vs: string, teamA: string, teamB: string) {
-  const dividers = teams.querySelectorAll('.stack-vs')
-  expect(dividers, '.stack-vs inside the teams block').toHaveLength(1)
-  const divider = dividers[0]
-  expect(divider.textContent?.trim(), 'the divider’s text is only the vs copy').toBe(vs)
-
-  const a = within(teams as HTMLElement).getByText(teamText(teamA))
-  const b = within(teams as HTMLElement).getByText(teamText(teamB))
-  expect(a.compareDocumentPosition(divider) & Node.DOCUMENT_POSITION_FOLLOWING, 'vs after team A').toBeTruthy()
-  expect(divider.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING, 'team B after vs').toBeTruthy()
-
-  // The lines are decorative: drawn by CSS, so no dash or box-drawing characters reach screen readers.
-  expect(teams.textContent ?? '', 'no drawn-line characters in the text').not.toMatch(/[—–―─━]|-{2,}|_{2,}/)
-}
-
-describe('T8.2 (2): the two teams on the court cards, "vs" between two lines on the TV', () => {
+describe('T8.2 (2): the two teams on the court cards', () => {
   it('board court card (T10.3a): team A’s side, then team B’s, with no drawn-line characters in the text', () => {
     const s = session(2)
     renderBoard(s)
@@ -198,19 +183,20 @@ describe('T8.2 (2): the two teams on the court cards, "vs" between two lines on 
     for (const name of [...teamA.split(' & '), ...teamB.split(' & ')]) expect(court(1)).toHaveTextContent(name)
   })
 
-  it('TV court card: "vs" (tv.vs) is in .stack-vs between the two teams, lines not in the text', () => {
+  it('TV court card (T10.5): "vs" (tv.vs) is read once, between team A and team B, with no drawn-line characters in the text', () => {
     const s = session(2)
     render(<TvBoard session={s} nowOn={null} onExit={vi.fn()} />)
     for (const n of [1, 2]) {
       const card = screen.getByRole('region', { name: `${tv.court} ${n}` })
-      const teams = card.querySelector('.stack-tv-teams')
-      expect(teams, `.stack-tv-teams on TV court ${n}`).not.toBeNull()
       const [teamA, teamB] = teamsOn(s, n)
-      expectVsBetween(teams!, tv.vs, teamA, teamB)
+      const teams = within(card).getByText(teamText(`${teamA} ${tv.vs} ${teamB}`))
+      expect(teams.closest('[aria-hidden="true"]'), `the teams on court ${n} reach screen readers`).toBeNull()
+      // The court's lines are decorative: no dash or box-drawing characters reach screen readers.
+      expect(card.textContent ?? '', 'no drawn-line characters in the text').not.toMatch(/[—–―─━]|-{2,}|_{2,}/)
     }
   })
 
-  it('an empty court has no sides on the board and no vs divider on the TV', () => {
+  it('an empty court has no sides on the board and no "vs" on the TV', () => {
     // 5 players on 2 courts: court 2 waits.
     const s = fillCourts(createSession({ format: 'fair', courts: 2, names: NAMES.slice(0, 5) }))
     const { unmount } = renderBoard(s)
@@ -218,7 +204,9 @@ describe('T8.2 (2): the two teams on the court cards, "vs" between two lines on 
     expect(sides(2)).toHaveLength(0)
     unmount()
     render(<TvBoard session={s} nowOn={null} onExit={vi.fn()} />)
-    expect(screen.getByRole('region', { name: `${tv.court} 2` }).querySelector('.stack-vs')).toBeNull()
+    const free = screen.getByRole('region', { name: `${tv.court} 2` })
+    expect(free.querySelector('.stack-vs')).toBeNull()
+    expect(free.textContent).not.toMatch(new RegExp(`\\b${tv.vs}\\b`))
   })
 })
 

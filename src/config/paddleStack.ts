@@ -308,6 +308,10 @@ export const paddleStack = {
     waitingSingles: "Waiting for 2 players",
     upNext: "Up next",
     lineEmpty: "Nobody is waiting",
+    /** Under "Next game" and "Up next" in the bottom band, and who comes after them (T10.5). */
+    getReady: "Grab your paddles",
+    frontOfLine: "Front of the line",
+    then: "Then",
     /** Players on a time out, under Up next (T8.6). */
     onBreak: "On a break:",
     /** The wordmark beside the logo tile, lowercase like the site's (T8.6). */

@@ -26,8 +26,8 @@ describe('the TV board follows the court count (T9.4)', () => {
     renderTv(s)
     expect(courtRegions().map((r) => r.getAttribute('aria-label'))).toEqual([`${tv.court} 1`, `${tv.court} 2`])
     const c2 = tvCourt(2)
-    expect(within(c2).getByText('Eli & Gus')).toBeInTheDocument()
-    expect(within(c2).getByText('Fay & Hal')).toBeInTheDocument()
+    // T10.5: the teams are one sentence for screen readers; the drawn names are decoration beside it.
+    expect(within(c2).getByText(`Eli & Gus ${tv.vs} Fay & Hal`)).toBeInTheDocument()
   })
 
   it('a court added with too few waiting shows as waiting on the TV', () => {

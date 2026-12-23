@@ -40,3 +40,57 @@ export function teamStreak(session: Session, team: Team): number {
   }
   return streak
 }
+
+/** A word longer than this is broken over two lines on the TV rather than shrinking the name to fit it (T10.5). */
+const LONG_WORD = 12
+
+/** A name's unbreakable pieces, in characters: a browser may break it at spaces and after hyphens. */
+const pieces = (name: string) =>
+  (name.trim().match(/[^\s-]*-+|[^\s-]+/g) ?? []).flatMap((w) => {
+    const n = Array.from(w).length
+    const parts = Math.ceil(n / LONG_WORD)
+    return Array.from({ length: parts }, () => Math.ceil(n / parts))
+  })
+
+/** How many lines the pieces take when a line holds `width` characters. */
+function linesAt(parts: number[], width: number): number {
+  let lines = 1
+  let used = 0
+  for (const n of parts) {
+    if (used > 0 && used + 1 + n > width) {
+      lines++
+      used = n
+    } else used += used > 0 ? n + 1 : n
+  }
+  return lines
+}
+
+/** The narrowest a name can be set on the TV without breaking a piece: its longest line and how many lines it takes. */
+export function nameFit(name: string): { longest: number; lines: number } {
+  const parts = pieces(name)
+  const longest = Math.max(1, ...parts)
+  return { longest, lines: linesAt(parts, longest) }
+}
+
+/** The most lines a name is set in on the TV. */
+export const NAME_LINES = 4
+
+/**
+ * The longest line of a name, in characters, when it may take 1, 2, 3 or 4 lines. The CSS sizes the name for each and
+ * uses the largest, since which one wins depends on the box: a wide court wants few lines, a narrow one wants more.
+ */
+export function nameWraps(name: string): number[] {
+  const parts = pieces(name)
+  const { longest } = nameFit(name)
+  return Array.from({ length: NAME_LINES }, (_, i) => {
+    let width = longest
+    while (linesAt(parts, width) > i + 1) width++
+    return width
+  })
+}
+
+/** Courts per row on the TV, on a wide and on an upright screen (T10.5). */
+export function tvColumns(courts: number): { wide: number; tall: number } {
+  const wide = courts <= 3 ? courts : courts === 4 ? 2 : courts <= 6 || courts === 9 ? 3 : 4
+  return { wide, tall: courts <= 3 ? 1 : 2 }
+}

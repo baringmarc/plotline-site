@@ -57,13 +57,13 @@ export function StackPage() {
   /** The `?tv=1` window is showing the TV board (not the start screen or the final standings). */
   const tvWindowBoard = tvWindow && !!state && !state.ended
   /**
-   * The live code the `?tv=1` window shows as its join QR (T6.6). That window doesn't publish, so it can't see the
+   * The live key behind the `?tv=1` window's join QR (T6.6) and venue. That window doesn't publish, so it can't see the
    * live status: it follows the key the organizer's window saves on this device.
    */
-  const [windowLiveCode, setWindowLiveCode] = useState<string | null>(() => loadLiveKey()?.code ?? null)
+  const [windowKey, setWindowKey] = useState(loadLiveKey)
   useEffect(() => {
     const onStorage = (e: StorageEvent) => {
-      if (e.key === LIVE_KEY_STORAGE_KEY || e.key === null) setWindowLiveCode(loadLiveKey()?.code ?? null)
+      if (e.key === LIVE_KEY_STORAGE_KEY || e.key === null) setWindowKey(loadLiveKey())
     }
     window.addEventListener('storage', onStorage)
     return () => window.removeEventListener('storage', onStorage)
@@ -304,7 +304,14 @@ export function StackPage() {
   if (tvWindowBoard && state) {
     return (
       <div className="page paddle-stack">
-        <TvBoard session={state.session} nowOn={nowOn} onExit={exitTvWindow} joinCode={windowLiveCode} />
+        <TvBoard
+          session={state.session}
+          nowOn={nowOn}
+          onExit={exitTvWindow}
+          joinCode={windowKey?.code}
+          now={now}
+          venue={windowKey?.venue}
+        />
       </div>
     )
   }
@@ -354,6 +361,8 @@ export function StackPage() {
           nowOn={nowOn}
           onExit={closeTv}
           joinCode={live.key && live.status?.state !== 'stopped' ? live.key.code : null}
+          now={now}
+          venue={live.key?.venue}
         />
       )}
       {handoffNote && <p className="hint stack-note" role="alert">{handoffNote}</p>}
