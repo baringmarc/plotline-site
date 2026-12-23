@@ -22,8 +22,6 @@ import {
   playerSide,
   pricing,
   shortVersion,
-  steps,
-  stepsHead,
 } from '../../config/site'
 import { VenueFrame } from './Illustrations'
 import { PlayerScreen } from './PlayerScreens'
@@ -421,17 +419,6 @@ function Timeline({ steps, marks = [] }: { steps: { title: string; body: string 
         </li>
       ))}
     </ol>
-  )
-}
-
-export function Steps() {
-  return (
-    <section id="start">
-      <div className="in">
-        <SectionHead label={stepsHead.label} title={stepsHead.title} lead={stepsHead.lead} />
-        <Timeline steps={steps} marks={['', 'you', 'you', 'inv']} />
-      </div>
-    </section>
   )
 }
 

@@ -2,11 +2,14 @@
 /// <reference lib="dom" />
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
-import { checkPage, setTheme, stubNetwork, watch } from './helpers.ts'
+import { checkPage, setTheme, strayText, stubNetwork, watch } from './helpers.ts'
 import { themes } from './matrix.ts'
 
 /** The worst names the feed can hold: 80 characters, one of them without a space. */
 const LONG = ['Sentrong Pampalakasan at Pickleball ng Barangay San Antonio de Padua, Cagayan', 'W'.repeat(80), 'PRJ Pickle Court']
+
+/** The sections Milestone 11 has rebuilt so far. */
+const REDESIGNED = '.hp-hero, #start, #final'
 
 /** Answers the venue feed with these names (after `stubNetwork`, so it wins). */
 async function feed(page: Page, names: string[]): Promise<void> {
@@ -84,6 +87,9 @@ for (const theme of themes) {
     await hero.getByLabel('City or town').fill('Consolacion')
     await hero.getByLabel('Courts').fill('50')
     await expect(closing.getByRole('heading', { level: 2 })).toContainText(LONG[1])
+    // the four steps are drawn with it
+    await expect(page.locator('#start .hp-court-live')).toContainText('Consolacion · 50 courts')
+    await checkPage(page, testInfo, { name: `landing-court-${theme}`, cards: '#start ol > li' })
     await checkPage(page, testInfo, { name: `landing-named-${theme}`, cards: 'main > *:not(.hp-bar)' })
     await hero.getByRole('button', { name: 'Continue' }).click()
 
@@ -124,6 +130,32 @@ for (const theme of themes) {
     await page.keyboard.press('Escape')
     await expect(page.locator('#menupanel')).toBeHidden()
     await expect(menu).toBeFocused()
+  })
+}
+
+for (const width of [360, 390, 821, 834, 1000, 1121]) {
+  test(`every word stays whole and inside its box at ${width} px, with nothing typed and with the longest name`, async ({ page }, testInfo) => {
+    test.skip(!testInfo.project.name.endsWith('-laptop'), 'sets its own width, so once per engine')
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await stubNetwork(page)
+    await page.setViewportSize({ width, height: 900 })
+    await open(page)
+    expect(await strayText(page, REDESIGNED)).toEqual([])
+    const hero = page.locator('#contact')
+    await hero.getByLabel('Your venue’s name').fill(LONG[1])
+    await hero.getByLabel('City or town').fill('Barangay San Antonio de Padua, Cagayan de Oro')
+    await hero.getByLabel('Courts').fill('50')
+    expect(await strayText(page, REDESIGNED)).toEqual([])
+    // the words painted on the court stand clear of the net
+    const touching = await page.locator('.hp-kitchen-a, .hp-kitchen-b').evaluateAll((words) => {
+      const net = document.querySelector('.hp-net')!.getBoundingClientRect()
+      return words.filter((w) => {
+        const range = document.createRange()
+        range.selectNodeContents(w)
+        return [...range.getClientRects()].some((r) => r.left < net.right && r.right > net.left && r.top < net.bottom && r.bottom > net.top)
+      }).length
+    })
+    expect(touching).toBe(0)
   })
 }
 

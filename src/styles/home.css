@@ -4,6 +4,7 @@
   --hp-night: #2b231f;      /* behind the hero photo, and its menu */
   --hp-green: #4c6b3c;      /* the booking app's green: selected, free, links */
   --hp-edge: #8c7b70;       /* the outline of fields on paper */
+  --hp-on-sage: #3f342f;    /* small text on sage */
   --hp-focus: var(--hp-green);
 }
 @media (prefers-color-scheme: dark) {
@@ -21,7 +22,7 @@
 /* A band with light text on it, in both themes. */
 .hp-dark { --hp-focus: var(--rose); color: var(--cream); }
 
-:is(.hp-hero, .hp-close, .hp-bar, .hp-over) :is(a, button, input, summary, [tabindex]):focus-visible {
+:is(.hp-hero, .hp-sec, .hp-bar, .hp-over) :is(a, button, input, summary, [tabindex]):focus-visible {
   outline: 3px solid var(--hp-focus); outline-offset: 2px;
 }
 
@@ -72,8 +73,8 @@
   position: relative; max-width: 1280px; margin: 0 auto; padding: 60px 48px 0; box-sizing: border-box;
   display: grid; grid-template-columns: minmax(0, 1fr) 416px; gap: 0 40px;
 }
-/* The form's card, in the flow: step 2 is taller, and the hero grows with it. */
-.hp-hero-card { align-self: end; min-width: 0; scroll-margin-top: 20px; }
+/* The form's card, in the flow: step 2 is taller, and the hero grows with it. It hangs 290px over the next section. */
+.hp-hero-card { align-self: end; min-width: 0; margin-bottom: -440px; scroll-margin-top: 20px; }
 .hp-hero-text { display: flex; flex-direction: column; gap: 26px; max-width: 700px; }
 .hp-hero h1 { margin: 0; font-family: 'Fraunces', 'Times New Roman', serif; font-size: 156px; line-height: 0.86; letter-spacing: -0.035em; }
 .hp-hero-lead { margin: 0; max-width: 34ch; font-size: 21px; line-height: 1.5; }
@@ -130,6 +131,66 @@
 .hp-form[role='status'] :is(h2, h3) { font-size: 28px; }
 .hp-form[role='status'] a.hp-btn { color: var(--cream); }
 
+/* Sections: 1280px wide, one big heading. */
+.hp-sec { padding: 0; }
+.hp-in { max-width: 1280px; margin: 0 auto; padding: 76px 48px; box-sizing: border-box; }
+
+/* How it works, drawn on a court: two steps on each side of the net (HowItWorks.tsx). */
+.hp-lead { margin: 0; font-size: 19px; line-height: 1.5; text-wrap: balance; }
+.hp-how { background: var(--terracotta); padding: 0; }
+.hp-how .hp-in { display: flex; flex-direction: column; gap: 40px; padding-top: 96px; }
+/* the form's card hangs down beside the heading */
+.hp-how-head { display: flex; flex-direction: column; gap: 18px; max-width: min(640px, calc(100% - 456px)); }
+.hp-court {
+  display: grid; grid-template-columns: minmax(0, 2.14fr) minmax(0, 2fr) minmax(0, 2.14fr); grid-template-areas: 's1 net s3' 's2 net s4';
+  box-sizing: border-box; border: 4px solid var(--cream); background: var(--sage); color: var(--brown); box-shadow: 0 24px 50px rgba(33, 26, 22, 0.3);
+}
+.hp-court ol { display: contents; list-style: none; }
+.hp-court ol > li { grid-area: var(--box); min-width: 0; padding: 30px; display: flex; flex-direction: column; gap: 14px; }
+.hp-court ol > li:nth-child(odd) { border-bottom: 3px solid var(--cream); }
+.hp-court ol > li:nth-child(-n + 2) { border-right: 3px solid var(--cream); }
+.hp-court ol > li:nth-child(n + 3) { border-left: 3px solid var(--cream); }
+.hp-court h3 { display: flex; align-items: center; gap: 12px; margin: 0; font: 700 27px/1.05 var(--serif); }
+.hp-num { flex: none; display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 50%; background: var(--brown); color: var(--cream); font: 700 21px var(--serif); }
+.hp-court p { margin: 0; font-size: 16px; line-height: 1.5; color: var(--hp-on-sage); }
+.hp-court ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; font-weight: 600; font-size: 16px; }
+.hp-court ul li { display: flex; align-items: center; gap: 9px; }
+.hp-tick { flex: none; width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.4; }
+.hp-cut { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hp-court-card { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 12px 14px; border-radius: 12px; background: var(--warm-white); }
+.hp-court-card small { font-size: 13px; font-weight: 700; color: var(--brown-soft); }
+.hp-court-card b { font-size: 17px; font-weight: 600; }
+.hp-court-place { display: flex; flex-wrap: wrap; gap: 0 4px; font-size: 14px; color: var(--brown-soft); }
+.hp-court-place > span:first-child { display: flex; gap: 4px; min-width: 0; max-width: 100%; }
+.hp-court-page { gap: 0; padding: 0; overflow: hidden; background: var(--cream); }
+.hp-court-page span.hp-court-url { padding: 7px 12px; background: var(--brown); color: var(--cream); font-size: 13px; }
+.hp-court-photos { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 3px; height: 64px; margin: 10px 12px 0; border-radius: 8px; overflow: hidden; }
+.hp-court-photos img { display: block; width: 100%; height: 64px; object-fit: cover; }
+.hp-court-page b { margin: 8px 12px 0; font: 700 20px/1.2 var(--serif); }
+.hp-court-slots { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; padding: 8px 12px 14px; font-size: 12px; font-weight: 700; text-align: center; }
+.hp-court-slots span { padding: 5px 0; border: 1px solid var(--hp-green); border-radius: 6px; background: #f0f1e9; }
+.hp-court-slots .hp-slot-off { border-color: var(--sand); background: #eeeae4; color: var(--brown-soft); font-weight: 500; }
+.hp-court-link { flex-flow: row wrap; align-items: center; gap: 10px 14px; padding: 12px; } /* the address goes under the QR code when it's narrow */
+.hp-court-link img { flex: none; width: 92px; height: 92px; }
+.hp-court-link span { flex: 1 1 120px; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.hp-court-link b { font-size: 15px; font-weight: 700; overflow-wrap: anywhere; }
+.hp-court-link small { font-size: 14px; font-weight: 450; line-height: 1.4; }
+
+/* The kitchen, with the net down its middle and the ball that crosses it. */
+.hp-kitchen { grid-area: net; position: relative; font: 700 22px/1.15 var(--serif); }
+.hp-net { position: absolute; left: calc(50% - 4px); top: -22px; bottom: -22px; width: 8px; background: var(--brown); }
+.hp-net::before, .hp-net::after { content: ''; position: absolute; left: -4px; width: 16px; height: 16px; border-radius: 50%; background: var(--brown); }
+.hp-net::before { top: -8px; }
+.hp-net::after { bottom: -8px; }
+.hp-arc { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; stroke: var(--cream); stroke-width: 3; stroke-linecap: round; stroke-dasharray: 1 11; }
+.hp-arc path { vector-effect: non-scaling-stroke; }
+.hp-ball { position: absolute; left: 10%; top: 82%; width: 34px; height: 34px; margin: -17px 0 0 -17px; transition: left 0.9s linear, top 0.9s cubic-bezier(0.3, -0.9, 0.7, 1); }
+.hp-ball circle { fill: var(--warm-white); stroke: var(--brown); stroke-width: 1.5; }
+.hp-ball path { stroke: var(--brown); stroke-width: 4; stroke-linecap: round; }
+.hp-court-live .hp-ball { left: 88%; top: 18%; }
+.hp-kitchen-a { position: absolute; top: 26px; left: 22px; max-width: 7ch; }
+.hp-kitchen-b { position: absolute; right: 22px; bottom: 26px; max-width: 7ch; text-align: right; }
+
 /* The closing band: the same form again. */
 .hp-close { padding: 28px; background: var(--terracotta); }
 .hp-close-box {
@@ -145,9 +206,18 @@
 
 @media (max-width: 1120px) {
   .hp-hero-in { grid-template-columns: minmax(0, 1fr); }
-  .hp-hero-card { justify-self: end; width: 416px; margin-top: 24px; }
+  .hp-hero-card { justify-self: end; width: 416px; margin: 24px 0 -280px; }
   /* beside the venue names, which are narrow here */
   .hp-hero-text:has(.hp-hero-now) + .hp-hero-card { margin-top: -84px; }
+  .hp-how .hp-in { padding-top: 172px; }
+  .hp-how-head { max-width: 640px; }
+  .hp-court ol > li { padding: 24px 20px; }
+  .hp-kitchen { font-size: 18px; }
+  .hp-kitchen-a { left: 14px; }
+  .hp-kitchen-b { right: 14px; }
+  /* three slots: four are too narrow for their words */
+  .hp-court-slots { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .hp-court-slots span:last-child { display: none; }
   .hp-close-box { grid-template-columns: minmax(0, 1fr); }
   .hp-hero-now { max-width: 300px; }
   .hp-hero-now, .hp-hero-now:empty { min-height: 68px; } /* three lines, so the card clears the links above when there is one name */
@@ -165,9 +235,24 @@
   .hp-hero h1 { font-size: 82px; }
   .hp-hero-now { max-width: none; min-height: 0; }
   .hp-hero-now:empty { min-height: 68px; }
-  .hp-hero-card, .hp-hero-text:has(.hp-hero-now) + .hp-hero-card { justify-self: stretch; width: auto; margin-top: 36px; }
+  .hp-hero-card, .hp-hero-text:has(.hp-hero-now) + .hp-hero-card { justify-self: stretch; width: auto; margin: 36px 0 -128px; }
+  .hp-in { padding: 72px 20px; }
   .hp-form { padding: 24px 20px; }
   .hp-h2 { font-size: 42px; }
+  .hp-how .hp-in { padding-top: 128px; }
+  /* the court stands upright: steps 1 and 2, the net, then 3 and 4 */
+  .hp-how-head { max-width: none; }
+  .hp-court-slots { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .hp-court-slots span:last-child { display: block; }
+  .hp-court { grid-template: 's1' 's2' 'net' 78px 's3' 's4' / minmax(0, 1fr); }
+  .hp-court ol > li:nth-child(n) { padding: 26px 22px; border-left: 0; border-right: 0; }
+  .hp-net { left: -14px; right: -14px; top: 56px; bottom: auto; width: auto; height: 8px; }
+  .hp-net::before { left: -6px; top: -4px; }
+  .hp-net::after { left: auto; right: -6px; bottom: -4px; }
+  .hp-kitchen { font-size: 22px; }
+  .hp-kitchen-a { top: 12px; left: 22px; max-width: none; }
+  .hp-kitchen-b { display: none; }
+  .hp-arc, .hp-ball { display: none; }
   .hp-close { padding: 20px; }
   .hp-close-box { padding: 44px 20px; }
   .hp-hero-shade { background: linear-gradient(180deg, rgba(33, 26, 22, 0.8) 0%, rgba(33, 26, 22, 0.68) 52%, rgba(33, 26, 22, 0.66) 100%); }
@@ -179,3 +264,4 @@
   .hp-bar .hp-btn-sage { flex: 1.5; }
   .hp-bar[hidden] { display: none; }
 }
+@media (prefers-reduced-motion: reduce) { .hp-ball { transition: none; } }

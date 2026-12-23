@@ -1,5 +1,5 @@
 import { createContext, useContext } from 'react'
-import type { ContactPayload } from '../../lib/siteForms'
+import { MAX_COURTS, type ContactPayload } from '../../lib/siteForms'
 
 /** What the owner has typed. `courts` is the text in its box. */
 export type VenueFields = Omit<ContactPayload, 'started' | 'turnstileToken' | 'courts'> & { courts: string }
@@ -37,4 +37,23 @@ export function useVenueDraft(): VenueDraft {
   const draft = useContext(VenueDraftContext)
   if (!draft) throw new Error('useVenueDraft needs a VenueDraftProvider above it')
   return draft
+}
+
+/** The address the venue would get, in the form court-booking-system uses; "yourvenue" until there's something to go by. */
+export function venueSlug(name: string): string {
+  const slug = name
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f’']/g, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .slice(0, 41)
+    .replace(/^-+/, '')
+    .slice(0, 40)
+    .replace(/-+$/, '')
+  return slug || 'yourvenue'
+}
+
+/** The number of courts typed, at most what the form takes; 0 while it's empty. */
+export function courtCount(typed: string): number {
+  return Math.min(MAX_COURTS, Math.max(0, Number.parseInt(typed, 10) || 0))
 }

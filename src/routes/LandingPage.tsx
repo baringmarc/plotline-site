@@ -6,11 +6,11 @@ import {
   Highlights,
   PlayerSide,
   ShortVersion,
-  Steps,
 } from '../features/landing/sections'
 import { HomeBar } from '../components/HomeBar'
 import { ClosingBand } from '../features/landing/ClosingBand'
 import { Hero } from '../features/landing/Hero'
+import { HowItWorks } from '../features/landing/HowItWorks'
 import { VenueDraftProvider } from '../features/landing/VenueDraftProvider'
 import { VenuesSection } from '../features/venues/VenuesSection'
 import { ReviewsSection } from '../features/reviews/ReviewsSection'
@@ -20,6 +20,7 @@ export function LandingPage() {
   return (
     <VenueDraftProvider>
       <Hero />
+      <HowItWorks />
       <ShortVersion />
       <PlayerSide />
       <AdminTour />
@@ -28,7 +29,6 @@ export function LandingPage() {
       <AtAGlance />
       <VenuesSection />
       <ReviewsSection />
-      <Steps />
       <Faq />
       <ClosingBand />
       <HomeBar />

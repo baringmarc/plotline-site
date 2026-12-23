@@ -25,6 +25,7 @@ The live demo it links to is the product's demo venue: `https://claudex-courts.p
 | --- | --- | --- |
 | Header | `Nav`, `HomeBar` (`src/components/`) | Over the photo on `/`, sticky elsewhere; the phone's bottom bar |
 | Hero | `Hero` (`features/landing/Hero.tsx`) | The form in a card (`#contact`), court photo (`public/home/hero.webp`, `hero-phone.webp`), CTA, find a court, venue names from the live feed |
+| Four steps on a court | `HowItWorks` | How a venue gets online, drawn on a court that fills in with the name typed in the form |
 | The short version | `ShortVersion` | A two-column card: the cost in one line and a link to Pricing, beside what you get as ticked chips |
 | The player's side | `PlayerSide` | 4 drawn dark phone screens (`PlayerScreens.tsx`, the pay screen with a GCash QR), open play card |
 | Your side | `AdminTour` | Tabbed tour of the seven admin pages with real screenshots (`public/admin-tour/`, made in court-booking-system), callouts of shipped features only; under them `AdminDemo`, the silent demo video (click to play, self-hosted) |
@@ -33,7 +34,6 @@ The live demo it links to is the product's demo venue: `https://claudex-courts.p
 | At a glance | `AtAGlance` | Right after Pricing: four key figures, then the offer as a fact sheet in three groups |
 | Venues | `VenuesSection` | Reads `public_venues` (`features/venues/`); swipeable slider (`components/Slider.tsx`), two rows when 4+ venues; the demo card when the feed is empty. |
 | Reviews | `features/reviews` | Approved reviews from Supabase + a review form |
-| Getting started | `Steps` | 4 setup steps |
 | FAQ | `Faq` | Three tabs (Players, Money, Your setup) with `<details>` answers, the first of each open, objection-led; all Q&As stay in the DOM |
 | Form | `VenueForm` (`features/contact`), `VenueDraftProvider`, `draft.ts` (`features/landing`) | Two steps → `site-contact`, with Turnstile (`components/Turnstile.tsx`); in the hero and in the closing band, sharing one draft |
 | Closing band + footer | `ClosingBand` (`features/landing/ClosingBand.tsx`), `components/Footer.tsx` | The form again, in the venue's name once it's typed |

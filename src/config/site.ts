@@ -32,6 +32,8 @@ export const site = {
   facebookUrl: "https://www.facebook.com/profile.php?id=61595759948011",
   /** A live booking site visitors can try. */
   demoUrl: "https://claudex-courts.plotline.fit",
+  /** Every venue's page is a subdomain of it. */
+  domain: "plotline.fit",
   /** PLACEHOLDER: a scheduling page (Google Calendar or Cal.com) shown after the contact form. Empty hides the link (SPEC §7). */
   bookCallUrl: "",
 };
@@ -509,30 +511,45 @@ export const moneyFlow = {
   quiet: "A quiet month costs you nothing.",
 };
 
-export const stepsHead = {
-  label: "Getting started",
-  title: "Live in four steps",
-  lead: "Send us your court details. We'll set up your booking page with you and show your team how to run it.",
+/** The four steps from the first message to a live page: the assisted set-up of court-booking-system (T41.5). */
+export const howItWorks = {
+  title: "From “available pa po?” to booked online, in four steps",
+  lead: "You give us three answers. We do the rest of the setup with you, then stay a message away.",
+  steps: [
+    {
+      title: "You tell us about your courts",
+      body: "Name, city and how many courts. Or skip the form and message us.",
+    },
+    {
+      title: "We build your page",
+      body: "Courts, prices, photos and payment QR codes, entered for you.",
+    },
+    {
+      title: "You check it",
+      body: "The link stays private. Look it over before anyone has it.",
+    },
+    {
+      title: "We launch together",
+      body: "Post your link on Facebook and in your group chats, and show the QR code at the counter. We train your staff.",
+    },
+  ],
+  /** What the venue looks over in step 3. */
+  checks: ["Courts, sports and rates", "Your GCash, Maya or bank QR", "Photos, house rules, Maps pin"],
+  /** On the drawn court's kitchen, either side of the net. */
+  kitchen: ["Set up with you", "Then you’re live"],
+  /** On the court until the visitor types their own. */
+  sample: {
+    nameLabel: "Venue name",
+    name: "Your venue",
+    city: "City or town",
+    courts: "number of courts",
+    rate: 400,
+    booked: "Booked",
+  },
+  courts: (n: number) => `${n} ${n === 1 ? "court" : "courts"}`,
+  linkNote: "Opens in any phone browser. No app.",
+  photos: ["/home/hero-phone.webp", "/demo/court-2.webp", "/demo/court-3.webp"],
 };
-
-export const steps = [
-  {
-    title: "You send your details",
-    body: "Your courts, opening hours, rates, booking rules and where players pay, by the form below or a message.",
-  },
-  {
-    title: "We build your booking page",
-    body: "We enter everything for you and keep the link private while we work.",
-  },
-  {
-    title: "You check it",
-    body: "Your own courts and prices, live, before anyone has the link.",
-  },
-  {
-    title: "We launch together",
-    body: "We show your team how to approve a payment proof, change a rate and block a court, and we stay a message away after.",
-  },
-];
 
 export const faqHead = {
   label: "Questions",

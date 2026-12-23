@@ -103,3 +103,42 @@ export async function checkPage(page: Page, testInfo: TestInfo, options: CheckOp
   await page.evaluate(() => window.scrollTo(0, 0))
   await page.screenshot({ path: testInfo.outputPath(`${options.name}.png`), fullPage: true })
 }
+
+/**
+ * Text inside `root` that sticks out of the painted box it stands in, or that breaks in the middle of a word (words of
+ * 20 letters or more have to). Text a box cuts short on purpose is left out.
+ */
+export async function strayText(page: Page, root: string): Promise<string[]> {
+  return page.locator(root).evaluateAll((roots) => {
+    const stray = new Set<string>()
+    const painted = (el: Element) => {
+      const s = getComputedStyle(el)
+      return s.display !== 'inline' && (s.backgroundColor !== 'rgba(0, 0, 0, 0)' || parseFloat(s.borderLeftWidth) + parseFloat(s.borderRightWidth) > 0)
+    }
+    for (const top of roots) {
+      const walker = document.createTreeWalker(top, NodeFilter.SHOW_TEXT)
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        const parent = node.parentElement!
+        if (!parent.checkVisibility({ visibilityProperty: true }) || parent.closest('.sr-only, svg, script, style')) continue
+        let box: Element = parent
+        let cut = false
+        while (box !== top && !painted(box)) {
+          cut ||= getComputedStyle(box).overflowX !== 'visible'
+          box = box.parentElement!
+        }
+        if (cut || getComputedStyle(box).overflowX !== 'visible') continue
+        const edge = box.getBoundingClientRect()
+        for (const word of node.textContent!.matchAll(/\S+/g)) {
+          const range = document.createRange()
+          range.setStart(node, word.index)
+          range.setEnd(node, word.index + word[0].length)
+          const lines = [...range.getClientRects()].filter((r) => r.width > 0)
+          if (lines.some((r) => r.right > edge.right + 1 || r.left < edge.left - 1)) stray.add(`out of its box: ${word[0]}`)
+          const rows = new Set(lines.map((r) => Math.round(r.top)))
+          if (rows.size > 1 && word[0].length < 20 && !/[-–/]/.test(word[0])) stray.add(`broken: ${word[0]}`)
+        }
+      }
+    }
+    return [...stray]
+  })
+}

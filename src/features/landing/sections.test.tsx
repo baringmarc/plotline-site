@@ -22,8 +22,6 @@ import {
   pricing,
   provider,
   shortVersion,
-  steps,
-  stepsHead,
 } from '../../config/site'
 import { feeComparison, workedExample } from './pricing'
 import * as sectionsModule from './sections'
@@ -35,10 +33,10 @@ import {
   Highlights,
   PlayerSide,
   ShortVersion,
-  Steps,
 } from './sections'
 import { ClosingBand } from './ClosingBand'
 import { Hero } from './Hero'
+import { HowItWorks } from './HowItWorks'
 import { VenueDraftProvider } from './VenueDraftProvider'
 import { VenuesSection } from '../venues/VenuesSection'
 
@@ -94,16 +92,25 @@ function ClosingUntouched() {
   )
 }
 
+/** The four steps on a court with nothing typed yet (T11.3, in place of `Steps`; its own tests: HowItWorks.test.tsx). */
+function HowItWorksUntouched() {
+  return (
+    <VenueDraftProvider>
+      <HowItWorks />
+    </VenueDraftProvider>
+  )
+}
+
 /** Every section that needs no data (Venues and the reviews have their own states), and the hero with an empty feed. */
 const STATIC_SECTIONS = [
   ['Hero', HeroNoVenues],
+  ['HowItWorks', HowItWorksUntouched],
   ['ShortVersion', ShortVersion],
   ['PlayerSide', PlayerSide],
   ['AdminTour', AdminTour],
   ['Highlights', Highlights],
   ['Costs', Costs],
   ['AtAGlance', AtAGlance],
-  ['Steps', Steps],
   ['Faq', Faq],
   ['ClosingBand', ClosingUntouched],
 ] as const
@@ -134,6 +141,10 @@ describe('the hero moved out of sections.tsx (T11.1)', () => {
 
   it('nor FinalBand: ClosingBand.tsx replaces it (T11.2)', () => {
     expect(sectionsModule).not.toHaveProperty('FinalBand')
+  })
+
+  it('nor Steps: HowItWorks.tsx replaces it (T11.3)', () => {
+    expect(sectionsModule).not.toHaveProperty('Steps')
   })
 })
 
@@ -426,86 +437,6 @@ describe('ShortVersion, the two-column card (artifact design 2026-11-02)', () =>
     const right = cols[1]
     expect(within(right).getByRole('heading', { name: shortVersion.get.title })).toBeInTheDocument()
     expect([...right.querySelectorAll('.chips > span')].map((c) => c.textContent)).toEqual(shortVersion.get.points)
-  })
-})
-
-describe('Steps, "Getting started" (T2.4)', () => {
-  it('renders the four steps on the shared timeline (ol.timeline), in order', () => {
-    const { container } = render(<Steps />)
-    const timeline = container.querySelector('ol.timeline') as HTMLElement
-    expect(timeline).not.toBeNull()
-    const items = within(timeline).getAllByRole('listitem')
-    expect(items).toHaveLength(steps.length)
-    expect(steps).toHaveLength(4)
-    steps.forEach((s, i) => {
-      expect(items[i].textContent).toContain(s.title)
-      expect(items[i].textContent).toContain(s.body)
-      expect(items[i].querySelector('.num')?.textContent?.trim()).toBe(String(i + 1))
-    })
-  })
-
-  it('no longer uses the old .flow grid or step cards', () => {
-    const { container } = render(<Steps />)
-    expect(container.querySelector('.flow')).toBeNull()
-    expect(container.querySelector('.card.step')).toBeNull()
-    expect(container.querySelector('.step')).toBeNull()
-  })
-
-  it('keeps the "Getting started" head', () => {
-    const { getByRole } = render(<Steps />)
-    expect(getByRole('heading', { name: stepsHead.title })).toBeInTheDocument()
-  })
-})
-
-describe('Steps, onboarding copy (T41.5)', () => {
-  it('keeps the label and title, with the new lead', () => {
-    expect(stepsHead.label).toBe('Getting started')
-    expect(stepsHead.title).toBe('Live in four steps')
-    expect(stepsHead.lead).toBe(
-      "Send us your court details. We'll set up your booking page with you and show your team how to run it.",
-    )
-  })
-
-  it('renders the new lead on the page', () => {
-    const { container } = render(<Steps />)
-    expect(container.textContent).toContain(stepsHead.lead)
-    expect(container.textContent).toContain('Send us your court details.')
-  })
-
-  it('has the four new step titles, in order', () => {
-    expect(steps.map((s) => s.title)).toEqual([
-      'You send your details',
-      'We build your booking page',
-      'You check it',
-      'We launch together',
-    ])
-  })
-
-  it('no longer uses the old step titles', () => {
-    const titles = steps.map((s) => s.title)
-    for (const old of ['You contact us', 'We set up your venue', 'You get your link', 'We walk you through it']) {
-      expect(titles).not.toContain(old)
-    }
-  })
-
-  it('step 1 body covers courts, opening hours, rates, booking rules and where players pay', () => {
-    const body = steps[0].body
-    expect(body).toMatch(/courts/i)
-    expect(body).toMatch(/opening hours/i)
-    expect(body).toMatch(/rates/i)
-    expect(body).toMatch(/booking rules/i)
-    expect(body).toMatch(/where players pay/i)
-  })
-
-  it('step 3 body says the venue checks it before anyone has the link', () => {
-    expect(steps[2].body).toMatch(/before anyone/i)
-  })
-
-  it('step 4 body covers approving a payment proof, changing a rate and blocking a court', () => {
-    const body = steps[3].body
-    expect(body).toMatch(/approv\w* a payment proof/i)
-    expect(body).toMatch(/chang\w* a rate/i)
-    expect(body).toMatch(/block\w* a court/i)
   })
 })
 
@@ -894,10 +825,11 @@ describe('a different booking fee, across the page (T2.1)', () => {
       return { pricing, peso: (n: number) => `${pricing.currency}${n.toLocaleString('en-PH')}` }
     })
     const swapped = await import('./sections')
-    // The hero, the Venues section (T3.1) with an empty feed and the closing band (T11.2), from the same fresh module
-    // registry as the swapped pricing.
+    // The hero, the four steps (T11.3), the Venues section (T3.1) with an empty feed and the closing band (T11.2), from
+    // the same fresh module registry as the swapped pricing.
     const { Hero: SwappedHero } = await import('./Hero')
     const { ClosingBand: SwappedClosing } = await import('./ClosingBand')
+    const { HowItWorks: SwappedSteps } = await import('./HowItWorks')
     const { VenueDraftProvider: SwappedDraft } = await import('./VenueDraftProvider')
     const { MemoryRouter: SwappedRouter } = await import('react-router-dom')
     const { VenuesSection: SwappedVenues } = await import('../venues/VenuesSection')
@@ -910,6 +842,7 @@ describe('a different booking fee, across the page (T2.1)', () => {
           <SwappedRouter>
             <SwappedDraft>
               <SwappedHero />
+              <SwappedSteps />
               <SwappedClosing />
             </SwappedDraft>
           </SwappedRouter>
@@ -923,7 +856,6 @@ describe('a different booking fee, across the page (T2.1)', () => {
         <rq.QueryClientProvider client={venuesClient}>
           <SwappedVenues />
         </rq.QueryClientProvider>
-        <swapped.Steps />
         <swapped.Faq />
       </>,
     )
@@ -1135,7 +1067,8 @@ describe('Faq tabs (T2.5)', () => {
 // ---- Landing page follows the artifact design (2026-11-02) -------------------------------------
 
 describe('section heads (artifact design)', () => {
-  it.each(STATIC_SECTIONS.filter(([name]) => name !== 'Hero' && name !== 'ClosingBand' && name !== 'ShortVersion'))(
+  // The redesigned sections (Milestone 11) have a head of their own, from the mock.
+  it.each(STATIC_SECTIONS.filter(([name]) => !['Hero', 'HowItWorks', 'ClosingBand', 'ShortVersion'].includes(name)))(
     '%s: its head is a plain left-aligned .shead, with no accent bar and no "left" modifier',
     (_, Section) => {
       const { container } = render(<Section />)
@@ -1158,14 +1091,6 @@ describe('Venues (artifact design, moved to features/venues in T3.1)', () => {
     const { container } = render(<VenuesDemo />)
     expect(container.querySelector('section#venues')).toHaveClass('white')
     expect(container.querySelectorAll('.vcard')).toHaveLength(1)
-  })
-})
-
-describe('Getting started marks (artifact design)', () => {
-  it('marks steps 2 and 3 "you" and step 4 "inv" on the timeline', () => {
-    const { container } = render(<Steps />)
-    const items = [...container.querySelectorAll('ol.timeline > li')]
-    expect(items.map((li) => li.className)).toEqual(['', 'you', 'you', 'inv'])
   })
 })
 

@@ -3,7 +3,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
-import { closing, contact } from '../config/site'
+import { closing, contact, howItWorks } from '../config/site'
 import { LandingPage } from './LandingPage'
 
 // No network: the reviews read, the venue feed and the forms are mocked at their api modules.
@@ -48,6 +48,7 @@ describe('LandingPage section order (T2.2)', () => {
 
   it('keeps every other section in its place, ending with the closing band (id="final")', () => {
     expect(sectionIds()).toEqual([
+      'start',
       'short-version',
       'players',
       'features',
@@ -56,10 +57,47 @@ describe('LandingPage section order (T2.2)', () => {
       'at-a-glance',
       'venues',
       'reviews',
-      'start',
       'faq',
       'final',
     ])
+  })
+})
+
+describe('LandingPage, the four steps on a court (T11.3)', () => {
+  /** The page, the steps' section, and each step's text. */
+  function steps() {
+    const page = renderPage()
+    const section = page.querySelector<HTMLElement>('section#start')
+    if (!section) throw new Error('no section#start')
+    const text = () => [...section.querySelectorAll('ol > li')].map((li) => li.textContent ?? '')
+    return { page, section, text }
+  }
+
+  it('come straight after the hero, once, in place of "Live in four steps"', () => {
+    const { page, section } = steps()
+    expect(page.querySelector('.hp-hero')?.nextElementSibling).toBe(section)
+    expect(within(section).getByRole('heading', { level: 2, name: howItWorks.title })).toBeVisible()
+    expect(page.querySelectorAll('[id="start"]')).toHaveLength(1)
+    expect(within(page).queryByText('Live in four steps')).toBeNull()
+  })
+
+  it.each([
+    ['the hero', '.hp-hero'],
+    ['the closing band', '#final'],
+  ])('fill in with what’s typed in %s’s form', (_, place) => {
+    const { page, section, text } = steps()
+    expect(section.querySelector('.hp-court')).not.toHaveClass('hp-court-live')
+    const form = within(page.querySelector<HTMLElement>(place)!)
+    const fill = (label: string, value: string) => fireEvent.input(form.getByLabelText(label), { target: { value } })
+    fill(contact.fields.venueName, 'Sample Pickle Park')
+    fill(contact.fields.location, 'Pasig')
+    fill(contact.fields.courts, '3')
+    expect(text()[0]).toContain('Sample Pickle Park')
+    expect(text()[0]).toContain('Pasig')
+    expect(text()[0]).toContain('3 courts')
+    expect(text()[1]).toContain('Sample Pickle Park')
+    expect(text()[3]).toContain('sample-pickle-park.plotline.fit')
+    expect(section.querySelector('.hp-court')).toHaveClass('hp-court-live')
   })
 })
 

@@ -131,6 +131,36 @@ describe('site content', () => {
     expect(content).not.toHaveProperty('finalBand')
   })
 
+  it('has the four steps\' words, in place of "Live in four steps" (T11.3)', () => {
+    const { howItWorks } = content
+    expect(howItWorks).toMatchObject({
+      title: 'From “available pa po?” to booked online, in four steps',
+      lead: 'You give us three answers. We do the rest of the setup with you, then stay a message away.',
+      checks: ['Courts, sports and rates', 'Your GCash, Maya or bank QR', 'Photos, house rules, Maps pin'],
+      kitchen: ['Set up with you', 'Then you’re live'],
+      sample: {
+        nameLabel: 'Venue name',
+        name: 'Your venue',
+        city: 'City or town',
+        courts: 'number of courts',
+        booked: 'Booked',
+      },
+      linkNote: 'Opens in any phone browser. No app.',
+    })
+    expect(howItWorks.steps.map((s) => s.title)).toEqual([
+      'You tell us about your courts',
+      'We build your page',
+      'You check it',
+      'We launch together',
+    ])
+    expect([1, 3, 50].map((n) => howItWorks.courts(n))).toEqual(['1 court', '3 courts', '50 courts'])
+    for (const key of ['steps', 'stepsHead']) expect(content, key).not.toHaveProperty(key)
+  })
+
+  it('has the domain venues get their address on (T11.3)', () => {
+    expect(site.domain).toBe('plotline.fit')
+  })
+
   it('replaces the flat FAQ list with three groups of 5, 3 and 5 questions (T27.9) (T2.1, grown 2026-11-02)', () => {
     expect(content).not.toHaveProperty('faqs')
     expect(faqGroups.map((g) => g.id)).toEqual(['players', 'money', 'setup'])
