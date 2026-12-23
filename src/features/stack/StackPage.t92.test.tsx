@@ -1,8 +1,9 @@
-// T9.2 The winner needs at least 11 (TASKS.md Milestone 9; SPEC §4 "Results"): the court card's score form.
-// Names from the approved plan: on Save score with a winning score under 11 the form shows
+// T9.2 The winner needs at least 11 (TASKS.md Milestone 9; SPEC §4 "Results"): typing a score. Since T10.3a the two
+// boxes are in the score sheet (dialog `board.score.title(n)`, opened by a side on the court) after Other score.
+// Names from the approved plan: on Save score with a winning score under 11 the sheet shows
 // `paddleStack.board.lowScore` the same way it shows `board.tie` / `board.badScore`, records nothing, and stays
-// open with the typed values. Accessible structure as in StackPage.test.tsx: each court a region "Court N", its
-// score inputs named "Score for <team names>" (team A first), buttons `board.enterScore` / `board.saveScore`.
+// open with the typed values. Accessible structure as in StackPage.test.tsx: each court a region "Court N", the
+// score inputs named "Score for <team names>" (team A first), buttons `board.score.other` / `board.saveScore`.
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
@@ -57,13 +58,15 @@ async function startStack(user: User) {
 }
 
 const court = (n: number) => screen.getByRole('region', { name: `${board.court} ${n}` })
-const scoreInputs = (n: number) => within(court(n)).getAllByLabelText(re(board.scoreFor)) as HTMLInputElement[]
+const sheet = (n: number) => screen.getByRole('dialog', { name: board.score.title(n) })
+const scoreInputs = (n: number) => within(sheet(n)).getAllByLabelText(re(board.scoreFor)) as HTMLInputElement[]
 
-/** Opens court n's score form, types a and b, and presses Save score. */
+/** Opens Other score for court n (unless it is open), types a and b, and presses Save score. */
 async function enterScore(user: User, n: number, a: number, b: number) {
-  const c = court(n)
-  if (!within(c).queryByRole('button', { name: board.saveScore })) {
-    await user.click(within(c).getByRole('button', { name: board.enterScore }))
+  if (!screen.queryByRole('dialog', { name: board.score.title(n) })) {
+    const sides = within(court(n)).getAllByRole('button', { name: (name) => name.endsWith(board.sideWon('', n)) })
+    await user.click(sides[b > a ? 1 : 0])
+    await user.click(within(sheet(n)).getByRole('button', { name: board.score.other }))
   }
   const inputs = scoreInputs(n)
   expect(inputs).toHaveLength(2)
@@ -71,7 +74,7 @@ async function enterScore(user: User, n: number, a: number, b: number) {
   await user.type(inputs[0], String(a))
   await user.clear(inputs[1])
   await user.type(inputs[1], String(b))
-  await user.click(within(c).getByRole('button', { name: board.saveScore }))
+  await user.click(within(sheet(n)).getByRole('button', { name: board.saveScore }))
 }
 
 function expectOnCourt(n: number, names: string[]) {
@@ -121,22 +124,22 @@ describe('the low-score message (T9.2)', () => {
   })
 })
 
-describe('the score form refuses a winner under 11 (T9.2)', () => {
+describe('Other score refuses a winner under 11 (T9.2)', () => {
   it.each([
     [10, 8],
     [1, 0],
     [9, 7],
     [8, 10],
-  ])('refuses %i–%i: shows the message, records nothing and keeps the form open with the typed values', async (a, b) => {
+  ])('refuses %i–%i: shows the message, records nothing and keeps the sheet open with the typed values', async (a, b) => {
     const user = userEvent.setup()
     renderPage()
     await startStack(user)
     await enterScore(user, 1, a, b)
 
-    // The message, shown like the tie and bad-score ones, inside court 1.
-    expect(within(court(1)).getByRole('alert')).toHaveTextContent(board.lowScore)
-    // The form stays open with the typed values.
-    expect(within(court(1)).getByRole('button', { name: board.saveScore })).toBeInTheDocument()
+    // The message, shown like the tie and bad-score ones, inside court 1's sheet.
+    expect(within(sheet(1)).getByRole('alert')).toHaveTextContent(board.lowScore)
+    // The sheet stays open with the typed values.
+    expect(within(sheet(1)).getByRole('button', { name: board.saveScore })).toBeInTheDocument()
     const inputs = scoreInputs(1)
     expect(inputs.map((x) => x.value)).toEqual([String(a), String(b)])
     // Nothing recorded: the same four on court, no scored game saved.
@@ -162,7 +165,7 @@ describe('the score form refuses a winner under 11 (T9.2)', () => {
     expect(screen.queryByText(board.lowScore)).not.toBeInTheDocument()
   })
 
-  it('correcting 10–8 to 11–8 saves the score and closes the form', async () => {
+  it('correcting 10–8 to 11–8 saves the score and closes the sheet', async () => {
     const user = userEvent.setup()
     renderPage()
     await startStack(user)
@@ -171,7 +174,7 @@ describe('the score form refuses a winner under 11 (T9.2)', () => {
 
     await enterScore(user, 1, 11, 8)
     expect(screen.queryByText(board.lowScore)).not.toBeInTheDocument()
-    expect(within(court(1)).queryByRole('button', { name: board.saveScore })).not.toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     const scored = scoredGames()
     expect(scored).toHaveLength(1)
     expect([scored[0].scoreA, scored[0].scoreB]).toEqual([11, 8])
@@ -184,7 +187,7 @@ describe('the score form refuses a winner under 11 (T9.2)', () => {
     [11, 9],
     [15, 13],
     [21, 19],
-  ])('accepts %i–%i from the form', async (a, b) => {
+  ])('accepts %i–%i from Other score', async (a, b) => {
     const user = userEvent.setup()
     renderPage()
     await startStack(user)

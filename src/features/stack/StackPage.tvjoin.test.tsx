@@ -15,7 +15,7 @@ import { clearLiveKey, LIVE_KEY_STORAGE_KEY, saveLiveKey } from './live/liveKey'
 import { StackPage } from './StackPage'
 import { saveStack } from './storage'
 
-const { board, tv, live: copy } = paddleStack
+const { board, session: menu, tv, live: copy } = paddleStack
 
 const goLive = vi.fn()
 const publishLiveStack = vi.fn()
@@ -91,6 +91,20 @@ function saveRunningStack() {
   })
 }
 
+type User = ReturnType<typeof userEvent.setup>
+
+/** Opens in-page TV mode from the session menu (T10.3a). */
+async function openTv(user: User) {
+  await user.click(screen.getByRole('button', { name: menu.menu }))
+  await user.click(within(screen.getByRole('dialog', { name: menu.menu })).getByRole('button', { name: tv.open }))
+}
+
+/** Opens the "Live link" dialog from the header's live button, whose name is its text (T10.3a). */
+async function openLiveLink(user: User, name: string) {
+  await user.click(await screen.findByRole('button', { name }))
+  return within(screen.getByRole('dialog', { name: menu.live.title }))
+}
+
 /** The TV board on screen (found by its Exit button). */
 function tvBoard(): HTMLElement {
   const exit = screen.getByRole('button', { name: tv.exit })
@@ -156,7 +170,7 @@ describe('in-page TV mode: the join QR only while live (T6.6)', () => {
     saveRunningStack()
     saveLiveKey({ code: 'KEPT', secret: 'KEPTSECRET', version: 3 })
     renderPage()
-    await user.click(screen.getByRole('button', { name: tv.open }))
+    await openTv(user)
     expectJoinQr('KEPT')
   })
 
@@ -164,7 +178,7 @@ describe('in-page TV mode: the join QR only while live (T6.6)', () => {
     const user = userEvent.setup()
     saveRunningStack()
     renderPage()
-    await user.click(screen.getByRole('button', { name: tv.open }))
+    await openTv(user)
     expectNoJoinQr()
   })
 
@@ -172,11 +186,13 @@ describe('in-page TV mode: the join QR only while live (T6.6)', () => {
     const user = userEvent.setup()
     saveRunningStack()
     renderPage()
-    await user.click(screen.getByRole('button', { name: copy.goLive }))
-    await user.click(screen.getByRole('button', { name: 'Pass the check' }))
+    const link = await openLiveLink(user, menu.live.off)
+    await user.click(link.getByRole('button', { name: copy.goLive }))
+    await user.click(link.getByRole('button', { name: 'Pass the check' }))
     await screen.findByLabelText(copy.linkLabel)
     await waitFor(() => expect(screen.getByLabelText(copy.status.label)).toHaveTextContent(copy.status.live))
-    await user.click(screen.getByRole('button', { name: tv.open }))
+    await user.keyboard('{Escape}')
+    await openTv(user)
     expectJoinQr('PAGECODE')
   })
 
@@ -189,9 +205,11 @@ describe('in-page TV mode: the join QR only while live (T6.6)', () => {
     renderPage()
     // A change publishes; the server answers forbidden (another device took over), so publishing stops.
     await user.click(screen.getByRole('button', { name: `${board.timeOut} Eli` }))
-    await waitFor(() => expect(screen.getByLabelText(copy.status.label)).toHaveTextContent(copy.status.stopped))
+    const link = await openLiveLink(user, menu.live.stopped)
+    expect(link.getByLabelText(copy.status.label)).toHaveTextContent(copy.status.stopped)
     expect(localStorage.getItem(LIVE_KEY_STORAGE_KEY)).not.toBeNull()
-    await user.click(screen.getByRole('button', { name: tv.open }))
+    await user.keyboard('{Escape}')
+    await openTv(user)
     expectNoJoinQr()
   })
 })

@@ -630,7 +630,7 @@ export function setCourts(session: Session, n: number): Session {
 }
 
 /**
- * − Court (T9.4, the user's call 2026-12-08): a free last court goes at once; a busy one is marked closing and goes
+ * Close court (T9.4, the user's call 2026-12-08): a free last court goes at once; a busy one is marked closing and goes
  * as soon as its game ends, instead of refilling.
  */
 export function closeLastCourt(session: Session): Session {
@@ -710,6 +710,34 @@ function fillFree(s: Session) {
       if (picked.length === 4 && cameOn(s, g).some((id, i) => id !== stood[i])) g.order = stood
     }
   }
+}
+
+/**
+ * The game that goes on when any court's game ends (T10.3a; SPEC §4 "Next game"), when that's already settled: the same
+ * teams whichever game ends and however. Null in rounds and Winners stay (the result decides), with too few waiting,
+ * with a court free, or with nothing on court. A closing court takes no new game, so it doesn't count.
+ */
+export function nextGame(session: Session): { teamA: Team; teamB: Team } | null {
+  if (isRoundFormat(session.format) || session.format === 'winners-split') return null
+  if (session.line.length < perCourt(session) || freeCourts(session).length > 0) return null
+  const ending = playingGames(session).filter((g) => !(session.closing && g.court === session.courts))
+  const winnerOnly = scoringOf(session) === 'winner'
+  let next: { teamA: Team; teamB: Team } | null = null
+  for (const g of ending) {
+    const outcomes = [
+      winnerOnly ? recordWinner(session, g.id, 'A') : recordScore(session, g.id, MIN_WINNING_SCORE, 0),
+      winnerOnly ? recordWinner(session, g.id, 'B') : recordScore(session, g.id, 0, MIN_WINNING_SCORE),
+      skipGame(session, g.id),
+    ]
+    for (const after of outcomes) {
+      const [started, ...more] = fillCourts(after).games.slice(session.games.length)
+      if (!started || more.length > 0) return null
+      const { teamA, teamB } = started
+      if (next && String([next.teamA, next.teamB]) !== String([teamA, teamB])) return null
+      next = { teamA, teamB }
+    }
+  }
+  return next
 }
 
 const findPlaying = (s: Session, gameId: string): Game => {

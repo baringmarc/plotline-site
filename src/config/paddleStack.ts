@@ -118,10 +118,43 @@ export const paddleStack = {
     court: "Court",
     waiting: "Waiting for 4 players",
     vs: "vs",
-    enterScore: "Enter score",
-    /** T9.3: a Winner only court's result button, one per team. */
+    waitingSingles: "Waiting for 2 players",
+    /** T10.3a: over the courts, how to end a game. */
+    tapWinner: "Game over? Tap the side that won.",
+    tapWinnerOnly: "Game over? Tap the side that won. It’s saved at once.",
+    sideWon: (team: string, court: number) => `${team} won, court ${court}`,
+    justStarted: "Just started",
+    minutes: (n: number) => `${n} min`,
+    /** T10.3a: the score sheet. */
+    score: {
+      title: (court: number) => `Court ${court}: who won?`,
+      close: "Close",
+      target: "Playing to",
+      loser: "Points for the losing side",
+      points: (n: number) => `Loser scored ${n}`,
+      more: "10 or more",
+      fewer: "0 to 9",
+      none: "No score",
+      noneHint: "The game counts as played, with no winner",
+      noneDone: (court: number) => `No score kept, court ${court}`,
+      other: "Other score",
+      back: "Back",
+      won: (team: string, high: number, low: number) => `${team} won ${high}–${low}`,
+    },
+    /** T10.3a: what the message says after an undo. */
+    undone: "Undone",
+    /** T10.3a: a court's own menu. */
+    courtOptions: (n: number) => `Court ${n} options`,
+    courtMenu: (n: number) => `Court ${n}`,
+    replaceOpen: "Replace a player",
+    replaceOpenHint: "Someone from the line takes over mid-game",
+    replaceWho: "Who’s going off?",
+    /** T10.3a: the next game, or who is at the front when the teams aren’t settled yet. */
+    nextGame: "Next game",
+    nextFree: "First free court",
+    frontOfLine: "Front of the line",
+    /** The message after a Winner only result (T9.3). */
     teamWon: (team: string) => `${team} won`,
-    skipScore: "Skip score",
     /** T10.2: goes back one change. */
     undo: "Undo",
     saveScore: "Save score",
@@ -150,18 +183,17 @@ export const paddleStack = {
     addPairSubmit: "Add pair",
     roundWait: "The next round starts when every court is done.",
     /** T9.4: add or remove a court during a session. */
-    addCourt: "+ Court",
-    addCourtLabel: "Add a court",
-    removeCourt: "− Court",
-    removeCourtLabel: (n: number) => `Remove court ${n}`,
+    courtsOpen: (n: number) => (n === 1 ? "1 court open" : `${n} courts open`),
+    addCourt: "Add a court",
+    closeCourt: (n: number) => `Close court ${n}`,
+    closeCourtHint: "After this game",
     /** T9.4 (the user's call, 2026-12-08): a busy last court closes after its game. */
     courtClosing: "Closing after this game",
     courtClosingHint: (n: number) => `Court ${n} closes after this game.`,
     keepCourt: "Keep court",
-    keepCourtLabel: (n: number) => `Keep court ${n}`,
+    keepCourtHint: "It goes on after this game",
     courtsMax: "12 courts is the most.",
-    /** T9.5: replace a player on court. Each name on a court card opens the dialog. */
-    replaceLabel: (name: string) => `Replace ${name}`,
+    /** T9.5: replace a player on court, from the court's menu (T10.3a). */
     replaceTitle: (names: string[]) => `Replace ${names.join(" & ")}`,
     replaceIn: "Who comes in",
     replaceNext: (names: string[]) => `Next in line: ${names.join(" & ")}`,
@@ -182,6 +214,24 @@ export const paddleStack = {
     matchEntry: (a: string, b: string) => `Fixed match: ${a} vs ${b}`,
     matchCancel: "Cancel match",
     matchCancelLabel: (a: string, b: string) => `Cancel the fixed match ${a} vs ${b}`,
+  },
+  /** T10.3a: the running session's header and its menu. */
+  session: {
+    players: (n: number) => (n === 1 ? "1 player" : `${n} players`),
+    menu: "Session menu",
+    live: {
+      off: "Go live",
+      on: "Live",
+      reconnecting: "Reconnecting…",
+      stopped: "Stopped",
+      title: "Live link",
+    },
+    undoHint: "Takes back the last change",
+    tvHint: "Full screen, for a TV or tablet by the courts",
+    windowHint: "For a second screen",
+    liveHint: "A link and QR code for players to follow on their phones",
+    endHint: "Shows the final standings",
+    restartHint: "Clears the players and the scores",
   },
   standings: {
     title: "Standings",
@@ -451,7 +501,7 @@ export const paddleStack = {
       },
       {
         title: "Keeping score, and changes on the night",
-        body: "Pick Points to enter each game’s score (the winner needs 11 or more), or Winner only for short or timed games: just tap who won. Open another court with + Court, or close the last one with − Court; a court with a game on closes when that game ends. Tap a name on a court and Replace swaps in someone from the line if a player has to stop. In Fair rotation, Skill groups and Winners vs Losers, Fixed match sets up a game you choose; it waits for its turn in the line.",
+        body: "Pick Points to enter each game’s score (the winner needs 11 or more), or Winner only for short or timed games: just tap who won. Add a court opens another one, and Close court takes away the last; a court with a game on closes when that game ends. If a player has to stop, Replace a player, in the court’s menu, swaps in someone from the line. In Fair rotation, Skill groups and Winners vs Losers, Fixed match sets up a game you choose; it waits for its turn in the line.",
       },
       {
         title: "Put the courts on a TV",
@@ -476,7 +526,7 @@ export const paddleStack = {
       },
       {
         q: "What if someone takes a break or leaves early?",
-        a: "Tap Time out and they skip their turns until you put them back in line. Remove takes them off the list and out of the standings. If they stop in the middle of a game, tap their name on the court and Replace them with someone from the line.",
+        a: "Tap Time out and they skip their turns until you put them back in line. Remove takes them off the list and out of the standings. If they stop in the middle of a game, open the court’s menu and tap Replace a player: someone from the line takes over.",
       },
     ],
   },

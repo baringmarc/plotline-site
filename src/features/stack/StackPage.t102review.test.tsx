@@ -9,7 +9,7 @@ import { createSession, fillCourts, recordScore } from './engine'
 import { StackPage } from './StackPage'
 import { STACK_STORAGE_KEY, saveStack } from './storage'
 
-const { board, tv } = paddleStack
+const { board, session, tv } = paddleStack
 const NAMES = ['Ana', 'Ben', 'Cy', 'Dee', 'Eli', 'Fay', 'Gus', 'Hal']
 
 beforeEach(() => {
@@ -40,20 +40,29 @@ describe('after an undo (T10.2 review)', () => {
     const user = userEvent.setup()
     saveStack({ session: first(), ended: false })
     render(page('/paddle-stack'))
-    const court = () => within(screen.getByRole('region', { name: `${board.court} 1` }))
+    // T10.3a: a side on the court opens the score sheet; Other score has the two boxes.
+    const sheet = () => screen.getByRole('dialog', { name: board.score.title(1) })
+    const open = async () => {
+      const court = within(screen.getByRole('region', { name: `${board.court} 1` }))
+      await user.click(court.getAllByRole('button', { name: (name) => name.endsWith(board.sideWon('', 1)) })[0])
+      await user.click(within(sheet()).getByRole('button', { name: board.score.other }))
+      return within(sheet()).getAllByRole('textbox')
+    }
     const type = async (a: string, b: string) => {
-      await user.click(court().getByRole('button', { name: board.enterScore }))
-      const boxes = court().getAllByRole('textbox')
+      const boxes = await open()
       await user.type(boxes[0], a)
       await user.type(boxes[1], b)
     }
     await type('11', '3')
-    await user.click(court().getByRole('button', { name: board.saveScore }))
+    await user.click(within(sheet()).getByRole('button', { name: board.saveScore }))
     await type('11', '7')
-    await user.click(screen.getByRole('button', { name: board.undo }))
-    expect(court().queryAllByRole('textbox')).toEqual([])
-    await user.click(court().getByRole('button', { name: board.enterScore }))
-    for (const box of court().getAllByRole('textbox')) expect(box).toHaveValue('')
+    await user.click(within(sheet()).getByRole('button', { name: board.score.close }))
+    await user.click(screen.getByRole('button', { name: session.menu }))
+    await user.click(within(screen.getByRole('dialog', { name: session.menu })).getByRole('button', { name: board.undo }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    const boxes = await open()
+    expect(boxes).toHaveLength(2)
+    for (const box of boxes) expect(box).toHaveValue('')
   })
 
   it('the TV window drops its banner when the organizer undoes the game it announced', () => {

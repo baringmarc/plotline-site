@@ -21,7 +21,9 @@ test('go live on the board: the link is published, axe is clean, and the phone w
   await page.getByLabel('Players', { exact: true }).fill('Ana\nBen\nCy\nDee')
   await page.getByRole('button', { name: 'Start the stack' }).click()
 
+  // The header's Go live opens the sheet, which has the button that asks for the check (T10.3a).
   await page.getByRole('button', { name: 'Go live', exact: true }).click()
+  await page.getByRole('dialog', { name: 'Live link' }).getByRole('button', { name: 'Go live', exact: true }).click()
   const link = page.getByLabel('Link for players', { exact: true })
   await expect(link).toHaveValue(/\/paddle-stack\/live\/[A-Za-z0-9_-]+$/)
   await expect(page.getByLabel('Live status')).toHaveText('Live')

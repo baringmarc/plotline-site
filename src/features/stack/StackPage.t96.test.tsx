@@ -278,13 +278,14 @@ describe('cancelling a match from the board; everyone keeps their place', () => 
 // ---------- playing it ----------
 
 describe('when its turn comes the match goes on court as picked', () => {
-  it('a match at the front: Skip on court 1 frees it, and the match plays there with its teams', async () => {
+  it('a match at the front: No score on court 1 frees it, and the match plays there with its teams', async () => {
     const user = userEvent.setup()
     let s = twelve()
     s = addMatch(s, team(s, ['Eli', 'Gus']), team(s, ['Fay', 'Hal']))
     renderWith(s)
     const court = screen.getByRole('region', { name: `${board.court} 1` })
-    await user.click(within(court).getByRole('button', { name: board.skipScore }))
+    await user.click(within(court).getByRole('button', { name: board.courtOptions(1) }))
+    await user.click(within(screen.getByRole('dialog', { name: board.courtMenu(1) })).getByRole('button', { name: board.score.none }))
     const after = saved()
     const g = after.games.find((x) => x.status === 'playing')!
     expect(nameList(after, g.teamA)).toEqual(['Eli', 'Gus'])

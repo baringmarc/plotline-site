@@ -17,6 +17,8 @@
 //   "Next up on Court N" banner; a storage event never calls `announce`;
 // - `fullscreenchange` (on `document`) with no `document.fullscreenElement`, after TV mode asked for full screen,
 //   closes in-page TV mode; unmounting while TV mode is open releases the wake lock.
+// T10.3a: `tv.open`, `tv.openWindow`, the voice checkbox and `voice.test` moved into the "Session menu" dialog
+// (`session.menu`); a score goes in through the score sheet, and Skip is "No score".
 // `./voice` is mocked, except `callOutText`, which stays real.
 import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -41,7 +43,7 @@ vi.mock('./voice', async (importOriginal) => {
   }
 })
 
-const { start, board, tv, voice, venueCta } = paddleStack
+const { start, board, session: menu, tv, voice, venueCta } = paddleStack
 const SIX = '1. Andrew\n2. Maria\n3. Juan\n4. Jose\n5. Ana\n6. Ben'
 const EIGHT = `${SIX}\n7. Carla\n8. Dino`
 
@@ -77,13 +79,25 @@ async function startStack(user: User, opts: { courts?: number; names?: string } 
 
 const court = (n: number) => screen.getByRole('region', { name: `${board.court} ${n}` })
 
+/** The two sides of the game on court `n` (team A first), each a button: "Andrew & Juan won, court 1". */
+const sides = (n: number) => within(court(n)).getAllByRole('button', { name: (name) => name.endsWith(board.sideWon('', n)) })
+const menuButton = () => screen.queryByRole('button', { name: menu.menu })
+
+/** Opens the session menu; Escape closes it. */
+async function openMenu(user: User) {
+  await user.click(menuButton()!)
+  return within(screen.getByRole('dialog', { name: menu.menu }))
+}
+const openTv = async (user: User) => user.click((await openMenu(user)).getByRole('button', { name: tv.open }))
+
 async function enterScore(user: User, n: number, a: number, b: number) {
-  const c = court(n)
-  await user.click(within(c).getByRole('button', { name: board.enterScore }))
-  const inputs = within(c).getAllByLabelText(re(board.scoreFor))
+  await user.click(sides(n)[b > a ? 1 : 0])
+  const sheet = within(screen.getByRole('dialog', { name: board.score.title(n) }))
+  await user.click(sheet.getByRole('button', { name: board.score.other }))
+  const inputs = sheet.getAllByLabelText(re(board.scoreFor))
   await user.type(inputs[0], String(a))
   await user.type(inputs[1], String(b))
-  await user.click(within(c).getByRole('button', { name: board.saveScore }))
+  await user.click(sheet.getByRole('button', { name: board.saveScore }))
 }
 
 /** The call-out for the game now playing on court `n`, read from the saved session. */
@@ -173,17 +187,18 @@ afterEach(() => {
 })
 
 describe('StackPage TV mode (T5.4)', () => {
-  it('a TV mode button on the board opens the TV board', async () => {
+  it('TV mode in the session menu opens the TV board', async () => {
     const user = userEvent.setup()
     renderPage()
-    expect(screen.queryByRole('button', { name: tv.open })).not.toBeInTheDocument()
+    expect(menuButton()).not.toBeInTheDocument()
     await startStack(user, { courts: 1 })
-    await user.click(screen.getByRole('button', { name: tv.open }))
+    await openTv(user)
     expect(screen.getByText(tv.footer)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: tv.exit })).toBeInTheDocument()
     expect(screen.getByRole('region', { name: `${tv.court} 1` })).toHaveTextContent('Andrew')
     // The organizer's controls are not on the TV.
-    expect(screen.queryByRole('button', { name: board.enterScore })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: board.courtOptions(1) })).not.toBeInTheDocument()
+    expect(menuButton()).not.toBeInTheDocument()
   })
 
   it('asks for full screen and the screen wake lock when TV mode opens', async () => {
@@ -193,7 +208,7 @@ describe('StackPage TV mode (T5.4)', () => {
     renderPage()
     await startStack(user)
     expect(requestWakeLock).not.toHaveBeenCalled()
-    await user.click(screen.getByRole('button', { name: tv.open }))
+    await openTv(user)
     expect(requestFullscreen).toHaveBeenCalledTimes(1)
     expect(requestWakeLock).toHaveBeenCalledTimes(1)
   })
@@ -203,7 +218,7 @@ describe('StackPage TV mode (T5.4)', () => {
     expect(root.requestFullscreen).toBeUndefined()
     renderPage()
     await startStack(user)
-    await user.click(screen.getByRole('button', { name: tv.open }))
+    await openTv(user)
     expect(screen.getByText(tv.footer)).toBeInTheDocument()
   })
 
@@ -212,7 +227,7 @@ describe('StackPage TV mode (T5.4)', () => {
     root.requestFullscreen = vi.fn(() => Promise.reject(new TypeError('Permissions check failed')))
     renderPage()
     await startStack(user)
-    await user.click(screen.getByRole('button', { name: tv.open }))
+    await openTv(user)
     await new Promise((r) => setTimeout(r, 0))
     expect(screen.getByText(tv.footer)).toBeInTheDocument()
   })
@@ -221,10 +236,10 @@ describe('StackPage TV mode (T5.4)', () => {
     const user = userEvent.setup()
     renderPage()
     await startStack(user)
-    await user.click(screen.getByRole('button', { name: tv.open }))
+    await openTv(user)
     await user.click(screen.getByRole('button', { name: tv.exit }))
     expect(screen.queryByText(tv.footer)).not.toBeInTheDocument()
-    expect(within(court(1)).getByRole('button', { name: board.enterScore })).toBeInTheDocument()
+    expect(sides(1)).toHaveLength(2)
     expect(mocks.release).toHaveBeenCalledTimes(1)
   })
 
@@ -232,10 +247,10 @@ describe('StackPage TV mode (T5.4)', () => {
     const user = userEvent.setup()
     renderPage()
     await startStack(user)
-    await user.click(screen.getByRole('button', { name: tv.open }))
+    await openTv(user)
     await user.keyboard('{Escape}')
     expect(screen.queryByText(tv.footer)).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: tv.open })).toBeInTheDocument()
+    expect(menuButton()).toBeInTheDocument()
   })
 })
 
@@ -244,6 +259,7 @@ describe('StackPage voice switch (T5.4 off switch, voice off by default)', () =>
     const user = userEvent.setup()
     renderPage()
     await startStack(user)
+    await openMenu(user)
     expect(voiceBox()).not.toBeChecked()
     expect(voiceBox()).toBeEnabled()
     await user.click(voiceBox())
@@ -259,6 +275,7 @@ describe('StackPage voice switch (T5.4 off switch, voice off by default)', () =>
     saveVoicePref(true)
     renderPage()
     await startStack(user)
+    await openMenu(user)
     expect(voiceBox()).toBeChecked()
   })
 
@@ -267,7 +284,7 @@ describe('StackPage voice switch (T5.4 off switch, voice off by default)', () =>
     renderPage()
     await startStack(user)
     vi.mocked(announce).mockClear()
-    await user.click(screen.getByRole('button', { name: voice.test }))
+    await user.click((await openMenu(user)).getByRole('button', { name: voice.test }))
     expect(announce).toHaveBeenCalledTimes(1)
     expect(announce).toHaveBeenCalledWith(callOutText(voice.sample.court, voice.sample.a, voice.sample.b))
   })
@@ -306,7 +323,8 @@ describe('StackPage call-outs (T5.4 a court is announced once when it fills)', (
     saveVoicePref(true)
     renderPage()
     await startStack(user, { courts: 1 })
-    await user.click(within(court(1)).getByRole('button', { name: board.skipScore }))
+    await user.click(within(court(1)).getByRole('button', { name: board.courtOptions(1) }))
+    await user.click(within(screen.getByRole('dialog', { name: board.courtMenu(1) })).getByRole('button', { name: board.score.none }))
     expect(announce).toHaveBeenCalledTimes(2)
     expect(announce).toHaveBeenLastCalledWith(expectedCallOut(1))
   })
@@ -325,7 +343,9 @@ describe('StackPage call-outs (T5.4 a court is announced once when it fills)', (
     renderPage()
     await startStack(user, { courts: 1 })
     expect(announce).toHaveBeenCalledTimes(1)
+    await openMenu(user)
     await user.click(voiceBox())
+    await user.keyboard('{Escape}')
     await enterScore(user, 1, 11, 9)
     expect(announce).toHaveBeenCalledTimes(1)
   })
@@ -334,7 +354,9 @@ describe('StackPage call-outs (T5.4 a court is announced once when it fills)', (
     const user = userEvent.setup()
     renderPage()
     await startStack(user, { courts: 1 })
+    await openMenu(user)
     await user.click(voiceBox())
+    await user.keyboard('{Escape}')
     expect(announce).not.toHaveBeenCalled()
     await enterScore(user, 1, 11, 9)
     expect(announce).toHaveBeenCalledTimes(1)
@@ -350,9 +372,11 @@ describe('StackPage without speechSynthesis (T5.4 missing speechSynthesis)', () 
     saveVoicePref(true)
     renderPage()
     await startStack(user, { courts: 1 })
+    await openMenu(user)
     expect(voiceBox()).toBeDisabled()
     expect(voiceBox()).not.toBeChecked()
     expect(screen.getByText(voice.unsupported)).toBeInTheDocument()
+    await user.keyboard('{Escape}')
     await enterScore(user, 1, 11, 3)
     expect(announce).not.toHaveBeenCalled()
   })
@@ -361,22 +385,24 @@ describe('StackPage without speechSynthesis (T5.4 missing speechSynthesis)', () 
     const user = userEvent.setup()
     renderPage()
     await startStack(user)
+    await openMenu(user)
+    expect(voiceBox()).toBeEnabled()
     expect(screen.queryByText(voice.unsupported)).not.toBeInTheDocument()
   })
 })
 
 describe('StackPage TV in a new window (T5.4, user 2026-11-12: the new-window button)', () => {
-  it('the organizer\'s board has a button that opens /paddle-stack?tv=1 in the named TV window', async () => {
+  it('the organizer\'s session menu has a button that opens /paddle-stack?tv=1 in the named TV window', async () => {
     const user = userEvent.setup()
     const open = vi.spyOn(window, 'open').mockReturnValue(null)
     renderPage()
-    expect(screen.queryByRole('button', { name: tv.openWindow })).not.toBeInTheDocument()
+    expect(menuButton()).not.toBeInTheDocument()
     await startStack(user, { courts: 1 })
-    await user.click(screen.getByRole('button', { name: tv.openWindow }))
+    await user.click((await openMenu(user)).getByRole('button', { name: tv.openWindow }))
     expect(open).toHaveBeenCalledTimes(1)
     expect(open).toHaveBeenCalledWith('/paddle-stack?tv=1', tv.windowName)
     // The organizer's window keeps its board.
-    expect(within(court(1)).getByRole('button', { name: board.enterScore })).toBeInTheDocument()
+    expect(sides(1)).toHaveLength(2)
     expect(screen.queryByText(tv.footer)).not.toBeInTheDocument()
   })
 
@@ -396,7 +422,8 @@ describe('StackPage ?tv=1 window (T5.4, user 2026-11-12: the ?tv=1 window shows 
     expect(screen.getByRole('region', { name: `${tv.court} 2` })).toHaveTextContent('Ana')
     expect(screen.getByRole('button', { name: tv.exit })).toBeInTheDocument()
     // None of the organizer's controls.
-    expect(screen.queryByRole('button', { name: board.enterScore })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: board.courtOptions(1) })).not.toBeInTheDocument()
+    expect(menuButton()).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: tv.open })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: tv.openWindow })).not.toBeInTheDocument()
     expect(screen.queryByRole('checkbox', { name: voice.label })).not.toBeInTheDocument()
@@ -422,7 +449,7 @@ describe('StackPage ?tv=1 window (T5.4, user 2026-11-12: the ?tv=1 window shows 
   it('without ?tv=1 a saved session opens on the organizer\'s board, not the TV board', () => {
     saveSession(1, TEN)
     renderPage('/paddle-stack')
-    expect(within(court(1)).getByRole('button', { name: board.enterScore })).toBeInTheDocument()
+    expect(sides(1)).toHaveLength(2)
     expect(screen.queryByText(tv.footer)).not.toBeInTheDocument()
   })
 })
@@ -442,7 +469,7 @@ describe('StackPage follows the other window (T5.4, user 2026-11-12: following a
     expect(document.body).not.toHaveTextContent(`${tv.nowOn} 2`)
     // Still the TV board, not the organizer's.
     expect(screen.getByText(tv.footer)).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: board.enterScore })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: board.courtOptions(1) })).not.toBeInTheDocument()
   })
 
   it('the organizer\'s board follows a change saved by another window', () => {
@@ -459,7 +486,7 @@ describe('StackPage follows the other window (T5.4, user 2026-11-12: following a
     const user = userEvent.setup()
     saveSession(1, TEN.slice(0, 6))
     renderPage()
-    await user.click(screen.getByRole('button', { name: tv.open }))
+    await openTv(user)
     otherWindowScores(1)
     fireStorage()
     expect(screen.getByText(tv.footer)).toBeInTheDocument()
@@ -529,7 +556,7 @@ describe('StackPage leaving full screen and leaving the page (T5.4 wake lock rel
     })
     renderPage()
     await startStack(user)
-    await user.click(screen.getByRole('button', { name: tv.open }))
+    await openTv(user)
     await tick()
     // Entering full screen does not close it.
     expect(screen.getByText(tv.footer)).toBeInTheDocument()
@@ -539,7 +566,7 @@ describe('StackPage leaving full screen and leaving the page (T5.4 wake lock rel
     })
     await tick()
     expect(screen.queryByText(tv.footer)).not.toBeInTheDocument()
-    expect(within(court(1)).getByRole('button', { name: board.enterScore })).toBeInTheDocument()
+    expect(sides(1)).toHaveLength(2)
     expect(mocks.release).toHaveBeenCalledTimes(1)
   })
 
@@ -548,7 +575,7 @@ describe('StackPage leaving full screen and leaving the page (T5.4 wake lock rel
     expect(root.requestFullscreen).toBeUndefined()
     renderPage()
     await startStack(user)
-    await user.click(screen.getByRole('button', { name: tv.open }))
+    await openTv(user)
     setFullscreenElement(null)
     act(() => {
       document.dispatchEvent(new Event('fullscreenchange'))
@@ -560,7 +587,7 @@ describe('StackPage leaving full screen and leaving the page (T5.4 wake lock rel
     const user = userEvent.setup()
     const { unmount } = renderPage()
     await startStack(user)
-    await user.click(screen.getByRole('button', { name: tv.open }))
+    await openTv(user)
     await tick()
     expect(mocks.release).not.toHaveBeenCalled()
     unmount()

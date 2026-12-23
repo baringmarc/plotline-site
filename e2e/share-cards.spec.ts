@@ -20,11 +20,8 @@ async function scoredBoard(page: Page, theme: (typeof themes)[number], names = N
   await page.getByRole('textbox', { name: 'Players' }).fill(names)
   await page.getByRole('button', { name: 'Start the stack' }).click()
   const court1 = page.getByRole('region', { name: 'Court 1' })
-  await court1.getByRole('button', { name: 'Enter score' }).click()
-  const boxes = court1.getByRole('textbox')
-  await boxes.nth(0).fill('11')
-  await boxes.nth(1).fill('7')
-  await court1.getByRole('button', { name: 'Save score' }).click()
+  await court1.getByRole('button', { name: / won, court 1$/ }).first().click()
+  await page.getByRole('dialog', { name: 'Court 1: who won?' }).getByRole('button', { name: 'Loser scored 7' }).click()
   await page.getByRole('button', { name: 'Share standings' }).waitFor()
 }
 
@@ -104,7 +101,7 @@ test('no network request while making and sharing a card, uploaded photo include
   await page.getByRole('button', { name: 'Share', exact: true }).click()
   expect((await download).suggestedFilename()).toMatch(/^paddle-stack-.+\.png$/)
 
-  await page.getByRole('button', { name: 'Close' }).click()
+  await page.getByRole('button', { name: 'Close', exact: true }).click()
   await page.getByRole('button', { name: 'Share standings' }).click()
   await previewReady(page)
 
@@ -145,7 +142,7 @@ for (const theme of themes) {
     await previewReady(page)
     await checkPage(page, testInfo, { name: `stack-card-arranged-${theme}`, cards: dialogCards })
 
-    await dialog.getByRole('button', { name: 'Close' }).click()
+    await dialog.getByRole('button', { name: 'Close', exact: true }).click()
     await page.getByRole('button', { name: /^Share card for / }).nth(1).click()
     await previewReady(page)
     await expect(dialog.getByRole('radio', { name: 'List' })).toBeChecked()

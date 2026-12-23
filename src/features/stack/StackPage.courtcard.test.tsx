@@ -7,12 +7,13 @@
 //     and works in both themes.
 //
 // Contract the tests rely on (the plan's names):
-// - `form.stack-score` on a board court card; each score input has an associated, visible `<label>` (not `.sr-only`)
-//   whose text holds that team's names ("Ana & Carla"); the input's accessible name stays
-//   `${board.scoreFor} ${team}`, team A first;
-// - the "vs" text (`paddleStack.board.vs` / `paddleStack.tv.vs`) is in an element with class `stack-vs`, between the
-//   two teams; the lines are drawn by CSS in `src/styles/global.css` (`.stack-vs` as a flex or grid row with
-//   `::before`/`::after` or child lines), not by dash characters in the DOM.
+// - since T10.3a the two boxes are in the score sheet (dialog `board.score.title(n)`) after `board.score.other`; each
+//   score input has an associated, visible `<label>` (not `.sr-only`) whose text holds that team's names
+//   ("Ana & Carla"); the input's accessible name stays `${board.scoreFor} ${team}`, team A first;
+// - on the TV and the player view the "vs" text (`paddleStack.tv.vs`, `board.vs`) is in an element with class
+//   `stack-vs`, between the two teams; the lines are drawn by CSS in `src/styles/global.css` (`.stack-vs` as a flex or
+//   grid row with `::before`/`::after` or child lines), not by dash characters in the DOM. Since T10.3a the board's
+//   court card is drawn as a court, a button per side, so it has the two teams but no "vs" row to check.
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
@@ -25,7 +26,7 @@ import { saveStack } from './storage'
 import { TvBoard } from './TvBoard'
 import type { Session } from './types'
 
-/** A team's names as one text, also when each name is its own Replace button (T9.5): the innermost element holding it. */
+/** A team's names as one text on the TV: the innermost element holding it. */
 const teamText = (text: string) => (_: string, el: Element | null) =>
   !!el && el.textContent === text && ![...el.children].some((c) => c.textContent === text)
 
@@ -84,12 +85,17 @@ function renderBoard(s: Session) {
 
 const court = (n: number) => screen.getByRole('region', { name: `${board.court} ${n}` })
 
+/** The two side buttons on court `n`, in page order; [] on a free court. */
+const sides = (n: number) => within(court(n)).queryAllByRole('button', { name: (name) => name.endsWith(board.sideWon('', n)) })
+
+/** Taps the first side, then Other score: the sheet with the two boxes (T10.3a). */
 async function openScore(n: number) {
   const user = userEvent.setup()
-  await user.click(within(court(n)).getByRole('button', { name: board.enterScore }))
-  const form = court(n).querySelector('form.stack-score')
-  expect(form, `form.stack-score on court ${n}`).not.toBeNull()
-  return form as HTMLFormElement
+  await user.click(sides(n)[0])
+  const sheet = () => screen.getByRole('dialog', { name: board.score.title(n) })
+  await user.click(within(sheet()).getByRole('button', { name: board.score.other }))
+  expect(sheet(), `the score sheet of court ${n}`).toBeInTheDocument()
+  return sheet()
 }
 
 /** The text of the visible `<label>`s tied to an input (by `for` or by wrapping), skipping `.sr-only` ones. */
@@ -116,7 +122,7 @@ describe('T8.2 (1): each score box shows which team it is for', () => {
     expect(second, 'second box’s label names only its own team').not.toContain(teamA)
   })
 
-  it('the labels are on screen inside the score form, not hidden from view', async () => {
+  it('the labels are on screen inside the score sheet, not hidden from view', async () => {
     const s = session()
     renderBoard(s)
     const form = await openScore(1)
@@ -124,7 +130,7 @@ describe('T8.2 (1): each score box shows which team it is for', () => {
       const labels = [...(input.labels ?? [])].filter((l) => !l.closest('.sr-only'))
       expect(labels.length, 'a visible label for each box').toBeGreaterThanOrEqual(1)
       for (const l of labels) {
-        expect(form.contains(l), 'label inside form.stack-score').toBe(true)
+        expect(form.contains(l), 'label inside the score sheet').toBe(true)
         expect(l).toBeVisible()
       }
     }
@@ -170,23 +176,26 @@ function expectVsBetween(teams: Element, vs: string, teamA: string, teamB: strin
   expect(teams.textContent ?? '', 'no drawn-line characters in the text').not.toMatch(/[—–―─━]|-{2,}|_{2,}/)
 }
 
-describe('T8.2 (2): "vs" between two lines on the court cards', () => {
-  it('board court card: "vs" (board.vs) is in .stack-vs between the two teams, lines not in the text', () => {
+describe('T8.2 (2): the two teams on the court cards, "vs" between two lines on the TV', () => {
+  it('board court card (T10.3a): team A’s side, then team B’s, with no drawn-line characters in the text', () => {
     const s = session(2)
     renderBoard(s)
     for (const n of [1, 2]) {
-      const teams = court(n).querySelector('.stack-teams')
-      expect(teams, `.stack-teams on court ${n}`).not.toBeNull()
       const [teamA, teamB] = teamsOn(s, n)
-      expectVsBetween(teams!, board.vs, teamA, teamB)
+      expect(sides(n), `sides on court ${n}`).toHaveLength(2)
+      expect(sides(n)[0]).toHaveAccessibleName(board.sideWon(teamA, n))
+      expect(sides(n)[1]).toHaveAccessibleName(board.sideWon(teamB, n))
+      // The court's lines are decorative: no dash or box-drawing characters reach screen readers.
+      expect(court(n).textContent ?? '', 'no drawn-line characters in the text').not.toMatch(/[—–―─━]|-{2,}|_{2,}/)
     }
   })
 
-  it('board court card keeps .stack-vs while the score form is open', async () => {
+  it('board court card keeps both teams while the score sheet is open', async () => {
     const s = session(1)
     renderBoard(s)
+    const [teamA, teamB] = teamsOn(s, 1)
     await openScore(1)
-    expect(court(1).querySelectorAll('.stack-teams .stack-vs')).toHaveLength(1)
+    for (const name of [...teamA.split(' & '), ...teamB.split(' & ')]) expect(court(1)).toHaveTextContent(name)
   })
 
   it('TV court card: "vs" (tv.vs) is in .stack-vs between the two teams, lines not in the text', () => {
@@ -201,11 +210,12 @@ describe('T8.2 (2): "vs" between two lines on the court cards', () => {
     }
   })
 
-  it('an empty court has no vs divider (board and TV)', () => {
+  it('an empty court has no sides on the board and no vs divider on the TV', () => {
     // 5 players on 2 courts: court 2 waits.
     const s = fillCourts(createSession({ format: 'fair', courts: 2, names: NAMES.slice(0, 5) }))
     const { unmount } = renderBoard(s)
-    expect(court(2).querySelector('.stack-vs')).toBeNull()
+    expect(sides(1)).toHaveLength(2)
+    expect(sides(2)).toHaveLength(0)
     unmount()
     render(<TvBoard session={s} nowOn={null} onExit={vi.fn()} />)
     expect(screen.getByRole('region', { name: `${tv.court} 2` }).querySelector('.stack-vs')).toBeNull()

@@ -2,10 +2,11 @@
 // SPEC §6 2026-11-18 T8.6 row: a streak is shown from 2 wins in a row as the same side).
 //
 // Structure the tests rely on (the plan's names):
-// - each board court card (`section.stack-court`, region `${board.court} ${n}`) has class `tone-${courtTone(n)}`;
-// - `.stack-court-streak` with `tv.streak(n)` beside a side whose streak is 2 or more;
+// - each board court card (region `${board.court} ${n}`) has class `tone-${courtTone(n)}`;
+// - a side whose streak is 2 or more says `tv.streak(n)`: since T10.3a a side is a button (`board.sideWon(team, n)`)
+//   and the streak is its description (`aria-describedby`);
 // - the colour tokens `--court-1` … `--court-6` in `src/styles/global.css`, used by the `.tone-1` … `.tone-6` classes.
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { paddleStack } from '../../config/site'
@@ -85,13 +86,13 @@ function renderBoard(s: Session) {
 }
 
 const court = (n: number) => screen.getByRole('region', { name: `${board.court} ${n}` })
-const text = (el: Element | null) => (el?.textContent ?? '').replace(/\s+/g, ' ').trim()
+const side = (n: number, team: string) => within(court(n)).getByRole('button', { name: board.sideWon(team, n) })
 
 describe('T8.6 board: a colour per court', () => {
   it('each court card has its tone class', () => {
     renderBoard(streakSession())
-    expect(court(1)).toHaveClass('stack-court', `tone-${courtTone(1)}`)
-    expect(court(2)).toHaveClass('stack-court', `tone-${courtTone(2)}`)
+    expect(court(1)).toHaveClass(`tone-${courtTone(1)}`)
+    expect(court(2)).toHaveClass(`tone-${courtTone(2)}`)
     expect(court(1)).toHaveClass('tone-1')
     expect(court(2)).toHaveClass('tone-2')
   })
@@ -109,22 +110,21 @@ describe('T8.6 board: a colour per court', () => {
 describe('T8.6 board: win streaks', () => {
   it('shows tv.streak(2) on the court whose side won twice in a row', () => {
     renderBoard(streakSession())
-    const chips = court(1).querySelectorAll('.stack-court-streak')
-    expect(chips).toHaveLength(1)
-    expect(text(chips[0])).toBe(tv.streak(2))
+    expect(side(1, 'Ana & Ben')).toHaveAccessibleDescription(tv.streak(2))
+    expect(side(1, 'Carla & Dino')).not.toHaveAccessibleDescription()
   })
 
-  it('no chip for a side with a single win', () => {
+  it('no streak for a side with a single win', () => {
     renderBoard(streakSession())
-    expect(court(2).querySelector('.stack-court-streak')).toBeNull()
-    expect(document.querySelectorAll('.stack-court-streak')).toHaveLength(1)
+    expect(side(2, 'Gina & Hugo')).not.toHaveAccessibleDescription()
+    expect(screen.getAllByText(tv.streak(2))).toHaveLength(1)
   })
 
-  it('no chip after the side loses', () => {
+  it('no streak after the side loses', () => {
     const s = streakSession()
     s.games = [...s.games.slice(0, 3), scored('g3b', 1, ['a', 'b'], ['c', 'd'], 5, 11), ...s.games.slice(3)]
     renderBoard(s)
-    expect(document.querySelector('.stack-court-streak')).toBeNull()
+    expect(side(1, 'Ana & Ben')).not.toHaveAccessibleDescription()
   })
 })
 

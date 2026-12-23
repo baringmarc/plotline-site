@@ -622,7 +622,7 @@ form.formcard > .btn { align-self: flex-start; }
 .paddle-stack { max-width: 1040px; display: flex; flex-direction: column; gap: 24px; }
 /* Paddle Stack's own display face (T8.2, the user's pick): loaded by features/stack/fonts.ts on this page only.
    Keep this list the same as STACK_DISPLAY there. Body text stays DM Sans; the rest of the site keeps Fraunces. */
-.paddle-stack { --stack-display: 'Bricolage Grotesque', 'DM Sans', -apple-system, 'Segoe UI', Roboto, sans-serif; }
+.paddle-stack, .stack-sheet { --stack-display: 'Bricolage Grotesque', 'DM Sans', -apple-system, 'Segoe UI', Roboto, sans-serif; }
 .paddle-stack h1, .paddle-stack h2, .paddle-stack h3 { font-family: var(--stack-display); font-weight: 800; letter-spacing: -0.01em; }
 .paddle-stack .stack-teams, .paddle-stack .stack-line li span, .paddle-stack .stack-table td:nth-child(2),
 .paddle-stack .stack-tv-teams, .paddle-stack .stack-tv-banner, .paddle-stack .stack-tv-next li { font-family: var(--stack-display); }
@@ -662,7 +662,6 @@ form.formcard > .btn { align-self: flex-start; }
 .stack-start .hint { margin: 0; }
 .stack-start > .btn { align-self: flex-start; margin-top: 6px; }
 
-.paddle-stack h2.stack-title { font-size: clamp(24px, 4vw, 32px); margin: 8px 0 14px; overflow-wrap: anywhere; }
 .stack-courts { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); }
 .paddle-stack .stack-court { background: var(--surface); border: 1.5px solid var(--line); border-radius: var(--radius); padding: 18px; display: flex; flex-direction: column; gap: 12px; }
 .stack-court.empty { background: transparent; border-style: dashed; }
@@ -685,15 +684,6 @@ form.formcard > .btn { align-self: flex-start; }
   background: var(--tone, var(--sage)); color: var(--brown); padding: 2px 10px; border-radius: 999px;
 }
 .stack-court .hint { margin: 0; }
-/* T9.4: + Court and − Court under the courts, with the hint for a disabled button. */
-.stack-court-count { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 14px; }
-.stack-court-count .hint { margin: 0; flex-basis: 100%; }
-/* T9.5: each name on a court card opens Replace; it reads as the name, with a dotted underline as the tap cue. */
-.stack-replace-name {
-  font: inherit; color: inherit; background: none; border: 0; padding: 2px 0; margin: 0; cursor: pointer; text-align: left;
-  text-decoration: underline dotted; text-decoration-thickness: 1.5px; text-underline-offset: 4px; overflow-wrap: anywhere;
-}
-.stack-replace-name:hover { text-decoration-style: solid; }
 .stack-replace-backdrop {
   position: fixed; inset: 0; z-index: 60; background: rgba(20, 14, 12, 0.6);
   display: flex; align-items: center; justify-content: center; padding: 16px;
@@ -708,27 +698,12 @@ form.formcard > .btn { align-self: flex-start; }
 .stack-replace-where { margin: 8px 0 0; font-weight: 700; }
 .stack-replace-dialog .hint { margin: 0; }
 .stack-replace-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
-.stack-replace-actions .btn { padding: 10px 18px; font-size: 15px; }
-/* T9.4: a closing court's note and Keep court. */
-.stack-court-closing { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.stack-replace-actions .btn { min-height: 44px; padding: 10px 18px; font-size: 15px; }
 .stack-teams { margin: 0; display: flex; flex-direction: column; gap: 4px; font-weight: 700; font-size: 18px; overflow-wrap: anywhere; }
 .stack-teams small { font-weight: 500; color: var(--text-soft); font-size: 14px; }
-.stack-court-actions, .stack-actions, .stack-confirm { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
-.stack-court .btn, .stack-actions .btn { padding: 10px 18px; font-size: 15px; }
-.stack-score { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-.stack-score input { width: 72px; text-align: center; }
-/* T8.2: each score box under its team's names; A on the left, B on the right. */
-.stack-score-teams { flex-basis: 100%; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 10px; align-items: end; }
-.stack-score-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.stack-score-field span { font-weight: 700; font-size: 14px; color: var(--text-soft); overflow-wrap: anywhere; }
-.stack-score-field input { width: 100%; max-width: 120px; }
-.stack-score-teams > .stack-score-field:last-child { align-items: flex-end; text-align: right; }
-.stack-score-dash { padding-bottom: 10px; color: var(--text-soft); }
 /* T8.2: "vs" centred between two lines across the court card (board and TV). */
 .paddle-stack .stack-vs { display: flex; align-items: center; gap: 0.75em; color: var(--text-soft); text-transform: lowercase; }
 .stack-vs::before, .stack-vs::after { content: ''; flex: 1; border-top: 1.5px solid var(--line); }
-.stack-score .err { flex-basis: 100%; margin: 0; }
-.stack-confirm p { flex-basis: 100%; margin: 0; font-weight: 700; }
 
 .stack-line ol, .stack-out ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .stack-line li, .stack-out li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 12px; background: var(--surface); border-radius: 12px; counter-increment: line; }
@@ -767,8 +742,6 @@ form.formcard > .btn { align-self: flex-start; }
 .chipbtn { font: inherit; font-size: 14px; font-weight: 700; min-height: 40px; padding: 8px 14px; border-radius: 999px; border: 1.5px solid var(--line); background: transparent; color: var(--text); cursor: pointer; }
 .chipbtn:hover { border-color: var(--text); }
 .chipbtn:disabled { opacity: 0.5; cursor: default; border-color: var(--line); }
-/* T10.2: Undo, above the courts until T10.3a gives it its place. */
-.stack-undo { display: flex; margin: 0 0 14px; }
 .stack-add { margin-top: 14px; display: flex; flex-direction: column; gap: 6px; max-width: 480px; }
 .stack-add div { display: flex; gap: 8px; }
 .stack-add .btn { padding: 10px 18px; }
@@ -795,10 +768,7 @@ form.formcard > .btn { align-self: flex-start; }
 .stack-guide h3 { font-size: 17px; margin: 0 0 6px; }
 .stack-guide p { margin: 0; color: var(--text-soft); max-width: 62ch; }
 
-/* Paddle Stack tools above the board, and the TV board: a full-screen overlay sized for a screen across the court. */
-.stack-tools { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; }
-.stack-tools .check { align-items: center; font-size: 15px; }
-.stack-tools .hint { flex-basis: 100%; margin: -4px 0 0; }
+/* The TV board: a full-screen overlay sized for a screen across the court. */
 .stack-live { display: grid; gap: 10px; justify-items: start; margin: 0 0 18px; }
 .stack-live .hint { margin: 0; }
 .stack-live-link { display: grid; gap: 4px; width: 100%; max-width: 520px; }
@@ -821,7 +791,6 @@ form.formcard > .btn { align-self: flex-start; }
 .stack-viewer .stack-ended { align-items: stretch; }
 .stack-ask { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 0 0 18px; }
 .stack-ask p { flex-basis: 100%; margin: 0; }
-.stack-tools .btn { padding: 10px 18px; font-size: 15px; }
 /* TV board, design A "Court bands" (T8.6, the user's pick): logo and title on top, a coloured band per court,
    Up next in a dark band along the bottom. Court tones carry brown text in both themes (AA: 6:1 or more). */
 .stack-tv {
@@ -979,3 +948,159 @@ form.formcard > .btn { align-self: flex-start; }
   .stack-card-dialog h2, .stack-card-dialog .err, .stack-card-inapp, .stack-card-actions { grid-column: 1 / -1; }
   .stack-card-preview { --ph: min(72vh, 760px); }
 }
+
+/* The running session (T10.3a): its own header, courts drawn as courts, and sheets. New classes start with "sb-". */
+.paddle-stack.sb-page { padding: 12px 16px 96px; gap: 12px; }
+.sb-header { display: flex; align-items: center; gap: 10px; }
+.sb-logo { width: 36px; height: 36px; flex: none; display: block; }
+.sb-heading { flex: 1; min-width: 0; }
+.paddle-stack .sb-heading h1 { font-size: 19px; line-height: 1.15; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.sb-heading p { margin: 0; font-size: 13px; line-height: 1.4; color: var(--text-soft); }
+.sb-heading h1:focus, .sb-court h2:focus, .sb-sheet:focus, .sb-message:focus { outline: none; }
+.sb-icon { flex: none; display: block; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.sb-icon-btn { flex: none; width: 44px; height: 44px; display: grid; place-items: center; border: 0; border-radius: 14px; background: transparent; color: inherit; cursor: pointer; }
+.sb-live-btn, .sb-menu-btn, .sb-soft-btn { background: var(--surface); color: var(--text); }
+.sb-live-btn { flex: none; display: flex; align-items: center; gap: 7px; min-height: 44px; padding: 0 14px; border: 0; border-radius: 14px; font: 700 14px var(--sans); cursor: pointer; }
+.sb-live-btn:not(.off)::before { content: ''; width: 9px; height: 9px; border-radius: 50%; background: var(--ok); }
+.sb-live-btn.reconnecting::before { background: var(--highlight); }
+.sb-live-btn.stopped::before { background: var(--err); }
+.sb-soft-btn { min-height: 44px; padding: 0 14px; border: 0; border-radius: 14px; font: 700 14px var(--sans); cursor: pointer; }
+.sb-soft-btn:disabled, .sb-menu-item button:disabled { opacity: 0.55; cursor: default; }
+.sb-page :is(button, input):focus-visible, .sb-sheet :is(button, input):focus-visible { outline: 3px solid var(--highlight); outline-offset: 2px; }
+.sb-page .stack-handoff-venue { margin: 0; }
+.sb-tip { margin: 0; font-size: 14px; color: var(--text-soft); }
+
+.sb-courts { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); }
+.sb-court { border-radius: 20px; overflow: hidden; background: var(--tone); color: var(--brown); display: flex; flex-direction: column; }
+.sb-court-head { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 4px 0 16px; }
+.paddle-stack .sb-court-head h2 { flex: 1; margin: 0; font-size: 17px; }
+.sb-court-time { font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.sb-court-time:last-child { padding-right: 12px; }
+.sb-court-closing { font-size: 13px; font-weight: 700; padding: 2px 10px; border-radius: 999px; background: var(--brown); color: var(--cream); }
+.sb-pitch { position: relative; flex: 1; min-height: 146px; display: grid; border-top: 2px solid var(--warm-white); }
+.sb-lines { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; stroke: var(--warm-white); stroke-width: 2; }
+.sb-lines rect { fill: var(--warm-white); fill-opacity: 0.34; stroke: none; }
+.sb-lines path { vector-effect: non-scaling-stroke; }
+.sb-lines .sb-net { stroke: var(--brown); stroke-width: 3; stroke-dasharray: 3 3; }
+.sb-sides { position: relative; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.paddle-stack .sb-side {
+  position: relative; display: grid; grid-template-rows: repeat(2, minmax(0, 1fr)); min-width: 0; margin: 0; padding: 0 32% 0 0; border: 0; background: transparent;
+  color: inherit; font-family: var(--stack-display); font-weight: 800; line-height: 1.05; cursor: pointer; -webkit-tap-highlight-color: transparent;
+}
+.sb-side + .sb-side { padding: 0 0 0 32%; }
+.sb-sides.singles .sb-side { grid-template-rows: minmax(0, 1fr); }
+.sb-side:hover { background: rgba(255, 252, 247, 0.22); }
+.sb-side:active { background: rgba(255, 252, 247, 0.4); }
+.sb-page .sb-side:focus-visible { outline: 3px solid var(--brown); outline-offset: -5px; border-radius: 16px; }
+.sb-name { display: grid; place-items: center; min-width: 0; padding: 4px 6px; text-align: center; font-size: 18px; }
+.sb-name > span { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
+.sb-name.m { font-size: 16px; }
+.sb-name.s { font-size: 14px; }
+.sb-name.xs { font-size: 12.5px; }
+.sb-streaks { display: grid; grid-template-columns: 1fr 1fr; padding: 6px 12px 8px; border-top: 2px solid var(--warm-white); font-size: 13px; font-weight: 700; }
+.sb-streaks > :last-child { text-align: right; }
+.sb-court.free { background: var(--panel); color: var(--text); }
+.sb-court.free .sb-lines { opacity: 0.45; }
+.sb-court.free .sb-net { stroke: var(--text); }
+.sb-court-waiting { position: relative; align-self: center; justify-self: center; margin: 0; padding: 6px 14px; border-radius: 999px; background: var(--surface); font-weight: 700; font-size: 15px; text-align: center; }
+@media (min-width: 820px) {
+  .sb-pitch { min-height: 190px; }
+  .sb-name { font-size: 21px; }
+  .sb-name.m { font-size: 18px; }
+  .sb-name.s { font-size: 16px; }
+  .sb-name.xs { font-size: 14px; }
+}
+
+.paddle-stack .sb-next { border-radius: 20px; background: var(--band); color: var(--on-band); padding: 14px 16px 16px; }
+.sb-next-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.paddle-stack .sb-next h2 { margin: 0; font-size: 17px; }
+.sb-next-head span, .sb-next p, .sb-next-teams > span { font-size: 14px; color: var(--on-band-soft); }
+.sb-next p { margin: 10px 0 0; }
+.sb-next-teams { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 8px; align-items: center; margin-top: 12px; }
+.sb-next-teams > div, .sb-next-front { display: flex; gap: 8px; justify-content: center; }
+.sb-next-front { margin-top: 12px; justify-content: space-around; }
+.paddle-stack .sb-next-player { flex: 0 1 96px; min-width: 0; display: grid; justify-items: center; align-content: start; gap: 5px; text-align: center; font: 700 14px/1.1 var(--stack-display); overflow-wrap: anywhere; }
+.sb-next-player > span { min-width: 0; max-width: 100%; }
+.sb-paddle { flex: none; display: block; }
+.sb-paddle-grip { fill: var(--warm-white); }
+.sb-paddle-face { fill: var(--warm-white); stroke: var(--warm-white); stroke-width: 2; }
+.sb-paddle.a .sb-paddle-face { fill: var(--sage); }
+.sb-paddle.b .sb-paddle-face { fill: var(--rose); }
+:is(.paddle-stack, .stack-sheet) .sb-paddle text { font: 800 18px var(--stack-display); fill: var(--brown); }
+.sb-courts-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
+.sb-courts-row > span { flex: 1; font-size: 14px; color: var(--text-soft); }
+.sb-courts-row .hint { margin: 0; flex-basis: 100%; }
+
+.sb-message {
+  position: fixed; z-index: 50; left: 16px; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); max-width: 560px; margin: 0 auto;
+  min-height: 52px; box-sizing: border-box; display: flex; align-items: center; gap: 10px; padding: 4px 6px 4px 16px; border-radius: 16px;
+  background: var(--brown); color: var(--cream); border: 1px solid var(--brown-soft); box-shadow: 0 10px 24px rgba(30, 20, 16, 0.28); font-size: 15px;
+}
+.sb-message.empty { min-height: 0; padding: 0; border: 0; box-shadow: none; background: none; }
+.sb-message > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.sb-message button { flex: none; display: flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 14px; border: 0; background: transparent; color: inherit; font: 700 15px var(--sans); cursor: pointer; }
+.sb-page .sb-message button:focus-visible { outline-color: var(--rose); outline-offset: -3px; }
+
+/* Sheets: from the bottom on a phone, a card in the middle from 640 px. On the body, outside .paddle-stack, so .stack-sheet carries the display face. */
+.sb-backdrop { position: fixed; inset: 0; z-index: 60; background: rgba(20, 14, 12, 0.55); display: flex; align-items: flex-end; justify-content: center; }
+.sb-sheet {
+  width: 100%; max-width: 560px; max-height: 100dvh; box-sizing: border-box; overflow-y: auto; overscroll-behavior: contain;
+  background: var(--bg-alt); color: var(--text); border-radius: 26px 26px 0 0; padding: 18px 16px calc(20px + env(safe-area-inset-bottom, 0px));
+  display: flex; flex-direction: column; gap: 14px; animation: sb-rise 0.18s ease-out;
+}
+@keyframes sb-rise { from { transform: translateY(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .sb-sheet { animation: none; } }
+@media (min-width: 640px) {
+  .sb-backdrop { align-items: center; padding: 16px; }
+  .sb-sheet { max-width: 440px; max-height: calc(100dvh - 32px); border-radius: 26px; padding: 20px; box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3); }
+}
+.sb-sheet-head { display: flex; align-items: center; gap: 12px; }
+.stack-sheet .sb-sheet-head h2 { flex: 1; min-width: 0; margin: 0; font: 800 20px/1.2 var(--stack-display); letter-spacing: -0.01em; overflow-wrap: anywhere; }
+.sb-sheet-head .sb-icon-btn { margin: -8px -6px -8px 0; }
+.sb-score-sides { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.sb-score-side { position: relative; display: grid; min-width: 0; }
+.stack-sheet .sb-score-side button {
+  min-height: 92px; min-width: 0; display: grid; align-content: center; padding: 10px 62px 10px 14px; text-align: left; overflow-wrap: anywhere;
+  border: 2px solid var(--line); border-radius: 18px; background: transparent; color: var(--text); font: 800 16px/1.15 var(--stack-display); cursor: pointer;
+}
+.stack-sheet .sb-score-side button[aria-pressed='true'] { background: var(--sage); border-color: var(--sage); color: var(--brown); }
+.stack-sheet .sb-score-points { position: absolute; right: 16px; top: 50%; transform: translateY(-50%); font: 800 38px/1 var(--stack-display); pointer-events: none; }
+.stack-sheet .sb-score-side button[aria-pressed='true'] + .sb-score-points { color: var(--brown); }
+.sb-score-target { display: flex; align-items: center; gap: 8px; }
+.sb-score-target > span { flex: 1; font-size: 15px; font-weight: 700; }
+.sb-target { width: 54px; min-height: 44px; border: 1.5px solid var(--line); border-radius: 14px; background: transparent; color: var(--text); font: 700 16px var(--sans); cursor: pointer; }
+.sb-target[aria-pressed='true'] { border-color: var(--text); box-shadow: inset 0 0 0 1px var(--text); }
+.sb-score-pad { display: grid; gap: 8px; }
+.sb-score-pad > span { font-size: 15px; font-weight: 700; }
+.sb-score-pad > div { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+.stack-sheet .sb-key { min-height: 54px; border: 0; border-radius: 16px; background: var(--panel); color: var(--text); font: 800 22px var(--stack-display); cursor: pointer; }
+.sb-key:hover { background: var(--sage); color: var(--brown); }
+.sb-score-more { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.sb-outline-btn { min-height: 48px; padding: 8px 14px; border: 1.5px solid var(--line); border-radius: 14px; background: transparent; color: var(--text); font: 700 15px var(--sans); cursor: pointer; overflow-wrap: anywhere; }
+.sb-outline-btn:hover { border-color: var(--text); }
+.sb-text-btn { align-self: center; min-height: 44px; padding: 0 14px; border: 0; background: transparent; color: var(--highlight); font: 700 15px var(--sans); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.sb-other, .sb-who, .sb-confirm { display: grid; gap: 12px; }
+.sb-who p { margin: 0; font-weight: 700; }
+.sb-other-boxes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: end; }
+.sb-other-field { display: grid; gap: 6px; min-width: 0; font-weight: 700; font-size: 15px; overflow-wrap: anywhere; }
+.sb-other-field input { text-align: center; font-size: 22px; font-weight: 700; }
+.sb-other .err { margin: 0; }
+.sb-other-actions, .sb-confirm { display: flex; flex-wrap: wrap; gap: 8px; }
+.sb-menu { display: grid; }
+.sb-menu-item { display: grid; border-top: 1px solid var(--line); }
+.sb-menu-item > * { grid-area: 1 / 1; }
+.sb-menu-item button {
+  min-height: 58px; display: flex; align-items: center; gap: 14px; padding: 8px 4px; text-align: left;
+  border: 0; background: transparent; color: var(--text); font: 400 16px/1.35 var(--sans); cursor: pointer;
+}
+.sb-menu-item button:not(:only-child) b { align-self: flex-start; }
+.sb-menu-item button:disabled { cursor: default; }
+.sb-menu-item small { padding: 30px 4px 8px 40px; font-size: 14px; line-height: 1.35; color: var(--text-soft); pointer-events: none; }
+.sb-menu-item.warn button { color: var(--highlight); }
+.sb-menu-item button:not(:disabled):hover b { text-decoration: underline; text-underline-offset: 3px; }
+.sb-menu-voice { display: grid; grid-template-columns: 22px 1fr auto; gap: 4px 14px; align-items: center; padding: 8px 4px; border-top: 1px solid var(--line); }
+.sb-menu-voice .check { align-items: center; min-height: 44px; font-size: 16px; }
+.sb-menu-voice .check input { margin: 0; }
+.sb-sheet .chipbtn { min-height: 44px; }
+.sb-menu-voice .hint { grid-column: 2 / -1; margin: -4px 0 0; }
+.sb-sheet .stack-live { margin: 0; padding: 0; }

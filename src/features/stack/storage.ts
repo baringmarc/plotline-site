@@ -4,6 +4,7 @@
  * returns false so the page can say so.
  */
 import { deserialize, serialize } from './engine'
+import { isScoreTarget, type ScoreTarget } from './score'
 import type { Session } from './types'
 
 export const STACK_STORAGE_KEY = 'plotline.paddle-stack'
@@ -11,6 +12,8 @@ export const STACK_STORAGE_KEY = 'plotline.paddle-stack'
 export interface StackState {
   session: Session
   ended: boolean
+  /** What the score sheet plays to (T10.3a): next to the session, not in it, so it's no undo step and isn't published. Absent means 11. */
+  target?: ScoreTarget
 }
 
 export function loadStack(): StackState | null {
@@ -19,10 +22,10 @@ export function loadStack(): StackState | null {
     if (!raw) return null
     const data: unknown = JSON.parse(raw)
     if (typeof data !== 'object' || data === null) return null
-    const { ended, session } = data as Record<string, unknown>
+    const { ended, session, target } = data as Record<string, unknown>
     if (typeof ended !== 'boolean' || typeof session !== 'string') return null
     const restored = deserialize(session)
-    return restored ? { session: restored, ended } : null
+    return restored ? { session: restored, ended, ...(isScoreTarget(target) ? { target } : {}) } : null
   } catch {
     return null
   }
@@ -30,7 +33,7 @@ export function loadStack(): StackState | null {
 
 export function saveStack(state: StackState): boolean {
   try {
-    localStorage.setItem(STACK_STORAGE_KEY, JSON.stringify({ ended: state.ended, session: serialize(state.session) }))
+    localStorage.setItem(STACK_STORAGE_KEY, JSON.stringify({ ended: state.ended, session: serialize(state.session), target: state.target }))
     return true
   } catch {
     return false

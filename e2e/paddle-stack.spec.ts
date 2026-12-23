@@ -3,6 +3,7 @@
 // T8.5 the full start screen (name chips with levels, the format grid: one column below 820 px, two from 820);
 // T8.6 the TV's logo, court bands with a last result, and who's on a break; T8.9 pairs locked among the name chips
 // and a mixed doubles board (solos and locked pairs, Pair with… and Unlock).
+import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
 import { checkPage, setTheme, stubNetwork, watch } from './helpers.ts'
 import { themes, tvViewport } from './matrix.ts'
@@ -10,7 +11,7 @@ import { themes, tvViewport } from './matrix.ts'
 const NAMES = ['Ana', 'Ben', 'Carla', 'Dante', 'Ella', 'Felix', 'Gia', 'Hugo', 'Ines', 'Jun'].join('\n')
 
 const startCards = '.formcard.stack-start, .stack-guide-grid > *, .stack-faq'
-const boardCards = '.stack-title, .stack-courts > *, .stack-line, .stack-standings, .stack-actions'
+const boardCards = '.sb-header, .sb-courts > *, .sb-next, .sb-courts-row, .stack-line, .stack-standings'
 const tvCards = '.stack-tv-logo, .stack-tv-title, .stack-tv-banner, .stack-tv-courts > *, .stack-tv-bottom'
 const tvJoinCards = '.stack-tv-logo, .stack-tv-title, .stack-tv-courts > *, .stack-tv-bottom-main, .stack-tv-qr'
 const TITLE = 'Sunday Open Play (ALL LEVELS)'
@@ -28,7 +29,56 @@ async function startStack(page: Page, opts: { singles?: boolean; title?: string;
   if (opts.winnerOnly) await page.getByRole('radio', { name: 'Winner only' }).check()
   await page.getByRole('textbox', { name: 'Players' }).fill(NAMES)
   await page.getByRole('button', { name: 'Start the stack' }).click()
-  await page.getByRole('button', { name: 'TV mode' }).waitFor()
+  await page.getByRole('button', { name: 'Session menu' }).waitFor()
+}
+
+/** Picks an item from the session menu (T10.3a). */
+async function menu(page: Page, item: string) {
+  await page.getByRole('button', { name: 'Session menu' }).click()
+  await page.getByRole('dialog', { name: 'Session menu' }).getByRole('button', { name: item, exact: true }).click()
+}
+
+/** Picks an item from a court's menu (T10.3a). */
+async function courtMenu(page: Page, court: number, item: string) {
+  await page.getByRole('button', { name: `Court ${court} options` }).click()
+  await page.getByRole('dialog', { name: `Court ${court}` }).getByRole('button', { name: item, exact: true }).click()
+}
+
+/** Scores a court in two taps: the first side won, and the loser's points. */
+async function twoTaps(page: Page, court: number, loser: number) {
+  await page.getByRole('region', { name: `Court ${court}` }).getByRole('button', { name: / won, court / }).first().click()
+  await page.getByRole('dialog', { name: `Court ${court}: who won?` }).getByRole('button', { name: `Loser scored ${loser}`, exact: true }).click()
+}
+
+/** No accessibility violations, and every control in `scope` at least 44 px both ways (T10.3a). */
+async function checkControls(page: Page, scope: string) {
+  // The sheet's rise animation would be measured half way.
+  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => {}))))
+  const axe = await new AxeBuilder({ page }).include(scope).analyze()
+  expect(axe.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(', ')}`)).toEqual([])
+  const small = await page.locator(`${scope} button`).evaluateAll((els) =>
+    els
+      .map((el) => ({ r: el.getBoundingClientRect(), name: el.getAttribute('aria-label') ?? el.textContent }))
+      .filter(({ r }) => r.width > 0 && (r.width < 43.5 || r.height < 43.5))
+      .map(({ r, name }) => `${name} ${Math.round(r.width)}×${Math.round(r.height)}`),
+  )
+  expect(small).toEqual([])
+}
+
+/** Every name is inside its court, and no name is cut or runs over another. */
+async function checkNames(page: Page) {
+  const bad = await page.locator('.sb-court').evaluateAll((courts) =>
+    courts.flatMap((court) => {
+      const pitch = court.querySelector('.sb-pitch')!.getBoundingClientRect()
+      const names = [...court.querySelectorAll('.sb-name > span')].map((el) => ({ text: el.textContent, r: el.getBoundingClientRect() }))
+      const out = names.filter(({ r }) => r.left < pitch.left || r.right > pitch.right || r.top < pitch.top || r.bottom > pitch.bottom)
+      const over = names.filter(({ r }, i) =>
+        names.some(({ r: q }, j) => j > i && Math.min(r.right, q.right) - Math.max(r.left, q.left) > 1 && Math.min(r.bottom, q.bottom) - Math.max(r.top, q.top) > 1),
+      )
+      return [...out, ...over].map((n) => n.text)
+    }),
+  )
+  expect(bad).toEqual([])
 }
 
 const isTvProject = (projectName: string) => projectName.endsWith(`-${tvViewport}`)
@@ -63,9 +113,9 @@ for (const theme of themes) {
       await page.getByRole('textbox', { name: 'Players' }).fill(NAMES)
       await page.getByRole('combobox', { name: 'Pair Ana with…' }).selectOption('Ben')
       await page.getByRole('button', { name: 'Start the stack' }).click()
-      await page.getByRole('button', { name: 'TV mode' }).waitFor()
+      await page.getByRole('button', { name: 'Session menu' }).waitFor()
       // Ana & Ben play the next two solos on court 1; court 2 takes the next four solos.
-      await expect(page.getByRole('region', { name: 'Court 1' })).toContainText('Ana & Ben')
+      await expect(page.getByRole('region', { name: 'Court 1' }).getByRole('button', { name: 'Ana & Ben won, court 1' })).toBeVisible()
       const upNext = page.getByRole('region', { name: 'Up next' })
       // Lock two waiting players on the board; the pair stands at the further-back partner's spot.
       await upNext.getByRole('combobox', { name: 'Pair Ines with…' }).selectOption({ label: 'Jun' })
@@ -80,13 +130,25 @@ for (const theme of themes) {
     test('started board', async ({ page }, testInfo) => {
       await open(page, theme)
       await startStack(page)
+      // The site's own header and footer step aside, and court 1 starts near the top (T10.3a).
+      await expect(page.locator('header.nav, .foot, .stack-guide')).toHaveCount(0)
+      await expect(page.getByRole('region', { name: 'Court 1' }).getByText('Just started')).toBeVisible()
+      if (testInfo.project.name.endsWith('-phone')) {
+        const top = await page.getByRole('region', { name: 'Court 1' }).evaluate((el) => el.getBoundingClientRect().top)
+        expect(top).toBeLessThan(200)
+      }
+      await checkControls(page, '.sb-header')
+      await checkControls(page, '.sb-courts')
+      await checkControls(page, '.sb-courts-row')
+      await checkControls(page, '.sb-next')
+      await checkNames(page)
       await checkPage(page, testInfo, { name: `stack-board-${theme}`, cards: boardCards })
     })
 
     test('started singles board with a title', async ({ page }, testInfo) => {
       await open(page, theme)
       await startStack(page, { singles: true, title: TITLE })
-      await page.locator('.stack-title').waitFor()
+      await page.getByRole('heading', { level: 1, name: TITLE }).waitFor()
       await checkPage(page, testInfo, { name: `stack-board-singles-${theme}`, cards: boardCards })
     })
 
@@ -94,7 +156,7 @@ for (const theme of themes) {
       test.skip(!isTvProject(testInfo.project.name), 'the TV board runs only at 1920×1080')
       await open(page, theme)
       await startStack(page, { singles: true, title: TITLE })
-      await page.getByRole('button', { name: 'TV mode' }).click()
+      await menu(page, 'TV mode')
       await page.locator('.stack-tv-title').waitFor()
       await checkPage(page, testInfo, { name: `stack-tv-singles-${theme}`, cards: tvCards })
     })
@@ -103,17 +165,85 @@ for (const theme of themes) {
       test.skip(!isTvProject(testInfo.project.name), 'the TV board runs only at 1920×1080')
       await open(page, theme)
       await startStack(page)
-      await page.getByRole('button', { name: 'TV mode' }).click()
+      await menu(page, 'TV mode')
       await page.getByRole('button', { name: 'Exit TV mode' }).waitFor()
       await checkPage(page, testInfo, { name: `stack-tv-${theme}`, cards: tvCards })
+    })
+
+    test('two taps score a game, and Undo takes it back (T10.3a)', async ({ page }, testInfo) => {
+      await open(page, theme)
+      await startStack(page)
+      const court1 = page.getByRole('region', { name: 'Court 1' })
+      const side = court1.getByRole('button', { name: / won, court 1$/ }).first()
+      const won = ((await side.getAttribute('aria-label')) ?? '').replace(' won, court 1', '')
+      await side.click()
+      const sheet = page.getByRole('dialog', { name: 'Court 1: who won?' })
+      await expect(sheet.getByRole('button', { name: won, exact: true })).toHaveAttribute('aria-pressed', 'true')
+      await checkControls(page, '.sb-sheet')
+      // The whole sheet is on screen: no scrolling to reach the last button.
+      const { top, bottom, height } = await page.locator('.sb-sheet').evaluate((el) => {
+        const r = el.getBoundingClientRect()
+        return { top: r.top, bottom: r.bottom, height: innerHeight }
+      })
+      expect(top).toBeGreaterThanOrEqual(0)
+      expect(bottom).toBeLessThanOrEqual(height + 0.5)
+      await checkPage(page, testInfo, { name: `stack-score-sheet-${theme}`, cards: '.sb-sheet > *' })
+      await sheet.getByRole('button', { name: '10 or more' }).click()
+      await checkPage(page, testInfo, { name: `stack-score-sheet-long-${theme}`, cards: '.sb-sheet > *' })
+      await sheet.getByRole('button', { name: '0 to 9' }).click()
+      await sheet.getByRole('button', { name: 'Loser scored 7' }).click()
+      const message = page.getByRole('status').filter({ hasText: `${won} won 11–7` })
+      await expect(message).toBeVisible()
+      await checkControls(page, '.sb-message')
+      await checkPage(page, testInfo, { name: `stack-scored-${theme}`, cards: boardCards })
+      await message.getByRole('button', { name: 'Undo' }).click()
+      await expect(side).toHaveAttribute('aria-label', `${won} won, court 1`)
+      await expect(page.getByText('No scores yet.')).toBeVisible()
+    })
+
+    test('the menus (T10.3a)', async ({ page }, testInfo) => {
+      await open(page, theme)
+      await startStack(page)
+      await page.getByRole('button', { name: 'Session menu' }).click()
+      await checkControls(page, '.sb-sheet')
+      await checkPage(page, testInfo, { name: `stack-menu-${theme}`, cards: '.sb-sheet > *' })
+      await page.keyboard.press('Escape')
+      await expect(page.getByRole('dialog')).toHaveCount(0)
+      await expect(page.getByRole('button', { name: 'Session menu' })).toBeFocused()
+      await page.getByRole('button', { name: 'Go live' }).click()
+      await checkControls(page, '.sb-sheet')
+      await page.keyboard.press('Escape')
+      await page.getByRole('button', { name: 'Court 2 options' }).click()
+      await checkControls(page, '.sb-sheet')
+      await checkPage(page, testInfo, { name: `stack-court-menu-${theme}`, cards: '.sb-sheet > *' })
+      // The Live link sheet once live (its Copy link): with a saved key nothing is published until the board changes.
+      await page.evaluate(() => localStorage.setItem('plotline.paddle-stack.live', JSON.stringify({ code: 'k7m2q9', secret: 's', version: 0 })))
+      await page.goto('/paddle-stack')
+      await page.getByRole('button', { name: 'Live', exact: true }).click()
+      await expect(page.locator('.sb-sheet .chipbtn')).toBeVisible()
+      await checkControls(page, '.sb-sheet')
+      await checkPage(page, testInfo, { name: `stack-live-sheet-${theme}`, cards: '.sb-sheet > *' })
+    })
+
+    test('long names, a locked pair and a win streak stay inside the court (T10.3a)', async ({ page }, testInfo) => {
+      await open(page, theme)
+      const long = ['Maximiliano Bartholomew', 'Wolfeschlegelsteinhausen', 'Ñ', 'Kristina Mae', 'Bea', 'Christopherson', 'Jo', 'Anna-Liza dela Cruz']
+      await page.getByRole('textbox', { name: 'Players' }).fill(long.join('\n'))
+      await page.getByRole('combobox', { name: `Pair ${long[0]} with…` }).selectOption({ label: long[1] })
+      await page.getByRole('radio', { name: /^Winners stay/ }).check()
+      await page.getByRole('button', { name: 'Start the stack' }).click()
+      await checkNames(page)
+      await twoTaps(page, 1, 5)
+      await checkNames(page)
+      await checkPage(page, testInfo, { name: `stack-long-names-${theme}`, cards: boardCards })
     })
 
     test('a Winner only session records who won, with no points (T9.3)', async ({ page }, testInfo) => {
       await open(page, theme)
       await startStack(page, { winnerOnly: true })
       const court1 = page.getByRole('region', { name: 'Court 1' })
-      await expect(court1.getByRole('button', { name: 'Enter score' })).toHaveCount(0)
-      await court1.getByRole('button', { name: / won$/ }).first().click()
+      await court1.getByRole('button', { name: / won, court 1$/ }).first().click()
+      await expect(page.getByRole('dialog')).toHaveCount(0)
       const table = page.getByRole('table').first()
       await expect(table.getByRole('columnheader', { name: 'W' })).toBeVisible()
       await expect(table.getByRole('columnheader', { name: '+/−' })).toHaveCount(0)
@@ -127,16 +257,16 @@ for (const theme of themes) {
       await page.getByRole('button', { name: 'Add a court' }).click()
       const court3 = page.getByRole('region', { name: 'Court 3' })
       await expect(court3.getByText('Waiting for 4 players')).toBeVisible()
-      await page.getByRole('button', { name: 'Remove court 3' }).click()
+      await page.getByRole('button', { name: 'Close court 3' }).click()
       await expect(page.getByRole('region', { name: 'Court 3' })).toHaveCount(0)
       // A busy last court closes after its game (the user's call, 2026-12-08).
       const court2 = page.getByRole('region', { name: 'Court 2' })
-      await page.getByRole('button', { name: 'Remove court 2' }).click()
+      await page.getByRole('button', { name: 'Close court 2' }).click()
       await expect(court2.getByText('Closing after this game')).toBeVisible()
-      await expect(page.getByRole('button', { name: 'Remove court 2' })).toBeDisabled()
+      await expect(page.getByRole('button', { name: 'Close court 2' })).toBeDisabled()
       await expect(page.getByText('Court 2 closes after this game.')).toBeVisible()
       await checkPage(page, testInfo, { name: `stack-courts-closing-${theme}`, cards: boardCards })
-      await court2.getByRole('button', { name: 'Skip score' }).click()
+      await courtMenu(page, 2, 'No score')
       await expect(page.getByRole('region', { name: 'Court 2' })).toHaveCount(0)
       await expect(page.getByRole('region', { name: 'Court 1' })).toBeVisible()
     })
@@ -146,14 +276,19 @@ for (const theme of themes) {
       await startStack(page)
       // Ten players on two courts: Ana & Carla vs Ben & Dante on court 1; Ines and Jun wait.
       const court1 = page.getByRole('region', { name: 'Court 1' })
-      await court1.getByRole('button', { name: 'Replace Ana' }).click()
+      await courtMenu(page, 1, 'Replace a player')
+      const who = page.getByRole('dialog', { name: 'Court 1' })
+      await expect(who.getByText('Who’s going off?')).toBeVisible()
+      await checkControls(page, '.sb-sheet')
+      await who.getByRole('button', { name: 'Ana', exact: true }).click()
       const dialog = page.getByRole('dialog', { name: 'Replace Ana' })
       await expect(dialog.getByRole('combobox', { name: 'Who comes in' })).toHaveValue('')
       await expect(dialog.getByText('Where does Ana go?')).toBeVisible()
+      await checkControls(page, '.stack-replace-dialog')
       await checkPage(page, testInfo, { name: `stack-replace-dialog-${theme}`, cards: '.stack-replace-dialog' })
       await dialog.getByRole('button', { name: 'Time out' }).click()
       await expect(page.getByRole('dialog')).toHaveCount(0)
-      await expect(court1.getByRole('button', { name: 'Replace Ines' })).toBeVisible()
+      await expect(court1.getByRole('button', { name: 'Ines & Carla won, court 1' })).toBeVisible()
       await expect(page.getByRole('button', { name: 'Back in line Ana' })).toBeVisible()
     })
 
@@ -179,9 +314,9 @@ for (const theme of themes) {
       await checkPage(page, testInfo, { name: `stack-match-upnext-${theme}`, cards: boardCards })
       // Its turn: court 1 frees up and the match goes on as picked.
       const court1 = page.getByRole('region', { name: 'Court 1' })
-      await court1.getByRole('button', { name: 'Skip score' }).click()
-      await expect(court1.getByRole('button', { name: 'Replace Ines' })).toBeVisible()
-      await expect(court1.getByRole('button', { name: 'Replace Kim' })).toBeVisible()
+      await courtMenu(page, 1, 'No score')
+      await expect(court1.getByRole('button', { name: 'Ines & Leo won, court 1' })).toBeVisible()
+      await expect(court1.getByRole('button', { name: 'Jun & Kim won, court 1' })).toBeVisible()
       await expect(entry).toHaveCount(0)
     })
 
@@ -202,7 +337,7 @@ for (const theme of themes) {
       await page.getByRole('combobox', { name: 'Courts' }).selectOption('11')
       await startStack(page)
       await page.getByRole('button', { name: 'Add a court' }).click()
-      await page.getByRole('button', { name: 'TV mode' }).click()
+      await menu(page, 'TV mode')
       await page.getByRole('region', { name: 'Court 12' }).waitFor()
       await checkPage(page, testInfo, { name: `stack-tv-courts-12-${theme}`, cards: tvCards })
     })
@@ -210,30 +345,32 @@ for (const theme of themes) {
     test('a winning score under 11 is refused (T9.2)', async ({ page }, testInfo) => {
       await open(page, theme)
       await startStack(page)
-      const court1 = page.getByRole('region', { name: 'Court 1' })
-      await court1.getByRole('button', { name: 'Enter score' }).click()
-      const boxes = court1.getByRole('textbox')
+      await page.getByRole('region', { name: 'Court 1' }).getByRole('button', { name: / won, court 1$/ }).first().click()
+      const sheet = page.getByRole('dialog', { name: 'Court 1: who won?' })
+      await sheet.getByRole('button', { name: 'Other score' }).click()
+      const boxes = sheet.getByRole('textbox')
       await boxes.nth(0).fill('10')
       await boxes.nth(1).fill('8')
-      await court1.getByRole('button', { name: 'Save score' }).click()
-      await expect(court1.getByText('The winning score must be 11 or more.')).toBeVisible()
+      await sheet.getByRole('button', { name: 'Save score' }).click()
+      await expect(sheet.getByText('The winning score must be 11 or more.')).toBeVisible()
       await expect(boxes.nth(0)).toHaveValue('10')
-      await checkPage(page, testInfo, { name: `stack-low-score-${theme}`, cards: boardCards })
+      await checkControls(page, '.sb-sheet')
+      await checkPage(page, testInfo, { name: `stack-low-score-${theme}`, cards: '.sb-sheet > *' })
+      // A win by one goes in here (the user's call, 2026-12-23).
+      await boxes.nth(0).fill('11')
+      await boxes.nth(1).fill('10')
+      await sheet.getByRole('button', { name: 'Save score' }).click()
+      await expect(page.getByRole('status').filter({ hasText: 'won 11–10' })).toBeVisible()
     })
 
     test('TV mode with a last result and a break', async ({ page }, testInfo) => {
       test.skip(!isTvProject(testInfo.project.name), 'the TV board runs only at 1920×1080')
       await open(page, theme)
       await startStack(page, { title: TITLE })
-      const court1 = page.getByRole('region', { name: 'Court 1' })
-      await court1.getByRole('button', { name: 'Enter score' }).click()
-      const boxes = court1.getByRole('textbox')
-      await boxes.nth(0).fill('11')
-      await boxes.nth(1).fill('7')
-      await court1.getByRole('button', { name: 'Save score' }).click()
+      await twoTaps(page, 1, 7)
       const upNext = page.getByRole('region', { name: 'Up next' })
       await upNext.getByRole('button', { name: /Time out/ }).first().click()
-      await page.getByRole('button', { name: 'TV mode' }).click()
+      await menu(page, 'TV mode')
       await expect(page.locator('.stack-tv-logo img')).toBeVisible()
       await expect(page.locator('.stack-tv-last').first()).toHaveText('Last game 11–7')
       await expect(page.locator('.stack-tv-break')).toBeVisible()
@@ -268,7 +405,7 @@ for (const theme of themes) {
       await expect(slot).toContainText('/paddle-stack/live/k7m2q9')
       await checkPage(page, testInfo, { name: `stack-tv-join-window-${theme}`, cards: tvJoinCards })
       await page.goto('/paddle-stack')
-      await page.getByRole('button', { name: 'TV mode' }).click()
+      await menu(page, 'TV mode')
       await expect(page.locator('.stack-tv-qr canvas')).toBeVisible()
       await checkPage(page, testInfo, { name: `stack-tv-join-${theme}`, cards: tvJoinCards })
     })

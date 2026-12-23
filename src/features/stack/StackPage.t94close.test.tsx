@@ -7,11 +7,12 @@
 // Court on a busy last court marking it closing, Keep court undoing it, the court going when its game is scored, won,
 // skipped or cancelled (nobody starts on it), Winners stay sending all four off a closing court, and saves keeping a
 // closing court".
-// Plan names: − Court (accessible name `board.removeCourtLabel(n)`, text `board.removeCourt`) is enabled whenever
-// there are 2+ courts and the last isn't closing; on a busy court it marks it closing (`closeLastCourt`). While
-// closing, the last court's card (region `${board.court} n`) shows `board.courtClosing` and a button with text
-// `board.keepCourt`, accessible name `board.keepCourtLabel(n)` (`keepCourt`); − Court is disabled with the hint
-// `board.courtClosingHint(n)`. `board.courtBusy` is removed. + Court (`setCourts(s, s.courts + 1)`) clears the mark.
+// Plan names (renamed by T10.3a, which calls − Court "Close court 2" and + Court "Add a court"): Close court
+// (`board.closeCourt(n)`) is enabled whenever there are 2+ courts and the last isn't closing; on a busy court it marks
+// it closing (`closeLastCourt`). While closing, the last court's card (region `${board.court} n`) shows
+// `board.courtClosing`, and its menu (`board.courtOptions(n)`, dialog `board.courtMenu(n)`) has `board.keepCourt`
+// (`keepCourt`) instead of Close court; the courts row's Close court is disabled with the hint
+// `board.courtClosingHint(n)`. `board.courtBusy` is removed. Add a court (`setCourts(s, s.courts + 1)`) clears the mark.
 // The TV shows nothing new. Copy in `src/config/paddleStack.ts` under `board`, re-exported through `site.ts`.
 // (A game is cancelled only by removing a player on court, which the board doesn't offer; the engine tests cover it.)
 import { render, screen, within } from '@testing-library/react'
@@ -25,7 +26,7 @@ import { loadStack, saveStack } from './storage'
 import { TvBoard } from './TvBoard'
 import type { Format, Session } from './types'
 
-/** A team's names as one text, also when each name is its own Replace button (T9.5): the innermost element holding it. */
+/** A team's names as one text on the TV: the innermost element holding it. */
 const teamText = (text: string) => (_: string, el: Element | null) =>
   !!el && el.textContent === text && ![...el.children].some((c) => c.textContent === text)
 
@@ -79,22 +80,39 @@ const courtLabel = new RegExp(`^${board.court} \\d+$`)
 const courtHeadings = () =>
   screen.queryAllByRole('region', { name: courtLabel }).map((r) => within(r).getAllByRole('heading')[0].textContent?.trim())
 const court = (n: number) => screen.getByRole('region', { name: `${board.court} ${n}` })
-const addButton = () => screen.getByRole('button', { name: board.addCourtLabel })
-const removeButton = (n: number) => screen.getByRole('button', { name: board.removeCourtLabel(n) })
-const keepButton = (n: number) => screen.queryByRole('button', { name: board.keepCourtLabel(n) })
+type User = ReturnType<typeof userEvent.setup>
+/** A side of the game on court `n` (T10.3a). */
+const side = (n: number, team: string) => within(court(n)).getByRole('button', { name: board.sideWon(team, n) })
+const addButton = () => screen.getByRole('button', { name: board.addCourt })
+const removeButton = (n: number) => screen.getByRole('button', { name: board.closeCourt(n) })
+/** Opens the court's menu, for its items. */
+async function courtMenu(user: User, n: number) {
+  await user.click(within(court(n)).getByRole('button', { name: board.courtOptions(n) }))
+  return within(screen.getByRole('dialog', { name: board.courtMenu(n) }))
+}
+/** Whether the court's menu offers Keep court; closes the menu again. */
+async function keepOffered(user: User, n: number) {
+  const offered = (await courtMenu(user, n)).queryByRole('button', { name: board.keepCourt }) !== null
+  await user.keyboard('{Escape}')
+  return offered
+}
+const keepCourtFromMenu = async (user: User, n: number) => user.click((await courtMenu(user, n)).getByRole('button', { name: board.keepCourt }))
 const saved = () => loadStack()!.session
 const playingOn = (s: Session, n: number) => s.games.find((g) => g.court === n && g.status === 'playing')
 const lineNames = (s: Session) => s.line.map((id) => s.players.find((p) => p.id === id)!.name)
 
-async function scoreCourt(user: ReturnType<typeof userEvent.setup>, n: number, a: string, b: string) {
-  await user.click(within(court(n)).getByRole('button', { name: board.enterScore }))
-  const [boxA, boxB] = within(court(n)).getAllByRole('textbox')
+/** Team A wins with `a` points against `b`, through Other score (T10.3a). */
+async function scoreCourt(user: User, n: number, a: string, b: string) {
+  await user.click(within(court(n)).getAllByRole('button', { name: (name) => name.endsWith(board.sideWon('', n)) })[0])
+  const sheet = within(screen.getByRole('dialog', { name: board.score.title(n) }))
+  await user.click(sheet.getByRole('button', { name: board.score.other }))
+  const [boxA, boxB] = sheet.getAllByRole('textbox')
   await user.type(boxA, a)
   await user.type(boxB, b)
-  await user.click(within(court(n)).getByRole('button', { name: board.saveScore }))
+  await user.click(sheet.getByRole('button', { name: board.saveScore }))
 }
 
-/** Renders two busy courts and taps − Court, so court 2 is closing. */
+/** Renders two busy courts and taps Close court, so court 2 is closing. */
 async function closingBoard(format: Format = 'fair', scoring?: 'winner') {
   const user = userEvent.setup()
   const view = renderWith(twoBusy(format, scoring))
@@ -108,7 +126,7 @@ describe('the closing-court copy (T9.4, 2026-12-08)', () => {
   it('is in paddleStack.board, as the plan names it', () => {
     expect(board.courtClosing).toBe('Closing after this game')
     expect(board.keepCourt).toBe('Keep court')
-    expect(board.keepCourtLabel(3)).toBe('Keep court 3')
+    expect(board.closeCourt(3)).toBe('Close court 3')
     expect(board.courtClosingHint(3)).toBe('Court 3 closes after this game.')
   })
 
@@ -120,32 +138,33 @@ describe('the closing-court copy (T9.4, 2026-12-08)', () => {
 // ---------- marking a busy court closing ----------
 
 describe('− Court on a busy last court marks it closing (T9.4, 2026-12-08)', () => {
-  it('− Court is enabled while a game plays on the last court, with no hint yet', () => {
+  it('Close court is enabled while a game plays on the last court, with no hint yet', async () => {
+    const user = userEvent.setup()
     renderWith(twoBusy())
     expect(playingOn(saved(), 2)).toBeDefined()
     expect(removeButton(2)).toBeEnabled()
     expect(screen.queryByText(board.courtClosingHint(2))).toBeNull()
     expect(screen.queryByText(board.courtClosing)).toBeNull()
-    expect(keepButton(2)).toBeNull()
+    expect(await keepOffered(user, 2)).toBe(false)
   })
 
-  it('tapping it keeps Court 2 and its game, shows "Closing after this game" and Keep court on that card', async () => {
-    await closingBoard()
-    const c2 = court(2)
-    expect(within(c2).getByText(teamText('Eli & Gus'))).toBeInTheDocument()
-    expect(within(c2).getByText(teamText('Fay & Hal'))).toBeInTheDocument()
-    expect(within(c2).getByText(board.courtClosing)).toBeInTheDocument()
-    const keep = within(c2).getByRole('button', { name: board.keepCourtLabel(2) })
-    expect(keep).toHaveTextContent(board.keepCourt)
+  it('tapping it keeps Court 2 and its game, shows "Closing after this game" on that card and Keep court in its menu', async () => {
+    const { user } = await closingBoard()
     // Its game can still be finished as usual.
-    expect(within(c2).getByRole('button', { name: board.enterScore })).toBeEnabled()
-    expect(within(c2).getByRole('button', { name: board.skipScore })).toBeEnabled()
+    expect(side(2, 'Eli & Gus')).toBeEnabled()
+    expect(side(2, 'Fay & Hal')).toBeEnabled()
+    expect(within(court(2)).getByText(board.courtClosing)).toBeInTheDocument()
+    const menu = await courtMenu(user, 2)
+    expect(menu.getByRole('button', { name: board.keepCourt })).toBeEnabled()
+    expect(menu.getByRole('button', { name: board.score.none })).toBeEnabled()
+    expect(menu.queryByRole('button', { name: board.closeCourt(2) }), 'Keep court instead of Close court').toBeNull()
+    await user.keyboard('{Escape}')
     // Only the last court is closing.
     expect(within(court(1)).queryByText(board.courtClosing)).toBeNull()
     expect(courtHeadings()).toEqual([`${board.court} 1`, `${board.court} 2`])
   })
 
-  it('while closing, − Court is disabled and the hint says Court 2 closes after this game', async () => {
+  it('while closing, Close court is disabled and the hint says Court 2 closes after this game', async () => {
     const { user } = await closingBoard()
     const remove = removeButton(2)
     expect(remove).toBeDisabled()
@@ -164,16 +183,16 @@ describe('− Court on a busy last court marks it closing (T9.4, 2026-12-08)', (
   })
 
   it('a reload shows the court still closing, with Keep court', async () => {
-    const { view } = await closingBoard()
+    const { user, view } = await closingBoard()
     view.unmount()
     render(page())
     expect(within(court(2)).getByText(board.courtClosing)).toBeInTheDocument()
-    expect(keepButton(2)).toBeInTheDocument()
+    expect(await keepOffered(user, 2)).toBe(true)
     expect(removeButton(2)).toBeDisabled()
     expect(screen.getByText(board.courtClosingHint(2))).toBeInTheDocument()
   })
 
-  it('− Court on a free last court still removes it at once, with no closing mark', async () => {
+  it('Close court on a free last court still removes it at once, with no closing mark', async () => {
     const user = userEvent.setup()
     renderWith(fillCourts(createSession({ format: 'fair', courts: 2, names: NAMES.slice(0, 6) })))
     await user.click(removeButton(2))
@@ -183,7 +202,7 @@ describe('− Court on a busy last court marks it closing (T9.4, 2026-12-08)', (
     expect(screen.queryByText(board.courtClosing)).toBeNull()
   })
 
-  it('one court: − Court is disabled with no hint', () => {
+  it('one court: Close court is disabled with no hint', () => {
     renderWith(fillCourts(createSession({ format: 'fair', courts: 1, names: NAMES.slice(0, 4) })))
     expect(removeButton(1)).toBeDisabled()
     expect(screen.queryByText(board.courtClosingHint(1))).toBeNull()
@@ -193,11 +212,11 @@ describe('− Court on a busy last court marks it closing (T9.4, 2026-12-08)', (
 // ---------- Keep court ----------
 
 describe('Keep court undoes it (T9.4, 2026-12-08)', () => {
-  it('tapping Keep court clears the mark: no closing line, no Keep court, − Court enabled again, the save not closing', async () => {
+  it('tapping Keep court clears the mark: no closing line, no Keep court, Close court enabled again, the save not closing', async () => {
     const { user } = await closingBoard()
-    await user.click(keepButton(2)!)
+    await keepCourtFromMenu(user, 2)
     expect(within(court(2)).queryByText(board.courtClosing)).toBeNull()
-    expect(keepButton(2)).toBeNull()
+    expect(await keepOffered(user, 2)).toBe(false)
     expect(removeButton(2)).toBeEnabled()
     expect(screen.queryByText(board.courtClosingHint(2))).toBeNull()
     expect(saved().closing).toBeUndefined()
@@ -206,11 +225,11 @@ describe('Keep court undoes it (T9.4, 2026-12-08)', () => {
 
   it('after Keep court, scoring court 2 refills it as usual', async () => {
     const { user } = await closingBoard()
-    await user.click(keepButton(2)!)
+    await keepCourtFromMenu(user, 2)
     await scoreCourt(user, 2, '11', '5')
     expect(saved().courts).toBe(2)
-    expect(within(court(2)).getByText(teamText('Ida & Eli'))).toBeInTheDocument()
-    expect(within(court(2)).getByText(teamText('Jo & Fay'))).toBeInTheDocument()
+    expect(side(2, 'Ida & Eli')).toBeInTheDocument()
+    expect(side(2, 'Jo & Fay')).toBeInTheDocument()
   })
 })
 
@@ -227,8 +246,8 @@ describe('the closing court goes when its game ends, and nobody starts on it (T9
     expect(s.closing).toBeUndefined()
     expect(playingOn(s, 2)).toBeUndefined()
     expect(lineNames(s)).toEqual(['Ida', 'Jo', 'Eli', 'Fay', 'Gus', 'Hal'])
-    // Court 1 plays on; − Court now names it and can't be used, with no closing hint.
-    expect(within(court(1)).getByText(teamText('Ana & Cy'))).toBeInTheDocument()
+    // Court 1 plays on; Close court now names it and can't be used, with no closing hint.
+    expect(side(1, 'Ana & Cy')).toBeInTheDocument()
     expect(removeButton(1)).toBeDisabled()
     expect(screen.queryByText(board.courtClosing)).toBeNull()
     expect(screen.queryByText(board.courtClosingHint(2))).toBeNull()
@@ -236,7 +255,7 @@ describe('the closing court goes when its game ends, and nobody starts on it (T9
 
   it('skipped: Court 2 leaves the board and nobody starts on it', async () => {
     const { user } = await closingBoard()
-    await user.click(within(court(2)).getByRole('button', { name: board.skipScore }))
+    await user.click((await courtMenu(user, 2)).getByRole('button', { name: board.score.none }))
     expect(courtHeadings()).toEqual([`${board.court} 1`])
     const s = saved()
     expect(s.courts).toBe(1)
@@ -247,7 +266,7 @@ describe('the closing court goes when its game ends, and nobody starts on it (T9
 
   it('won (Winner only): Court 2 leaves the board and nobody starts on it', async () => {
     const { user } = await closingBoard('fair', 'winner')
-    await user.click(within(court(2)).getByRole('button', { name: board.teamWon('Fay & Hal') }))
+    await user.click(side(2, 'Fay & Hal'))
     expect(courtHeadings()).toEqual([`${board.court} 1`])
     const s = saved()
     expect(s.courts).toBe(1)
@@ -281,15 +300,15 @@ describe('Winners stay sends all four off a closing court, losers first (T9.4, 2
 // ---------- + Court while closing ----------
 
 describe('+ Court while a court is closing (T9.4, 2026-12-08)', () => {
-  it('adds Court 3 and clears the mark: Court 2 keeps its game with no closing line, − Court names Court 3', async () => {
+  it('adds Court 3 and clears the mark: Court 2 keeps its game with no closing line, Close court names Court 3', async () => {
     const { user } = await closingBoard()
     await user.click(addButton())
     expect(courtHeadings()).toEqual([`${board.court} 1`, `${board.court} 2`, `${board.court} 3`])
     expect(within(court(2)).queryByText(board.courtClosing)).toBeNull()
-    expect(within(court(2)).getByText(teamText('Eli & Gus'))).toBeInTheDocument()
-    expect(keepButton(2)).toBeNull()
+    expect(side(2, 'Eli & Gus')).toBeInTheDocument()
+    expect(await keepOffered(user, 2)).toBe(false)
     expect(screen.queryByText(board.courtClosingHint(2))).toBeNull()
-    // Ten players: Ida and Jo wait, so Court 3 is free and − Court can remove it.
+    // Ten players: Ida and Jo wait, so Court 3 is free and Close court can remove it.
     expect(removeButton(3)).toBeEnabled()
     const s = saved()
     expect(s.courts).toBe(3)
@@ -308,6 +327,6 @@ describe('the TV shows nothing new for a closing court (T9.4, 2026-12-08)', () =
     expect(within(c2).getByText(teamText('Eli & Gus'))).toBeInTheDocument()
     expect(screen.queryByText(board.courtClosing)).toBeNull()
     expect(screen.queryByText(board.courtClosingHint(2))).toBeNull()
-    expect(screen.queryByRole('button', { name: board.keepCourtLabel(2) })).toBeNull()
+    expect(screen.queryByRole('button', { name: new RegExp(board.keepCourt) })).toBeNull()
   })
 })

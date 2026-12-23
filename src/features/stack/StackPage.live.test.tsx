@@ -1,8 +1,9 @@
-// T6.2 Organizer goes live: what the page wires (TASKS.md T6.2). The Go live panel sits on the board; every change
-// the page commits goes to live.submit(session), End session to live.end(session), Start over to live.forget().
+// T6.2 Organizer goes live: what the page wires (TASKS.md T6.2). Since T10.3a the Go live panel is in the "Live link"
+// dialog, opened from the header's live button (its name is its text: Go live, Live, …), and End session and Start over
+// are in the session menu. Every change the page commits goes to live.submit(session), End session to live.end(session), Start over to live.forget().
 // The publish rules themselves are in live/publisher.test.ts. The live API is mocked (never the network); the hook,
 // publisher and key storage are the real ones. Copy from `paddleStack` (src/config/site.ts).
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -14,7 +15,7 @@ import { buildSnapshot } from './live/snapshot'
 import { StackPage } from './StackPage'
 import { loadStack, saveStack } from './storage'
 
-const { board, end, live: copy } = paddleStack
+const { board, end, live: copy, session } = paddleStack
 
 const goLive = vi.fn()
 const publishLiveStack = vi.fn()
@@ -85,6 +86,24 @@ function renderPage() {
   )
 }
 
+type User = ReturnType<typeof userEvent.setup>
+const liveLink = () => screen.getByRole('dialog', { name: session.live.title })
+/** Opens the Live link dialog from the header's live button, whose text says how the stack is. */
+async function openLiveLink(user: User, button: string) {
+  await user.click(screen.getByRole('button', { name: button }))
+  return liveLink()
+}
+/** The dialog's own Go live, then the check. */
+async function goLiveFromDialog(user: User) {
+  await user.click(within(await openLiveLink(user, session.live.off)).getByRole('button', { name: copy.goLive }))
+  await user.click(screen.getByRole('button', { name: 'Pass the check' }))
+}
+/** Session menu → the item with this name. */
+async function menuItem(user: User, name: string) {
+  await user.click(screen.getByRole('button', { name: session.menu }))
+  await user.click(within(screen.getByRole('dialog', { name: session.menu })).getByRole('button', { name }))
+}
+
 /** A running stack saved on this device: 1 court, Ana Ben Cy Dee on court, Eli and Fay up next. */
 function saveRunningStack() {
   const session = fillCourts(
@@ -125,31 +144,36 @@ afterEach(() => {
 
 describe('StackPage live wiring (T6.2)', () => {
   it('the start screen has no Go live; the board does', () => {
-    renderPage()
+    const { unmount } = renderPage()
     expect(screen.queryByRole('button', { name: copy.goLive })).not.toBeInTheDocument()
+    unmount()
+    saveRunningStack()
+    renderPage()
+    expect(screen.getByRole('button', { name: session.live.off })).toBeEnabled()
+    expect(session.live.off).toBe(copy.goLive)
   })
 
   it('Go live on the board sends the session’s courts and title, then publishes the board and shows the link', async () => {
     const user = userEvent.setup()
-    const session = saveRunningStack()
+    const running = saveRunningStack()
     renderPage()
-    await user.click(screen.getByRole('button', { name: copy.goLive }))
-    await user.click(screen.getByRole('button', { name: 'Pass the check' }))
+    await goLiveFromDialog(user)
     await waitFor(() => expect(goLive).toHaveBeenCalledTimes(1))
     expect(goLive).toHaveBeenCalledWith({ turnstileToken: 'page-token', courts: 1, title: 'Tuesday Open Play' })
     await waitFor(() => expect(publishLiveStack).toHaveBeenCalledTimes(1))
     expect(publishArg(0)).toMatchObject({ code: 'PAGECODE', secret: 'PAGESECRET', version: 1 })
-    expect(publishArg(0).snapshot).toEqual(buildSnapshot(session))
-    const field = (await screen.findByLabelText(copy.linkLabel)) as HTMLInputElement
+    expect(publishArg(0).snapshot).toEqual(buildSnapshot(running))
+    const field = (await within(liveLink()).findByLabelText(copy.linkLabel)) as HTMLInputElement
     expect(field.value).toBe(`${window.location.origin}/paddle-stack/live/PAGECODE`)
     expect(loadLiveKey()).toMatchObject({ code: 'PAGECODE', secret: 'PAGESECRET' })
   })
 
   it('with a stored key, opening the page publishes nothing until a change', async () => {
+    const user = userEvent.setup()
     saveRunningStack()
     saveLiveKey({ code: 'KEPT', secret: 'KEPTSECRET', version: 3 })
     renderPage()
-    expect(await screen.findByLabelText(copy.linkLabel)).toBeInTheDocument()
+    expect(within(await openLiveLink(user, session.live.on)).getByLabelText(copy.linkLabel)).toBeInTheDocument()
     await new Promise((r) => setTimeout(r, 30))
     expect(publishLiveStack).not.toHaveBeenCalled()
   })
@@ -165,6 +189,7 @@ describe('StackPage live wiring (T6.2)', () => {
     expect(publishArg(0).end ?? false).toBe(false)
     // The published board is the one the page just saved (Eli on a break).
     expect(publishArg(0).snapshot).toEqual(buildSnapshot(loadStack()!.session))
+    await openLiveLink(user, session.live.on)
     await waitFor(() => expect(screen.getByLabelText(copy.status.label)).toHaveTextContent(copy.status.live))
   })
 
@@ -182,7 +207,7 @@ describe('StackPage live wiring (T6.2)', () => {
     saveRunningStack()
     saveLiveKey({ code: 'KEPT', secret: 'KEPTSECRET', version: 3 })
     renderPage()
-    await user.click(screen.getByRole('button', { name: end.button }))
+    await menuItem(user, end.button)
     await user.click(screen.getByRole('button', { name: end.yes }))
     await waitFor(() => expect(publishLiveStack).toHaveBeenCalledTimes(1))
     expect(publishArg(0).end).toBe(true)
@@ -196,7 +221,7 @@ describe('StackPage live wiring (T6.2)', () => {
     saveRunningStack()
     saveLiveKey({ code: 'KEPT', secret: 'KEPTSECRET', version: 3 })
     renderPage()
-    await user.click(screen.getByRole('button', { name: paddleStack.restart }))
+    await menuItem(user, paddleStack.restart)
     expect(loadLiveKey()).toBeNull()
     expect(localStorage.getItem(LIVE_KEY_STORAGE_KEY)).toBeNull()
     await new Promise((r) => setTimeout(r, 30))
@@ -209,11 +234,12 @@ describe('StackPage live wiring (T6.2)', () => {
     const user = userEvent.setup()
     saveRunningStack()
     renderPage()
-    await user.click(screen.getByRole('button', { name: copy.goLive }))
-    await user.click(screen.getByRole('button', { name: 'Pass the check' }))
-    expect(await screen.findByText(copy.errors.unavailable)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: copy.goLive })).toBeEnabled()
+    await goLiveFromDialog(user)
+    expect(await within(liveLink()).findByText(copy.errors.unavailable)).toBeInTheDocument()
+    expect(within(liveLink()).getByRole('button', { name: copy.goLive })).toBeEnabled()
     // The board still works: a change is saved on this device, and nothing is published.
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('dialog')).toBeNull()
     await user.click(screen.getByRole('button', { name: `${board.timeOut} Eli` }))
     expect(loadStack()!.session.players.find((p) => p.name === 'Eli')!.status).toBe('out')
     expect(publishLiveStack).not.toHaveBeenCalled()
@@ -232,8 +258,7 @@ describe('StackPage joins its own live channel (T6.9)', () => {
     const user = userEvent.setup()
     saveRunningStack()
     renderPage()
-    await user.click(screen.getByRole('button', { name: copy.goLive }))
-    await user.click(screen.getByRole('button', { name: 'Pass the check' }))
+    await goLiveFromDialog(user)
     await waitFor(() => expect(openChannels()).toEqual(['PAGECODE']))
     await waitFor(() => expect(publishLiveStack).toHaveBeenCalledTimes(1))
     // The publish moved the stored version on; the channel is the same one.
@@ -243,10 +268,11 @@ describe('StackPage joins its own live channel (T6.9)', () => {
   })
 
   it('with a stored key (a reload), opening the page joins that code', async () => {
+    const user = userEvent.setup()
     saveRunningStack()
     saveLiveKey({ code: 'KEPT', secret: 'KEPTSECRET', version: 3 })
     renderPage()
-    expect(await screen.findByLabelText(copy.linkLabel)).toBeInTheDocument()
+    expect(within(await openLiveLink(user, session.live.on)).getByLabelText(copy.linkLabel)).toBeInTheDocument()
     expect(openChannels()).toEqual(['KEPT'])
     expect(subscribeLiveStack).toHaveBeenCalledTimes(1)
   })
@@ -258,7 +284,7 @@ describe('StackPage joins its own live channel (T6.9)', () => {
     saveLiveKey({ code: 'KEPT', secret: 'KEPTSECRET', version: 3 })
     renderPage()
     expect(openChannels()).toEqual(['KEPT'])
-    await user.click(screen.getByRole('button', { name: paddleStack.restart }))
+    await menuItem(user, paddleStack.restart)
     expect(openChannels()).toEqual([])
     expect(subscribeLiveStack).toHaveBeenCalledTimes(1)
   })
@@ -269,7 +295,7 @@ describe('StackPage joins its own live channel (T6.9)', () => {
     saveLiveKey({ code: 'KEPT', secret: 'KEPTSECRET', version: 3 })
     renderPage()
     expect(openChannels()).toEqual(['KEPT'])
-    await user.click(screen.getByRole('button', { name: end.button }))
+    await menuItem(user, end.button)
     await user.click(screen.getByRole('button', { name: end.yes }))
     await waitFor(() => expect(publishLiveStack).toHaveBeenCalledTimes(1))
     await waitFor(() => expect(openChannels()).toEqual([]))

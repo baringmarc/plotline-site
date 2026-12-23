@@ -4,7 +4,8 @@
 // - `guide: { title: string; sections: { title: string; body: string }[] }`
 // - `faq: { title: string; items: { q: string; a: string }[] }` with 3 or 4 items.
 // StackPage shows them (h2 `guide.title` with each section; h2 `faq.title` with each question as a
-// <details>/<summary>) on the start screen and the board, but not in the `?tv=1` TV window.
+// <details>/<summary>) on the start screen and once a session has ended, but not while one runs (T10.3a, the user's
+// call 2026-12-23) nor in the `?tv=1` TV window.
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
@@ -43,8 +44,8 @@ function renderPage(path = '/paddle-stack') {
   )
 }
 
-function saveBoard() {
-  saveStack({ session: fillCourts(createSession({ format: 'fair', courts: 1, names: ['A', 'B', 'C', 'D', 'E'] })), ended: false })
+function saveBoard(ended = false) {
+  saveStack({ session: fillCourts(createSession({ format: 'fair', courts: 1, names: ['A', 'B', 'C', 'D', 'E'] })), ended })
 }
 
 const norm = (s: string | null | undefined) => (s ?? '').replace(/\s+/g, ' ').trim()
@@ -63,6 +64,13 @@ function expectGuideAndFaq() {
     const summary = [...document.querySelectorAll('details > summary')].find((el) => norm(el.textContent) === norm(item.q))!
     expect(norm(summary.closest('details')!.textContent)).toContain(norm(item.a))
   }
+}
+
+function expectNoGuideOrFaq() {
+  expect(screen.queryByRole('heading', { name: guide.title })).not.toBeInTheDocument()
+  expect(screen.queryByRole('heading', { name: faq.title })).not.toBeInTheDocument()
+  for (const s of guide.sections) expect(norm(document.body.textContent)).not.toContain(norm(s.body))
+  expect(document.querySelectorAll('details > summary')).toHaveLength(0)
 }
 
 beforeEach(() => {
@@ -133,14 +141,19 @@ describe('StackPage shows the guide and FAQ under the tool (T5.6)', () => {
     for (const d of details) expect(d.open).toBe(false)
   })
 
-  it('on the board (a saved session): the guide and FAQ are still shown', () => {
+  it('on the board (a saved session): the guide and FAQ are hidden while it runs, and back once it has ended (T10.3a)', () => {
     saveBoard()
-    renderPage()
+    const { unmount } = renderPage()
     expect(screen.getByRole('region', { name: `${paddleStack.board.court} 1` })).toBeInTheDocument()
+    expectNoGuideOrFaq()
+    unmount()
+    saveBoard(true)
+    renderPage()
+    expect(screen.getByRole('heading', { name: paddleStack.ended.title })).toBeInTheDocument()
     expectGuideAndFaq()
   })
 
-  it('on the board after starting a stack: the guide and FAQ are still shown', async () => {
+  it('on the board after starting a stack: the guide and FAQ go (T10.3a)', async () => {
     const user = userEvent.setup()
     renderPage()
     const control = screen.getByLabelText(start.courtsLabel)
@@ -152,9 +165,10 @@ describe('StackPage shows the guide and FAQ under the tool (T5.6)', () => {
     const box = screen.getByRole('textbox', { name: start.namesLabel })
     await user.click(box)
     await user.paste('Andrew\nMaria\nJuan\nJose\nAna')
+    expectGuideAndFaq()
     await user.click(screen.getByRole('button', { name: start.submit }))
     expect(screen.getByRole('region', { name: `${paddleStack.board.court} 1` })).toBeInTheDocument()
-    expectGuideAndFaq()
+    expectNoGuideOrFaq()
   })
 
   it('not in the ?tv=1 TV window', () => {

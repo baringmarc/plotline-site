@@ -3,8 +3,8 @@
 // picked from a list, and where the replaced player goes, **Front of the line** or **Time out** … Refused with clear
 // codes when nobody is waiting". Acceptance: "the device matrix passes with the dialog open on a phone" (e2e, not here).
 //
-// Plan names: `src/features/stack/ReplaceDialog.tsx`, opened from a court card's name button
-// (`board.replaceLabel(name)`): `role="dialog"`, `aria-modal`, accessible name `board.replaceTitle(names)`, focus inside,
+// Plan names: `src/features/stack/ReplaceDialog.tsx`, opened since T10.3a from the court's menu (`board.courtOptions(n)`,
+// dialog `board.courtMenu(n)`, `board.replaceOpen`, then the side under `board.replaceWho`): `role="dialog"`, `aria-modal`, accessible name `board.replaceTitle(names)`, focus inside,
 // Escape closes it and focus goes back to the opener; a select labelled `board.replaceIn` whose first option is
 // `board.replaceNext(names)`, then each candidate side (a solo by name, a pair as "A & B"); the question
 // `board.replaceWhere(names)` with `board.replaceFront` and `board.replaceTimeOut`; `board.cancel`; with nobody to bring
@@ -64,7 +64,14 @@ function renderWith(session: Session) {
 }
 
 const court = (n: number) => screen.getByRole('region', { name: `${board.court} ${n}` })
-const replaceButton = (label: string) => within(court(1)).getByRole('button', { name: board.replaceLabel(label) })
+const optionsButton = () => within(court(1)).getByRole('button', { name: board.courtOptions(1) })
+/** Opens the Replace dialog for a side (a player, or a locked pair as "A & B") through the court's menu. */
+async function openReplace(user: ReturnType<typeof userEvent.setup>, side: string) {
+  await user.click(optionsButton())
+  const menu = () => within(screen.getByRole('dialog', { name: board.courtMenu(1) }))
+  await user.click(menu().getByRole('button', { name: board.replaceOpen }))
+  await user.click(menu().getByRole('button', { name: side }))
+}
 const options = (select: HTMLElement) => within(select).getAllByRole('option').map((o) => o.textContent?.trim())
 
 describe('the Replace dialog (T9.5)', () => {
@@ -72,7 +79,7 @@ describe('the Replace dialog (T9.5)', () => {
     const user = userEvent.setup()
     // Ana & Cy vs Ben & Dee; Eli, Fay waiting.
     renderWith(start(6))
-    await user.click(replaceButton('Ana'))
+    await openReplace(user, 'Ana')
     const dialog = screen.getByRole('dialog', { name: board.replaceTitle(['Ana']) })
     expect(dialog).toHaveAttribute('aria-modal', 'true')
     expect(dialog).toContainElement(document.activeElement as HTMLElement)
@@ -81,7 +88,7 @@ describe('the Replace dialog (T9.5)', () => {
   it('asks who comes in: the next in line first, then each waiting solo in line order', async () => {
     const user = userEvent.setup()
     renderWith(start(6))
-    await user.click(replaceButton('Ana'))
+    await openReplace(user, 'Ana')
     const dialog = screen.getByRole('dialog', { name: board.replaceTitle(['Ana']) })
     const select = within(dialog).getByRole('combobox', { name: board.replaceIn })
     expect(options(select)).toEqual([board.replaceNext(['Eli']), 'Eli', 'Fay'])
@@ -92,7 +99,7 @@ describe('the Replace dialog (T9.5)', () => {
     const user = userEvent.setup()
     // Ana & Cy vs Ben & Dee; Eli, then Fay & Gus (locked), then Hal.
     renderWith(start(8, [['Fay', 'Gus']]))
-    await user.click(replaceButton('Ana'))
+    await openReplace(user, 'Ana')
     const select = within(screen.getByRole('dialog')).getByRole('combobox', { name: board.replaceIn })
     expect(options(select)).toEqual([board.replaceNext(['Eli']), 'Eli', 'Hal'])
   })
@@ -106,7 +113,7 @@ describe('the Replace dialog (T9.5)', () => {
         ['Gus', 'Hal'],
       ]),
     )
-    await user.click(replaceButton('Ana & Ben'))
+    await openReplace(user, 'Ana & Ben')
     const dialog = screen.getByRole('dialog', { name: board.replaceTitle(['Ana', 'Ben']) })
     expect(dialog).toHaveAccessibleName('Replace Ana & Ben')
     const select = within(dialog).getByRole('combobox', { name: board.replaceIn })
@@ -117,7 +124,7 @@ describe('the Replace dialog (T9.5)', () => {
   it('asks "Where does Ana go?" with Front of the line and Time out, and offers Cancel', async () => {
     const user = userEvent.setup()
     renderWith(start(6))
-    await user.click(replaceButton('Ana'))
+    await openReplace(user, 'Ana')
     const dialog = screen.getByRole('dialog', { name: board.replaceTitle(['Ana']) })
     expect(within(dialog).getByText(board.replaceWhere(['Ana']))).toBeInTheDocument()
     expect(within(dialog).getByRole('button', { name: board.replaceFront })).toBeInTheDocument()
@@ -129,24 +136,24 @@ describe('the Replace dialog (T9.5)', () => {
     const user = userEvent.setup()
     const s = start(6)
     renderWith(s)
-    await user.click(replaceButton('Ana'))
+    await openReplace(user, 'Ana')
     const dialog = screen.getByRole('dialog', { name: board.replaceTitle(['Ana']) })
     await user.click(within(dialog).getByRole('button', { name: board.cancel }))
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(loadStack()!.session).toEqual(s)
-    expect(replaceButton('Ana')).toBeInTheDocument()
+    expect(within(court(1)).getByRole('button', { name: board.sideWon('Ana & Cy', 1) })).toBeInTheDocument()
   })
 
-  it('Escape closes it, changes nothing, and focus goes back to the name that opened it', async () => {
+  it('Escape closes it, changes nothing, and focus goes back to the court’s options button that led to it', async () => {
     const user = userEvent.setup()
     const s = start(6)
     renderWith(s)
-    await user.click(replaceButton('Cy'))
+    await openReplace(user, 'Cy')
     expect(screen.getByRole('dialog', { name: board.replaceTitle(['Cy']) })).toBeInTheDocument()
     await user.keyboard('{Escape}')
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(loadStack()!.session).toEqual(s)
-    expect(replaceButton('Cy')).toHaveFocus()
+    expect(optionsButton()).toHaveFocus()
   })
 
   it('with nobody to bring in: "Nobody is waiting to come in." and only Cancel', async () => {
@@ -154,7 +161,7 @@ describe('the Replace dialog (T9.5)', () => {
     // Four players, all on court.
     const s = start(4)
     renderWith(s)
-    await user.click(replaceButton('Ana'))
+    await openReplace(user, 'Ana')
     const dialog = screen.getByRole('dialog', { name: board.replaceTitle(['Ana']) })
     expect(within(dialog).getByText(board.replaceNobody)).toBeInTheDocument()
     expect(within(dialog).queryByRole('combobox')).toBeNull()
@@ -172,7 +179,7 @@ describe('the Replace dialog (T9.5)', () => {
     const user = userEvent.setup()
     // Ana & Cy vs Ben & Dee; only Eli & Fay (locked) waiting.
     renderWith(start(6, [['Eli', 'Fay']]))
-    await user.click(replaceButton('Ana'))
+    await openReplace(user, 'Ana')
     const dialog = screen.getByRole('dialog', { name: board.replaceTitle(['Ana']) })
     expect(within(dialog).getByText(board.replaceNobody)).toBeInTheDocument()
     expect(within(dialog).queryByRole('combobox')).toBeNull()

@@ -74,7 +74,8 @@ describe('the ?tv=1 window', () => {
     renderTvWindow()
     await userEvent.setup().click(screen.getByRole('button', { name: paddleStack.tv.exit }))
     expect(window.close).toHaveBeenCalled()
-    await screen.findByRole('button', { name: paddleStack.tv.open }, { timeout: 1000 })
+    // The organizer's board: its session menu (T10.3a; TV mode moved into it).
+    await screen.findByRole('button', { name: paddleStack.session.menu }, { timeout: 1000 })
     expect(screen.getByTestId('where')).toHaveTextContent(/^\/paddle-stack$/)
   })
 })
