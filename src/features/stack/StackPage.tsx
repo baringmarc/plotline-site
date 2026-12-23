@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { paddleStack } from '../../config/paddleStack'
 import { useHideSiteChrome } from '../../routes/siteChrome'
-import { Board } from './Board'
+import { Board, type BoardTab } from './Board'
 import type { Act } from './act'
 import { createSession, fillCourts, StackError } from './engine'
 import { loadStackFonts } from './fonts'
@@ -40,6 +40,7 @@ export function StackPage() {
   const [speakable] = useState(() => canSpeak())
   const [voiceOn, setVoiceOn] = useState(() => speakable && loadVoicePref())
   const [tvOpen, setTvOpen] = useState(false)
+  const [tab, setTab] = useState<BoardTab>('courts')
   const [nowOn, setNowOn] = useState<number | null>(null)
   /** A hand-off link that couldn't be used (T6.3), and a hand-off waiting for the organizer's answer. */
   const [handoffNote, setHandoffNote] = useState<string | null>(null)
@@ -228,6 +229,7 @@ export function StackPage() {
   const begin = (session: Session) => {
     setSteps([])
     setMessage(null)
+    setTab('courts')
     commit({ session: fillCourts(session, Date.now()), ended: false })
     started.current = true
   }
@@ -376,7 +378,7 @@ export function StackPage() {
       )}
       {running && !tvOpen && (
         <>
-          <Board session={state.session} now={now} target={state.target ?? DEFAULT_TARGET} onTarget={setTarget} act={act} />
+          <Board session={state.session} now={now} target={state.target ?? DEFAULT_TARGET} onTarget={setTarget} act={act} tab={tab} onTab={setTab} />
           <Message message={message} onUndo={canUndo} onDone={clearMessage} />
         </>
       )}

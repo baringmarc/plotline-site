@@ -1,83 +1,77 @@
 import { useCallback, useState } from 'react'
 import { paddleStack } from '../../config/paddleStack'
-import { scoringOf, standings } from './engine'
+import { recentResults, scoringOf, standings } from './engine'
+import { Icon } from './Icon'
 import { ShareCardDialog } from './shareCards/ShareCardDialog'
 import type { Session } from './types'
 
-/** The standings with "Share card" on each row and "Share standings" under them; both open the card preview (T8.7). */
+const { standings: copy, share } = paddleStack
+
+/** The standings (T10.3b): a player's name opens their card, "Share standings" the group's (T8.7). */
 export function ShareableStandings({ session, label }: { session: Session; label: string }) {
   // undefined: closed; null: the group card; a player id: that player's card.
   const [card, setCard] = useState<string | null | undefined>(undefined)
   const close = useCallback(() => setCard(undefined), [])
+  const scored = session.games.some((g) => g.status === 'scored')
   return (
     <>
-      <StandingsTable session={session} label={label} onCard={setCard} />
-      <ShareBox session={session} onOpen={() => setCard(null)} />
+      <div className="sb-share-row">
+        <p>{scored ? copy.tip : copy.empty}</p>
+        <button type="button" className="sb-share-btn" disabled={!scored} onClick={() => setCard(null)}>
+          <Icon name="share" size={18} />
+          {share.button}
+        </button>
+      </div>
+      {scored && <StandingsTable session={session} label={label} onCard={setCard} />}
       {card !== undefined && <ShareCardDialog session={session} playerId={card ?? undefined} onClose={close} />}
     </>
   )
 }
 
 function StandingsTable({ session, label, onCard }: { session: Session; label: string; onCard: (playerId: string) => void }) {
-  const rows = standings(session)
   // Winner only (T9.3): no points, so no +/− column.
   const points = scoringOf(session) === 'points'
-  const s = paddleStack.standings
-  if (rows.every((r) => r.games === 0)) return <p className="hint">{s.empty}</p>
   return (
-    <div className="stack-table">
+    <div className="sb-table">
       <table aria-label={label}>
         <thead>
           <tr>
-            <th scope="col">{s.place}</th>
-            <th scope="col">{s.player}</th>
-            <th scope="col">{s.wins}</th>
-            <th scope="col">{s.losses}</th>
-            {points && <th scope="col">{s.diff}</th>}
-            <th scope="col">
-              <span className="sr-only">{paddleStack.share.cardButton}</span>
-            </th>
+            <th scope="col">{copy.place}</th>
+            <th scope="col">{copy.player}</th>
+            <th scope="col">{copy.last}</th>
+            <th scope="col">{copy.record}</th>
+            {points && <th scope="col">{copy.diff}</th>}
           </tr>
         </thead>
         <tbody>
-          {rows.map((r) => {
+          {standings(session).map((r) => {
             const diff = r.pointsFor - r.pointsAgainst
+            const recent = recentResults(session, r.playerId)
             return (
-              <tr key={r.playerId}>
+              <tr key={r.playerId} className={r.place <= 3 ? 'top' : undefined}>
                 <td>{r.place}</td>
-                <td>{r.name}</td>
-                <td>{r.wins}</td>
-                <td>{r.losses}</td>
-                {points && <td>{diff > 0 ? `+${diff}` : diff}</td>}
                 <td>
-                  <button
-                    type="button"
-                    className="stack-card-btn"
-                    aria-label={paddleStack.share.cardButtonFor(r.name)}
-                    onClick={() => onCard(r.playerId)}
-                  >
-                    {paddleStack.share.cardButton}
+                  <button type="button" aria-label={share.cardButtonFor(r.name)} onClick={() => onCard(r.playerId)}>
+                    {r.name}
                   </button>
                 </td>
+                <td>
+                  <span className="sb-dots" aria-hidden="true">
+                    {recent.map((x, i) => (
+                      <i key={i} className={x === 'W' ? 'won' : undefined} />
+                    ))}
+                  </span>
+                  <span className="sr-only">{copy.recent(recent)}</span>
+                </td>
+                <td>
+                  {r.wins}–{r.losses}
+                </td>
+                {points && <td>{diff > 0 ? `+${diff}` : diff < 0 ? `−${-diff}` : 0}</td>}
               </tr>
             )
           })}
         </tbody>
       </table>
-    </div>
-  )
-}
-
-/** "Share standings": opens the group card's preview (T5.5, T8.7). Enabled once a game is scored. */
-function ShareBox({ session, onOpen }: { session: Session; onOpen: () => void }) {
-  const scored = session.games.some((g) => g.status === 'scored')
-  return (
-    <div className="stack-share">
-      <div>
-        <button type="button" className="btn main" disabled={!scored} onClick={onOpen}>
-          {paddleStack.share.button}
-        </button>
-      </div>
     </div>
   )
 }

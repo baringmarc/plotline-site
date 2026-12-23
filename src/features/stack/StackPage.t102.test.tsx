@@ -146,6 +146,16 @@ const boardText = () => [
 ]
 
 const click = (user: User, name: string) => user.click(screen.getByRole('button', { name }))
+/** A side's Options (in the line or on a break) → this item (T10.3b). */
+async function option(user: User, names: string[], item: string) {
+  await click(user, board.playerOptions(names))
+  await user.click(within(screen.getByRole('dialog', { name: names.join(' & ') })).getByRole('button', { name: item }))
+}
+/** A waiting match's Options → Cancel match, or one of its sides (T10.3b). */
+async function matchOption(user: User, a: string, b: string, item: string) {
+  await click(user, board.matchOptions(a, b))
+  await user.click(within(screen.getByRole('dialog', { name: board.matchEntry(a, b) })).getByRole('button', { name: item }))
+}
 /** Taps the side that won (team A first), then Other score for any score. */
 async function enterScore(user: User, n: number, a: number, b: number) {
   const sides = within(court(n)).getAllByRole('button', { name: (name) => name.endsWith(board.sideWon('', n)) })
@@ -251,7 +261,7 @@ describe('the Undo button (T10.2)', () => {
     expectNoUndoButton()
     await startStack(user, NAMES.slice(0, 6))
     expect(await canUndo(user)).toBe(false)
-    await click(user, `${board.timeOut} Eli`)
+    await option(user, ['Eli'], board.takeBreak)
     expect(await canUndo(user)).toBe(true)
     await endSession(user)
     expect(screen.getByRole('heading', { name: ended.title })).toBeInTheDocument()
@@ -273,8 +283,8 @@ const CASES: Case[] = [
   ['a score in Winners vs Losers', () => twelve({ format: 'winners-losers' }), (user) => enterScore(user, 2, 11, 9)],
   ['a winner', () => twelve({ scoring: 'winner' }), (user) => click(user, board.sideWon('Ben & Dee', 1))],
   ['no score', twelve, (user) => noScore(user, 2)],
-  ['a removal', twelve, (user) => click(user, `${board.remove} Jo`)],
-  ['a time out', twelve, (user) => click(user, `${board.timeOut} Ida`)],
+  ['a removal', twelve, (user) => option(user, ['Jo'], board.leaves)],
+  ['a time out', twelve, (user) => option(user, ['Ida'], board.takeBreak)],
   [
     'back in line',
     () => {
@@ -302,14 +312,21 @@ const CASES: Case[] = [
   ['a busy court set to close', twelve, (user) => click(user, board.closeCourt(2))],
   ['Keep court', () => closeLastCourt(twelve()), async (user) => user.click((await courtMenu(user, 2)).getByRole('button', { name: board.keepCourt }))],
   ['the score that closed a court', () => closeLastCourt(twelve()), (user) => enterScore(user, 2, 11, 3)],
-  ['a pair locked', twelve, async (user, s) => void (await user.selectOptions(screen.getByRole('combobox', { name: board.pairWith('Ida') }), idOf(s, 'Kit')))],
+  [
+    'a pair locked',
+    twelve,
+    async (user) => {
+      await option(user, ['Ida'], board.pair)
+      await user.click(within(screen.getByRole('dialog', { name: 'Ida' })).getByRole('button', { name: 'Kit' }))
+    },
+  ],
   [
     'a pair unlocked',
     () => {
       const s = twelve()
       return lockPair(s, idOf(s, 'Ida'), idOf(s, 'Kit'))
     },
-    (user) => click(user, `${board.unlock} Ida & Kit`),
+    (user) => option(user, ['Ida', 'Kit'], board.unlock),
   ],
   [
     'a fixed match set up',
@@ -334,7 +351,7 @@ const CASES: Case[] = [
       const s = twelve()
       return addMatch(s, team(s, ['Ida', 'Kit']), team(s, ['Jo', 'Lu']))
     },
-    (user) => click(user, board.matchCancelLabel('Ida & Kit', 'Jo & Lu')),
+    (user) => matchOption(user, 'Ida & Kit', 'Jo & Lu', board.matchCancel),
   ],
   [
     'a time out that cancelled a fixed match',
@@ -342,7 +359,10 @@ const CASES: Case[] = [
       const s = twelve()
       return addMatch(s, team(s, ['Ida', 'Kit']), team(s, ['Jo', 'Lu']))
     },
-    (user) => click(user, `${board.timeOut} Lu`),
+    async (user) => {
+      await matchOption(user, 'Ida & Kit', 'Jo & Lu', 'Lu')
+      await user.click(within(screen.getByRole('dialog', { name: 'Lu' })).getByRole('button', { name: board.takeBreak }))
+    },
   ],
   ['players added', twelve, (user) => addPlayer(user, 'Mo')],
   [
@@ -396,7 +416,7 @@ describe('several undos (T10.2)', () => {
     renderWith(states[0])
     const actions = [
       () => enterScore(user, 1, 11, 7),
-      () => click(user, `${board.timeOut} Ana`),
+      () => option(user, ['Ana'], board.takeBreak),
       () => noScore(user, 2),
       () => click(user, board.addCourt),
       () => addPlayer(user, 'Mo'),
@@ -419,7 +439,7 @@ describe('several undos (T10.2)', () => {
     const user = userEvent.setup()
     const s = twelve()
     renderWith(s)
-    await click(user, `${board.timeOut} Ida`)
+    await option(user, ['Ida'], board.takeBreak)
     const afterBreak = saved()
     // The wrong way round, undone, then entered right.
     await enterScore(user, 1, 7, 11)
@@ -468,7 +488,7 @@ describe('an action that changes nothing adds no step (T10.2)', () => {
     const user = userEvent.setup()
     const s = twelve()
     renderWith(s)
-    await click(user, `${board.timeOut} Ida`)
+    await option(user, ['Ida'], board.takeBreak)
     await addPlayer(user, 'Ben')
     await undo(user)
     expect(saved()).toEqual(s)
@@ -505,9 +525,9 @@ describe('the steps are kept in memory only (T10.2)', () => {
   it('a reload clears them; an undo made before it stays', async () => {
     const user = userEvent.setup()
     const { unmount } = renderWith(twelve())
-    await click(user, `${board.timeOut} Ida`)
+    await option(user, ['Ida'], board.takeBreak)
     const kept = saved()
-    await click(user, `${board.timeOut} Jo`)
+    await option(user, ['Jo'], board.takeBreak)
     await undo(user)
     expect(await canUndo(user)).toBe(true)
     unmount()
@@ -519,7 +539,7 @@ describe('the steps are kept in memory only (T10.2)', () => {
     const user = userEvent.setup()
     vi.spyOn(window, 'confirm').mockReturnValue(true)
     renderWith(twelve())
-    await click(user, `${board.timeOut} Ida`)
+    await option(user, ['Ida'], board.takeBreak)
     expect(await canUndo(user)).toBe(true)
     await user.click(await menuItem(user, paddleStack.restart))
     await startStack(user, NAMES.slice(0, 5))
@@ -531,7 +551,7 @@ describe('the steps are kept in memory only (T10.2)', () => {
     vi.spyOn(window, 'confirm').mockReturnValue(false)
     const s = twelve()
     renderWith(s)
-    await click(user, `${board.timeOut} Ida`)
+    await option(user, ['Ida'], board.takeBreak)
     await user.click(await menuItem(user, paddleStack.restart))
     await undo(user)
     expect(saved()).toEqual(s)
@@ -540,7 +560,7 @@ describe('the steps are kept in memory only (T10.2)', () => {
   it('End session clears them', async () => {
     const user = userEvent.setup()
     renderWith(twelve())
-    await click(user, `${board.timeOut} Ida`)
+    await option(user, ['Ida'], board.takeBreak)
     expect(await canUndo(user)).toBe(true)
     await endSession(user)
     await click(user, ended.again)
@@ -564,7 +584,7 @@ describe('the steps are kept in memory only (T10.2)', () => {
     window.history.replaceState(null, '', url)
     render(page(url))
     const replace = await screen.findByRole('button', { name: handoff.replace })
-    await click(user, `${board.timeOut} Ida`)
+    await option(user, ['Ida'], board.takeBreak)
     expect(await canUndo(user)).toBe(true)
     await user.click(replace)
     expect(saved()).toMatchObject({ title: 'Claudex Open Play', courts: 3, players: [] })
@@ -574,7 +594,7 @@ describe('the steps are kept in memory only (T10.2)', () => {
   it('a change made in another window clears them', async () => {
     const user = userEvent.setup()
     renderWith(twelve())
-    await click(user, `${board.timeOut} Ida`)
+    await option(user, ['Ida'], board.takeBreak)
     expect(await canUndo(user)).toBe(true)
     const other = timeOut(saved(), idOf(saved(), 'Jo'))
     act(() => {
@@ -589,7 +609,7 @@ describe('the steps are kept in memory only (T10.2)', () => {
     const user = userEvent.setup()
     const s = twelve()
     renderWith(s)
-    await click(user, `${board.timeOut} Ida`)
+    await option(user, ['Ida'], board.takeBreak)
     act(() => {
       window.dispatchEvent(new StorageEvent('storage', { key: VOICE_PREF_KEY }))
     })
@@ -601,7 +621,7 @@ describe('the steps are kept in memory only (T10.2)', () => {
     const user = userEvent.setup()
     const s = twelve()
     renderWith(s)
-    await click(user, `${board.timeOut} Ida`)
+    await option(user, ['Ida'], board.takeBreak)
     await user.click(await menuItem(user, tv.open))
     await click(user, tv.exit)
     await undo(user)

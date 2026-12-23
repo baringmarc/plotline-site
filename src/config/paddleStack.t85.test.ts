@@ -8,7 +8,7 @@
 //   `start.levels: { value: Level; label }[]` (1–3), `start.pairsHint`;
 // - T8.9 (Teams removed): `start.teamsLabel`, `start.teams`, `start.pairLabel`, `start.needEven` are gone;
 //   `start.pairWith(name)`, `start.pairPlaceholder`, `start.unlock`, `start.needAllPairs` are new, `start.pairsHint`
-//   is reworded (no pairing by list order); `board.pairWith(name)`, `board.pairPlaceholder`, `board.unlock`,
+//   is reworded (no pairing by list order); `board.pair`, `board.pairWho`, `board.playerOptions(names)` (T10.3b), `board.unlock`,
 //   `board.addPairLabel`, `board.addPairFirst`, `board.addPairSecond`, `board.addPairSubmit` are new;
 // - `guide.sections` and `faq` describe all six formats and the options (levels, locked pairs), and no longer
 //   present Round Robin as a separate format or name a Teams mode (Open queue / Fixed pairs).
@@ -125,17 +125,17 @@ describe('paddleStack.start (T8.5: players, levels; T8.9: pair locks)', () => {
 
 describe('paddleStack.board (T8.9: pair locks and Add a pair)', () => {
   it('has the pair lock labels and the Add a pair form copy', () => {
-    for (const k of ['pairPlaceholder', 'unlock', 'addPairLabel', 'addPairFirst', 'addPairSecond', 'addPairSubmit'] as const) {
+    for (const k of ['pair', 'pairWho', 'unlock', 'addPairLabel', 'addPairFirst', 'addPairSecond', 'addPairSubmit'] as const) {
       expect(nonEmpty(board[k]), k).toBe(true)
     }
   })
 
-  it('pairWith names the player; the two Add a pair boxes have different labels (found by label)', () => {
-    expect(board.pairWith('Ana')).toContain('Ana')
-    expect(board.pairWith('Ana')).not.toBe(board.pairWith('Ben'))
+  it('playerOptions names the player (T10.3b); the two Add a pair boxes have different labels (found by label)', () => {
+    expect(board.playerOptions(['Ana'])).toContain('Ana')
+    expect(board.playerOptions(['Ana'])).not.toBe(board.playerOptions(['Ben']))
     expect(board.addPairFirst).not.toBe(board.addPairSecond)
     expect(board.addPairLabel).not.toBe(board.addLabel)
-    for (const k of ['timeOut', 'remove', 'backInLine'] as const) expect(board.unlock, k).not.toBe(board[k])
+    for (const k of ['pair', 'takeBreak', 'leaves', 'backInLine'] as const) expect(board.unlock, k).not.toBe(board[k])
   })
 })
 

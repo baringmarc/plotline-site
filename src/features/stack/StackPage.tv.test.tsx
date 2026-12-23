@@ -314,7 +314,9 @@ describe('StackPage call-outs (T5.4 a court is announced once when it fills)', (
     expect(expectedCallOut(1)).not.toBe('Court 1: Andrew and Juan, versus Maria and Jose.')
     // A change that fills no court is not announced.
     const waiting = within(screen.getByRole('region', { name: board.upNext })).getAllByRole('listitem')[0]
-    await user.click(within(waiting).getByRole('button', { name: re(board.timeOut) }))
+    await user.click(within(waiting).getByRole('button', { name: re(board.playerOptions([''])) }))
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: board.takeBreak }))
+    expect(loadStack()!.session.players.filter((p) => p.status === 'out')).toHaveLength(1)
     expect(announce).toHaveBeenCalledTimes(2)
   })
 

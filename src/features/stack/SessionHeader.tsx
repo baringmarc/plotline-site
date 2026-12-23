@@ -6,6 +6,7 @@ import type { LiveController } from './live/useLiveStack'
 import { MenuItem } from './MenuItem'
 import { Sheet } from './Sheet'
 import type { Session } from './types'
+import { useWide } from './useWide'
 import { announce, callOutText } from './voice'
 
 const { session: copy, board, end, tv, voice } = paddleStack
@@ -28,6 +29,7 @@ interface SessionHeaderProps {
 export function SessionHeader({ session, live, headingRef, speakable, voiceOn, onVoice, onTv, onUndo, onEnd, onRestart }: SessionHeaderProps) {
   const [open, setOpen] = useState<'menu' | 'live' | 'end' | null>(null)
   const close = () => setOpen(null)
+  const wide = useWide()
   const format = paddleStack.formats.find((f) => f.id === session.format)?.label
   const players = session.players.filter((p) => p.status !== 'removed').length
   const liveState = !live.key ? 'off' : live.status?.state === 'reconnecting' ? 'reconnecting' : live.status?.state === 'stopped' ? 'stopped' : 'on'
@@ -48,6 +50,17 @@ export function SessionHeader({ session, live, headingRef, speakable, voiceOn, o
       <button type="button" className={`sb-live-btn ${liveState}`} onClick={() => setOpen('live')}>
         {copy.live[liveState]}
       </button>
+      {wide && (
+        <>
+          <button type="button" className="sb-soft-btn sb-header-btn" onClick={onTv}>
+            <Icon name="tv" size={20} />
+            {tv.open}
+          </button>
+          <button type="button" className="sb-soft-btn sb-header-btn dark" onClick={() => setOpen('end')}>
+            {end.button}
+          </button>
+        </>
+      )}
       <button type="button" className="sb-icon-btn sb-menu-btn" aria-label={copy.menu} onClick={() => setOpen('menu')}>
         <Icon name="more" />
       </button>

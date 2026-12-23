@@ -710,15 +710,8 @@ form.formcard > .btn { align-self: flex-start; }
 .stack-line ol { counter-reset: line; }
 .stack-line ol li::before { content: counter(line) '.'; color: var(--text-soft); font-variant-numeric: tabular-nums; min-width: 1.6em; }
 .stack-line li span, .stack-out li span { flex: 1 1 auto; font-weight: 700; overflow-wrap: anywhere; }
-/* T8.9: the Pair with… picker on the board, and a locked pair in the line or on a time out. */
-.stack-line .stack-pair-pick, .stack-out .stack-pair-pick { width: auto; max-width: 100%; min-height: 40px; padding: 4px 12px; border-radius: 999px; font-size: 16px; }
-.stack-line li.stack-line-pair, .stack-out li.stack-line-pair { box-shadow: inset 0 0 0 1.5px var(--highlight); }
 .stack-add-pair-title { margin: 0; font-weight: 700; font-size: 14px; }
-/* T9.6: a fixed match in Up next (one entry, its members' buttons underneath), the button that sets one up, and its dialog. */
-.stack-line li.stack-line-match { outline: 1.5px dashed var(--text-soft); outline-offset: -1.5px; }
-.stack-match-members { flex-basis: 100%; display: grid; gap: 6px; padding-left: 1.6em; }
-.stack-match-member { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.stack-match-member b { flex: 1 1 auto; overflow-wrap: anywhere; }
+/* T9.6: the button that sets a fixed match up, and its dialog. */
 .stack-match-open { margin-top: 10px; }
 .stack-match-backdrop {
   position: fixed; inset: 0; z-index: 60; background: rgba(20, 14, 12, 0.6);
@@ -880,13 +873,7 @@ form.formcard > .btn { align-self: flex-start; }
 .stack-my-card select { min-height: 44px; width: 100%; max-width: 360px; font: inherit; }
 .stack-my-card-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 
-/* Paddle Stack: share cards (T8.7). "Share card" on each standings row, and the preview dialog. */
-.stack-table td:last-child { text-align: right; padding-right: 0; }
-.stack-card-btn {
-  font: inherit; font-size: 13px; font-weight: 700; color: var(--highlight); background: none;
-  border: 1px solid var(--line); border-radius: 999px; padding: 6px 12px; cursor: pointer; white-space: nowrap;
-}
-.stack-card-btn:hover { border-color: var(--highlight); }
+/* Paddle Stack: share cards (T8.7), the preview dialog. */
 .stack-card-backdrop {
   position: fixed; inset: 0; z-index: 60; background: rgba(20, 14, 12, 0.6);
   display: flex; align-items: flex-start; justify-content: center; overflow-y: auto; padding: 16px;
@@ -1021,6 +1008,9 @@ form.formcard > .btn { align-self: flex-start; }
 .sb-next-front { margin-top: 12px; justify-content: space-around; }
 .paddle-stack .sb-next-player { flex: 0 1 96px; min-width: 0; display: grid; justify-items: center; align-content: start; gap: 5px; text-align: center; font: 700 14px/1.1 var(--stack-display); overflow-wrap: anywhere; }
 .sb-next-player > span { min-width: 0; max-width: 100%; }
+.sb-next-long .sb-next-teams > div { flex-direction: column; }
+.sb-next-long .sb-next-front { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.paddle-stack .sb-next-long .sb-next-player { flex: none; grid-template-columns: auto minmax(0, 1fr); justify-items: start; align-items: center; gap: 8px; text-align: left; }
 .sb-paddle { flex: none; display: block; }
 .sb-paddle-grip { fill: var(--warm-white); }
 .sb-paddle-face { fill: var(--warm-white); stroke: var(--warm-white); stroke-width: 2; }
@@ -1104,3 +1094,68 @@ form.formcard > .btn { align-self: flex-start; }
 .sb-sheet .chipbtn { min-height: 44px; }
 .sb-menu-voice .hint { grid-column: 2 / -1; margin: -4px 0 0; }
 .sb-sheet .stack-live { margin: 0; padding: 0; }
+
+/* T10.3b: the line, the standings, the phone's tabs and the wide layout. */
+.paddle-stack :is(.sb-line, .sb-standings) { background: var(--surface); border-radius: 20px; padding: 16px; margin: 0; }
+.paddle-stack :is(.sb-line, .sb-standings) h2 { margin: 0 0 8px; font-size: 19px; }
+.sb-line h2:focus { outline: none; }
+/* On a phone the tab already says it, so the heading is for screen readers only. */
+.paddle-stack .sb-tabbed :is(.sb-standings h2, .sb-line h2.grouped) { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.sb-line-group + .sb-line-group { margin-top: 18px; }
+.sb-line-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.paddle-stack .sb-line-head h3 { margin: 0; font-size: 16px; }
+.sb-line-head span { font-size: 14px; color: var(--text-soft); }
+.sb-line :is(ol, ul) { list-style: none; margin: 6px 0 0; padding: 0; }
+.sb-row { position: relative; display: flex; align-items: center; gap: 10px; min-height: 56px; border-top: 1px solid var(--line); }
+.sb-row-place { flex: none; min-width: 1.4em; font-size: 14px; color: var(--text-soft); font-variant-numeric: tabular-nums; }
+.paddle-stack .sb-row b { flex: 1; min-width: 0; font: 800 17px/1.2 var(--stack-display); overflow-wrap: anywhere; }
+.sb-row-games { flex: none; font-size: 14px; color: var(--text-soft); }
+.sb-row-pair { flex: 1; min-width: 0; display: grid; gap: 2px; padding: 8px 0; }
+.sb-row-options { margin-right: -10px; }
+/* The whole row opens the menu, not only its dots. */
+.sb-row-options::after { content: ''; position: absolute; inset: 0; border-radius: 12px; }
+.sb-row-options:hover::after { background: color-mix(in srgb, var(--panel) 40%, transparent); }
+.sb-row .sb-row-back { position: relative; z-index: 1; min-height: 44px; padding: 0 14px; font-size: 14px; }
+.sb-line .sb-paddle-face, .sb-sheet-head .sb-paddle-face { stroke: var(--text); }
+.sb-line .sb-paddle-grip, .sb-sheet-head .sb-paddle-grip { fill: var(--text); }
+.sb-line .stack-match-open .chipbtn { min-height: 44px; }
+.sb-line .stack-add { max-width: none; }
+.sb-sheet-title { flex: 1; min-width: 0; }
+.sb-sheet-title p { margin: 2px 0 0; font-size: 14px; color: var(--text-soft); }
+
+.sb-share-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
+.sb-share-row p { margin: 0; font-size: 14px; color: var(--text-soft); }
+.sb-share-btn { flex: none; display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; border: 0; border-radius: 14px; background: var(--sage); color: var(--brown); font: 700 15px var(--sans); cursor: pointer; }
+.sb-share-btn:disabled { opacity: 0.55; cursor: default; }
+.sb-table table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.sb-table th { padding: 4px 6px; text-align: left; font-size: 13px; color: var(--text-soft); }
+.sb-table td { padding: 0 6px; border-top: 1px solid var(--line); font-size: 14px; }
+.sb-table :is(th, td):first-child { padding-left: 0; width: 1.8em; font-weight: 700; color: var(--text-soft); }
+.sb-table :is(th, td):nth-child(n + 4) { text-align: right; white-space: nowrap; }
+.sb-table :is(th, td):last-child { padding-right: 0; }
+.sb-table td:nth-child(4) { font-weight: 700; font-size: 16px; }
+.paddle-stack .sb-table td button { width: 100%; min-height: 46px; padding: 4px 0; border: 0; background: transparent; color: var(--text); text-align: left; font: 800 16px/1.15 var(--stack-display); overflow-wrap: anywhere; cursor: pointer; }
+.sb-table td button:hover { text-decoration: underline; text-underline-offset: 3px; }
+.sb-table .top td:first-child { color: var(--highlight); font-size: 18px; }
+.paddle-stack .sb-table .top td button { font-size: 19px; min-height: 56px; }
+.sb-dots { display: flex; gap: 4px; }
+.sb-dots i { width: 9px; height: 9px; box-sizing: border-box; border: 1.5px solid var(--ok); border-radius: 50%; }
+.sb-dots .won { background: var(--ok); }
+
+.sb-panel { display: flex; flex-direction: column; gap: 12px; }
+.sb-panel[hidden] { display: none; }
+.sb-tabs {
+  position: fixed; inset: auto 0 0; z-index: 40; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px;
+  padding: 8px 12px calc(8px + env(safe-area-inset-bottom, 0px)); background: var(--bg-alt); border-top: 1px solid var(--line);
+}
+.sb-tabs button { min-height: 48px; border: 0; border-radius: 16px; background: transparent; color: var(--text); font: 700 15px var(--sans); cursor: pointer; }
+.sb-tabs [aria-selected='true'] { background: var(--text); color: var(--bg-alt); }
+.sb-page:has(.sb-tabs) { padding-bottom: calc(84px + env(safe-area-inset-bottom, 0px)); }
+.sb-page:has(.sb-tabs) .sb-message { bottom: calc(76px + env(safe-area-inset-bottom, 0px)); }
+.sb-header-btn { display: flex; align-items: center; gap: 8px; }
+.sb-header-btn.dark { background: var(--text); color: var(--bg-alt); }
+.paddle-stack.sb-page:has(.sb-wide) { max-width: 1240px; }
+/* The courts with the standings under them, and the line beside both. */
+.sb-wide { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 340px); grid-template-rows: auto 1fr; gap: 14px 18px; align-items: start; }
+.sb-wide .sb-panel { gap: 14px; min-width: 0; }
+.sb-wide .sb-panel-line { grid-area: 1 / 2 / span 2; }

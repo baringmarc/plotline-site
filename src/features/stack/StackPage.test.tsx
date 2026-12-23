@@ -10,7 +10,8 @@
 //   `board.score.other` shows two inputs named "Score for <team names>" (starting with `board.scoreFor`), team A
 //   first; no score is in the court menu (`board.courtOptions(n)`); End session and Start over are in the session
 //   menu (`session.menu`), and while a session runs the lead and the venue block are hidden; "Up next" is a region named
-//   `board.upNext` with one listitem per waiting player, each with "Time out" and "Remove" buttons;
+//   `board.upNext` with one listitem per waiting player, each with an Options button (`board.playerOptions(names)`,
+//   T10.3b) that opens a dialog named by the player: `board.takeBreak`, `board.leaves`;
 // - standings a table named `standings.title` (final: `ended.title`).
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -82,6 +83,13 @@ function expectLine(names: string[]) {
   const items = lineNames()
   expect(items).toHaveLength(names.length)
   names.forEach((name, i) => expect(items[i], `line position ${i + 1}`).toContain(name))
+}
+
+/** Options on the line's entry at `index` (0 is the front) → this item in the player's menu (T10.3b). */
+async function lineOption(user: User, index: number, name: string, item: string) {
+  const entry = within(upNext()).getAllByRole('listitem')[index]
+  await user.click(within(entry).getByRole('button', { name: board.playerOptions([name]) }))
+  await user.click(within(screen.getByRole('dialog', { name })).getByRole('button', { name: item }))
 }
 
 /** The two side buttons on court `n` ("Andrew & Juan won, court 1"), team A first; [] on a free court. */
@@ -271,14 +279,14 @@ describe('StackPage board (T5.3)', () => {
     await startStack(user)
     await enterScore(user, 1, 11, 5)
     const table = await standingsTable(user)
-    for (const h of [standings.player, standings.wins, standings.losses]) {
+    for (const h of [standings.player, standings.last, standings.record]) {
       expect(within(table).getByRole('columnheader', { name: h })).toBeInTheDocument()
     }
-    expect(rowFor(table, 'Andrew')[standings.wins]).toBe('1')
-    expect(rowFor(table, 'Andrew')[standings.losses]).toBe('0')
-    expect(rowFor(table, 'Juan')[standings.wins]).toBe('1')
-    expect(rowFor(table, 'Maria')[standings.wins]).toBe('0')
-    expect(rowFor(table, 'Maria')[standings.losses]).toBe('1')
+    expect(rowFor(table, 'Andrew')[standings.record]).toBe('1–0')
+    expect(rowFor(table, 'Juan')[standings.record]).toBe('1–0')
+    expect(rowFor(table, 'Maria')[standings.record]).toBe('0–1')
+    expect(rowFor(table, 'Jose')[standings.record]).toBe('0–1')
+    expect(rowFor(table, 'Ana')[standings.record]).toBe('0–0')
     expect(rowFor(table, 'Andrew')[standings.diff]).toContain('6')
     const rows = within(table).getAllByRole('row').map((r) => r.textContent ?? '')
     const at = (n: string) => rows.findIndex((t) => t.includes(n))
@@ -344,8 +352,7 @@ describe('StackPage board (T5.3)', () => {
     renderPage()
     await startStack(user, { names: `${SIX}\n7. Cara` })
     expectLine(['Ana', 'Ben', 'Cara'])
-    const ana = within(upNext()).getAllByRole('listitem')[0]
-    await user.click(within(ana).getByRole('button', { name: re(board.timeOut) }))
+    await lineOption(user, 0, 'Ana', board.takeBreak)
     expectLine(['Ben', 'Cara'])
     expect(screen.getByText(board.onBreak)).toBeInTheDocument()
     const back = screen.getByRole('button', { name: re(board.backInLine) })
@@ -361,8 +368,7 @@ describe('StackPage board (T5.3)', () => {
     const user = userEvent.setup()
     renderPage()
     await startStack(user, { names: `${SIX}\n7. Cara` })
-    const ana = within(upNext()).getAllByRole('listitem')[0]
-    await user.click(within(ana).getByRole('button', { name: re(board.timeOut) }))
+    await lineOption(user, 0, 'Ana', board.takeBreak)
     await enterScore(user, 1, 11, 7)
     expectOnCourt(1, ['Ben', 'Cara', 'Andrew', 'Maria'])
     expect(court(1)).not.toHaveTextContent('Ana')
@@ -374,7 +380,7 @@ describe('StackPage board (T5.3)', () => {
     await startStack(user)
     const ben = within(upNext()).getAllByRole('listitem')[1]
     expect(ben).toHaveTextContent('Ben')
-    await user.click(within(ben).getByRole('button', { name: re(board.remove) }))
+    await lineOption(user, 1, 'Ben', board.leaves)
     expectLine(['Ana'])
     expect(loadStack()?.session.players.find((p) => p.name === 'Ben')?.status).toBe('removed')
   })
@@ -424,7 +430,7 @@ describe('StackPage storage (T5.3)', () => {
     expectOnCourt(1, ['Ana', 'Ben', 'Andrew', 'Maria'])
     expectLine(['Juan', 'Jose'])
     const table = await standingsTable(user)
-    expect(rowFor(table, 'Andrew')[standings.wins]).toBe('1')
+    expect(rowFor(table, 'Andrew')[standings.record]).toBe('1–0')
   })
 
   it('opens a session saved earlier straight on the board', () => {
@@ -509,8 +515,8 @@ describe('StackPage end session (T5.3)', () => {
 
     expect(screen.getByRole('heading', { name: ended.title })).toBeInTheDocument()
     const table = screen.getByRole('table', { name: ended.title })
-    expect(rowFor(table, 'Andrew')[standings.wins]).toBe('1')
-    expect(rowFor(table, 'Maria')[standings.losses]).toBe('1')
+    expect(rowFor(table, 'Andrew')[standings.record]).toBe('1–0')
+    expect(rowFor(table, 'Maria')[standings.record]).toBe('0–1')
     expect(screen.queryByRole('region', { name: `${board.court} 1` })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: session.menu })).not.toBeInTheDocument()
     expect(screen.queryByRole('region', { name: board.upNext })).not.toBeInTheDocument()

@@ -7,6 +7,7 @@
 // "<format label>, <n> players" (`players(n)`; removed players not counted); a live button named by its text,
 // `live.off` / `live.on` / `live.reconnecting` / `live.stopped`, opening the dialog `live.title` with `GoLivePanel`; a
 // button `menu` opening the dialog of that name. TV, live, undo, end and restart close the menu.
+// T10.3b: Take a break and Leaves for the day are in a player's Options, and a wide header has TV mode and End session.
 // TV mode itself is in StackPage.tv.test.tsx, Undo in StackPage.t102.test.tsx, the site's own nav and footer in
 // src/routes/siteChrome.t103a.test.tsx, focus in StackPage.focus.t103a.test.tsx.
 // The live API and the voice are mocked (never the network); storage, the live hook and the publisher are the real ones.
@@ -99,6 +100,11 @@ async function openMenu(user: User) {
   await user.click(button(copy.menu))
   return within(screen.getByRole('dialog', { name: copy.menu }))
 }
+/** A waiting player's Options → this item (T10.3b). */
+async function playerItem(user: User, name: string, item: string) {
+  await user.click(button(board.playerOptions([name])))
+  await user.click(within(screen.getByRole('dialog', { name })).getByRole('button', { name: item }))
+}
 
 // ---------- the header ----------
 
@@ -128,7 +134,7 @@ describe('the session header (T10.3a)', () => {
     s = timeOut(s, idOf(s, 'Eli'))
     renderWith(s)
     expect(screen.getByText(wholeText(`${formatLabel('fair')}, ${copy.players(6)}`))).toBeInTheDocument()
-    await user.click(button(`${board.remove} Fay`))
+    await playerItem(user, 'Fay', board.leaves)
     expect(screen.getByText(wholeText(`${formatLabel('fair')}, ${copy.players(5)}`))).toBeInTheDocument()
   })
 
@@ -174,7 +180,7 @@ describe('the live button says how the live link is (T10.3a)', () => {
     saveLiveKey({ code: 'KEPT', secret: 'KEPTSECRET', version: 3 })
     renderWith(six())
     expect(screen.queryByRole('button', { name: copy.live.off })).toBeNull()
-    await user.click(button(`${board.timeOut} Eli`))
+    await playerItem(user, 'Eli', board.takeBreak)
     await user.click(await screen.findByRole('button', { name: copy.live.on }))
     const dialog = within(screen.getByRole('dialog', { name: copy.live.title }))
     expect((dialog.getByLabelText(live.linkLabel) as HTMLInputElement).value).toContain('/paddle-stack/live/KEPT')
@@ -186,7 +192,7 @@ describe('the live button says how the live link is (T10.3a)', () => {
     publishLiveStack.mockReset().mockRejectedValue(new TypeError('Failed to fetch'))
     saveLiveKey({ code: 'KEPT', secret: 'KEPTSECRET', version: 3 })
     renderWith(six())
-    await user.click(button(`${board.timeOut} Eli`))
+    await playerItem(user, 'Eli', board.takeBreak)
     expect(await screen.findByRole('button', { name: copy.live.reconnecting })).toBeEnabled()
     expect(screen.queryByRole('button', { name: copy.live.on })).toBeNull()
   })
@@ -196,7 +202,7 @@ describe('the live button says how the live link is (T10.3a)', () => {
     publishLiveStack.mockReset().mockRejectedValue(new LiveError('forbidden'))
     saveLiveKey({ code: 'KEPT', secret: 'KEPTSECRET', version: 3 })
     renderWith(six())
-    await user.click(button(`${board.timeOut} Eli`))
+    await playerItem(user, 'Eli', board.takeBreak)
     await user.click(await screen.findByRole('button', { name: copy.live.stopped }))
     expect(within(screen.getByRole('dialog', { name: copy.live.title })).getByText(live.stopped.forbidden)).toBeInTheDocument()
   })
@@ -205,12 +211,17 @@ describe('the live button says how the live link is (T10.3a)', () => {
 // ---------- the session menu ----------
 
 describe('the session menu (T10.3a)', () => {
-  it('has every option, and none of them on the page itself but Go live', async () => {
+  // T10.3b: a wide screen's header also has TV mode and End session; a phone's has neither.
+  it.each([
+    ['a phone', false, [] as string[]],
+    ['a wide screen', true, [tv.open, end.button]],
+  ])('on %s it has every option; the page itself has only Go live and the wide header’s own', async (_, wide, inHeader) => {
     const user = userEvent.setup()
+    vi.stubGlobal('matchMedia', (query: string) => ({ media: query, matches: wide, addEventListener: vi.fn(), removeEventListener: vi.fn() }))
     renderWith(six())
     const inMenu = [tv.open, tv.openWindow, voice.test, board.undo, end.button, paddleStack.restart]
     expect(copy.menu).toBe('Session menu')
-    for (const name of inMenu) expect(screen.queryByRole('button', { name }), name).toBeNull()
+    for (const name of inMenu) expect(screen.queryAllByRole('button', { name }), name).toHaveLength(inHeader.includes(name) ? 1 : 0)
     expect(screen.queryByRole('checkbox', { name: voice.label })).toBeNull()
     const menu = await openMenu(user)
     for (const name of [...inMenu, copy.live.off]) expect(menu.getByRole('button', { name }), name).toBeInTheDocument()

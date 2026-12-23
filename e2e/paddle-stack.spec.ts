@@ -11,7 +11,7 @@ import { themes, tvViewport } from './matrix.ts'
 const NAMES = ['Ana', 'Ben', 'Carla', 'Dante', 'Ella', 'Felix', 'Gia', 'Hugo', 'Ines', 'Jun'].join('\n')
 
 const startCards = '.formcard.stack-start, .stack-guide-grid > *, .stack-faq'
-const boardCards = '.sb-header, .sb-courts > *, .sb-next, .sb-courts-row, .stack-line, .stack-standings'
+const boardCards = '.sb-header, .sb-courts > *, .sb-next, .sb-courts-row, .sb-line, .sb-standings'
 const tvCards = '.stack-tv-logo, .stack-tv-title, .stack-tv-banner, .stack-tv-courts > *, .stack-tv-bottom'
 const tvJoinCards = '.stack-tv-logo, .stack-tv-title, .stack-tv-courts > *, .stack-tv-bottom-main, .stack-tv-qr'
 const TITLE = 'Sunday Open Play (ALL LEVELS)'
@@ -36,6 +36,21 @@ async function startStack(page: Page, opts: { singles?: boolean; title?: string;
 async function menu(page: Page, item: string) {
   await page.getByRole('button', { name: 'Session menu' }).click()
   await page.getByRole('dialog', { name: 'Session menu' }).getByRole('button', { name: item, exact: true }).click()
+}
+
+/** Opens one of the board's tabs (T10.3b); on a wide screen there are none, and everything shows. */
+async function tab(page: Page, name: 'Courts' | 'Line' | 'Standings') {
+  const wide = (page.viewportSize()?.width ?? 0) >= 900
+  if (wide) return
+  const it = page.getByRole('tab', { name: name === 'Line' ? /^Line \(\d+\)$/ : name })
+  await it.click()
+  await expect(it).toHaveAttribute('aria-selected', 'true')
+}
+
+/** Opens a waiting (or resting) player's or pair's menu from the line (T10.3b). */
+async function playerMenu(page: Page, names: string) {
+  await page.getByRole('region', { name: 'Up next' }).getByRole('button', { name: `Options for ${names}`, exact: true }).click()
+  return page.getByRole('dialog', { name: names, exact: true })
 }
 
 /** Picks an item from a court's menu (T10.3a). */
@@ -118,13 +133,54 @@ for (const theme of themes) {
       await expect(page.getByRole('region', { name: 'Court 1' }).getByRole('button', { name: 'Ana & Ben won, court 1' })).toBeVisible()
       const upNext = page.getByRole('region', { name: 'Up next' })
       // Lock two waiting players on the board; the pair stands at the further-back partner's spot.
-      await upNext.getByRole('combobox', { name: 'Pair Ines with…' }).selectOption({ label: 'Jun' })
+      await tab(page, 'Line')
+      const ines = await playerMenu(page, 'Ines')
+      await checkControls(page, '.sb-sheet')
+      await ines.getByRole('button', { name: 'Pair with someone' }).click()
+      await ines.getByRole('button', { name: 'Jun', exact: true }).click()
       await expect(upNext.getByRole('listitem').filter({ hasText: 'Ines & Jun' })).toBeVisible()
-      await expect(upNext.getByRole('button', { name: 'Unlock Ines & Jun' })).toBeVisible()
       await checkPage(page, testInfo, { name: `stack-board-pairs-${theme}`, cards: boardCards })
-      await upNext.getByRole('button', { name: 'Unlock Ines & Jun' }).click()
+      await (await playerMenu(page, 'Ines & Jun')).getByRole('button', { name: 'Unlock' }).click()
       await expect(upNext.getByRole('listitem').filter({ hasText: 'Ines & Jun' })).toHaveCount(0)
-      await expect(upNext.getByRole('combobox', { name: 'Pair Ines with…' })).toBeVisible()
+      await expect(upNext.getByRole('button', { name: 'Options for Ines', exact: true })).toBeVisible()
+    })
+
+    test('a waiting pair with long names and different game counts keeps its names whole (T10.3b)', async ({ page }, testInfo) => {
+      await open(page, theme)
+      const names = ['Alexandra', 'Bernadette', 'Catherine', 'Dominique', 'Ella', 'Felix', 'Gia', 'Hugo', 'Ines', 'Jun', 'Kiko', 'Lea', 'Mia', 'Christopher']
+      await page.getByRole('textbox', { name: 'Players' }).fill(names.join('\n'))
+      await page.getByRole('button', { name: /^Start / }).click()
+      await twoTaps(page, 1, 7)
+      await tab(page, 'Line')
+      const christopher = await playerMenu(page, 'Christopher')
+      await christopher.getByRole('button', { name: 'Pair with someone' }).click()
+      await christopher.getByRole('button', { name: 'Alexandra', exact: true }).click()
+      const row = page.getByRole('region', { name: 'Up next' }).getByRole('listitem').filter({ hasText: 'Christopher' })
+      await expect(row).toContainText('Alexandra')
+      await expect(row).toContainText(/0 and 1 games|1 and 0 games/)
+      // No name is broken across two lines, in the row or in the next game.
+      const broken = () =>
+        page.locator('.sb-row b, .sb-next-player > span').evaluateAll((els) =>
+          els.flatMap((el) => {
+            const text = el.firstChild as Text
+            return [...text.data.matchAll(/\S+/g)]
+              .filter((m) => {
+                const range = document.createRange()
+                range.setStart(text, m.index)
+                range.setEnd(text, m.index + m[0].length)
+                return new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size > 1
+              })
+              .map((m) => m[0])
+          }),
+        )
+      expect(await broken()).toEqual([])
+      await tab(page, 'Courts')
+      await expect(page.locator('.sb-next-player')).toHaveCount(4)
+      expect(await broken()).toEqual([])
+      await checkPage(page, testInfo, { name: `stack-next-long-${theme}`, cards: boardCards })
+      await tab(page, 'Line')
+      await checkControls(page, '.sb-line')
+      await checkPage(page, testInfo, { name: `stack-line-pair-${theme}`, cards: boardCards })
     })
 
     test('started board', async ({ page }, testInfo) => {
@@ -198,7 +254,65 @@ for (const theme of themes) {
       await checkPage(page, testInfo, { name: `stack-scored-${theme}`, cards: boardCards })
       await message.getByRole('button', { name: 'Undo' }).click()
       await expect(side).toHaveAttribute('aria-label', `${won} won, court 1`)
+      await tab(page, 'Standings')
       await expect(page.getByText('No scores yet.')).toBeVisible()
+    })
+
+    test('the line and a player’s menu (T10.3b)', async ({ page }, testInfo) => {
+      await open(page, theme)
+      await startStack(page)
+      await tab(page, 'Line')
+      await checkControls(page, '.sb-line')
+      const ines = await playerMenu(page, 'Ines')
+      await expect(ines.getByText('0 games played, 1 in line')).toBeVisible()
+      await checkPage(page, testInfo, { name: `stack-player-menu-${theme}`, cards: '.sb-sheet > *' })
+      await ines.getByRole('button', { name: 'Leaves for the day' }).click()
+      await expect(page.getByRole('status').filter({ hasText: 'Ines left' })).toBeVisible()
+      await checkPage(page, testInfo, { name: `stack-line-${theme}`, cards: boardCards })
+      await page.getByRole('status').getByRole('button', { name: 'Undo' }).click()
+      await (await playerMenu(page, 'Ines')).getByRole('button', { name: 'Take a break' }).click()
+      await expect(page.getByRole('button', { name: 'Back in line Ines' })).toBeVisible()
+      await checkControls(page, '.sb-line')
+      await checkPage(page, testInfo, { name: `stack-line-break-${theme}`, cards: boardCards })
+    })
+
+    test('the tabs on a phone, by keyboard; everything at once on a wide screen (T10.3b)', async ({ page }) => {
+      await open(page, theme)
+      await startStack(page)
+      const court1 = page.getByRole('region', { name: 'Court 1' })
+      const line = page.getByRole('region', { name: 'Up next' })
+      const standings = page.getByRole('region', { name: 'Standings' })
+      if ((page.viewportSize()?.width ?? 0) >= 900) {
+        await expect(page.getByRole('tab')).toHaveCount(0)
+        for (const it of [court1, line, standings]) await expect(it).toBeVisible()
+        // Two columns: the line stands beside the courts, not under them.
+        const [a, b] = await Promise.all([court1.boundingBox(), line.boundingBox()])
+        expect(b!.x).toBeGreaterThan(a!.x + a!.width)
+        return
+      }
+      await checkControls(page, '.sb-tabs')
+      await page.getByRole('tab', { name: 'Courts' }).focus()
+      await page.keyboard.press('ArrowRight')
+      await expect(page.getByRole('tab', { name: 'Line (2)' })).toBeFocused()
+      await expect(line).toBeVisible()
+      await expect(court1).toBeHidden()
+      await page.keyboard.press('End')
+      await expect(standings).toBeVisible()
+      await expect(line).toBeHidden()
+    })
+
+    test('the standings after a few games, and 40 players (T10.3b)', async ({ page }, testInfo) => {
+      await open(page, theme)
+      await page.getByRole('textbox', { name: 'Players' }).fill(Array.from({ length: 40 }, (_, i) => (i === 3 ? 'Anna-Liza dela Cruz-Montenegro' : `Player ${i + 1}`)).join('\n'))
+      await page.getByRole('button', { name: /^Start / }).click()
+      for (const loser of [7, 3, 9]) await twoTaps(page, 1, loser)
+      await tab(page, 'Standings')
+      await checkControls(page, '.sb-standings')
+      const { scroll, client } = await page.locator('.sb-table').evaluate((el) => ({ scroll: el.scrollWidth, client: el.clientWidth }))
+      expect(scroll).toBeLessThanOrEqual(client)
+      await checkPage(page, testInfo, { name: `stack-standings-40-${theme}`, cards: boardCards })
+      await tab(page, 'Line')
+      await checkPage(page, testInfo, { name: `stack-line-40-${theme}`, cards: boardCards })
     })
 
     test('the menus (T10.3a)', async ({ page }, testInfo) => {
@@ -245,7 +359,8 @@ for (const theme of themes) {
       await court1.getByRole('button', { name: / won, court 1$/ }).first().click()
       await expect(page.getByRole('dialog')).toHaveCount(0)
       const table = page.getByRole('table').first()
-      await expect(table.getByRole('columnheader', { name: 'W' })).toBeVisible()
+      await tab(page, 'Standings')
+      await expect(table.getByRole('columnheader', { name: 'W–L' })).toBeVisible()
       await expect(table.getByRole('columnheader', { name: '+/−' })).toHaveCount(0)
       await checkPage(page, testInfo, { name: `stack-winner-only-${theme}`, cards: boardCards })
     })
@@ -289,6 +404,7 @@ for (const theme of themes) {
       await dialog.getByRole('button', { name: 'Time out' }).click()
       await expect(page.getByRole('dialog')).toHaveCount(0)
       await expect(court1.getByRole('button', { name: 'Ines & Carla won, court 1' })).toBeVisible()
+      await tab(page, 'Line')
       await expect(page.getByRole('button', { name: 'Back in line Ana' })).toBeVisible()
     })
 
@@ -296,6 +412,7 @@ for (const theme of themes) {
       await open(page, theme)
       await startStack(page)
       // Ten players on two courts, Ines and Jun waiting; two more join: Kim and Leo.
+      await tab(page, 'Line')
       await page.getByRole('textbox', { name: 'Add players' }).fill('Kim, Leo')
       await page.getByRole('button', { name: 'Add', exact: true }).click()
       const upNext = page.getByRole('region', { name: 'Up next' })
@@ -308,10 +425,14 @@ for (const theme of themes) {
       await checkPage(page, testInfo, { name: `stack-match-dialog-${theme}`, cards: '.stack-match-dialog' })
       await dialog.getByRole('button', { name: 'Set up match' }).click()
       await expect(page.getByRole('dialog')).toHaveCount(0)
-      const entry = upNext.locator('li.stack-line-match')
+      const entry = upNext.getByRole('listitem').filter({ hasText: 'Fixed match:' })
       await expect(entry).toContainText('Fixed match: Ines & Leo vs Jun & Kim')
-      await expect(entry.getByRole('button', { name: 'Cancel the fixed match Ines & Leo vs Jun & Kim' })).toBeVisible()
       await checkPage(page, testInfo, { name: `stack-match-upnext-${theme}`, cards: boardCards })
+      await entry.getByRole('button', { name: 'Options for Ines & Leo vs Jun & Kim' }).click()
+      await expect(page.getByRole('dialog').getByRole('button', { name: 'Cancel match' })).toBeVisible()
+      await checkControls(page, '.sb-sheet')
+      await page.keyboard.press('Escape')
+      await tab(page, 'Courts')
       // Its turn: court 1 frees up and the match goes on as picked.
       const court1 = page.getByRole('region', { name: 'Court 1' })
       await courtMenu(page, 1, 'No score')
@@ -369,7 +490,8 @@ for (const theme of themes) {
       await startStack(page, { title: TITLE })
       await twoTaps(page, 1, 7)
       const upNext = page.getByRole('region', { name: 'Up next' })
-      await upNext.getByRole('button', { name: /Time out/ }).first().click()
+      await upNext.getByRole('button', { name: /^Options for/ }).first().click()
+      await page.getByRole('dialog').getByRole('button', { name: 'Take a break' }).click()
       await menu(page, 'TV mode')
       await expect(page.locator('.stack-tv-logo img')).toBeVisible()
       await expect(page.locator('.stack-tv-last').first()).toHaveText('Last game 11–7')

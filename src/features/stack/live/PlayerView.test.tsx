@@ -188,7 +188,8 @@ describe('PlayerView: the board, live (T6.4)', () => {
     useLiveViewer.mockReturnValue(readyState(viewOf(s)))
     renderAt()
     // T10.3a: the board's controls are the two sides ("… won, court 1"), the court options and the session menu.
-    for (const name of [board.sideWon('', 1), board.courtOptions(1), board.score.none, paddleStack.session.menu, board.timeOut, board.remove, board.backInLine, board.addSubmit, paddleStack.end.button, paddleStack.live.goLive]) {
+    // T10.3b: Take a break and Leaves for the day are in each player's Options.
+    for (const name of [board.sideWon('', 1), board.courtOptions(1), board.score.none, paddleStack.session.menu, board.playerOptions(['']), board.takeBreak, board.leaves, board.backInLine, board.addSubmit, paddleStack.end.button, paddleStack.live.goLive]) {
       expect(screen.queryByRole('button', { name: new RegExp(name) })).not.toBeInTheDocument()
     }
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument()

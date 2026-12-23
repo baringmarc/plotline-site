@@ -204,7 +204,8 @@ describe('in-page TV mode: the join QR only while live (T6.6)', () => {
     saveLiveKey({ code: 'KEPT', secret: 'KEPTSECRET', version: 3 })
     renderPage()
     // A change publishes; the server answers forbidden (another device took over), so publishing stops.
-    await user.click(screen.getByRole('button', { name: `${board.timeOut} Eli` }))
+    await user.click(screen.getByRole('button', { name: board.playerOptions(['Eli']) }))
+    await user.click(within(screen.getByRole('dialog', { name: 'Eli' })).getByRole('button', { name: board.takeBreak }))
     const link = await openLiveLink(user, menu.live.stopped)
     expect(link.getByLabelText(copy.status.label)).toHaveTextContent(copy.status.stopped)
     expect(localStorage.getItem(LIVE_KEY_STORAGE_KEY)).not.toBeNull()

@@ -7,6 +7,9 @@ import type { Session } from './types'
 
 const { board } = paddleStack
 
+/** The longest word that fits under a paddle when four stand in a row. */
+const FITS_UNDER = 8
+
 /** The next game with its teams when the line settles them, else who is at the front of the line (T10.3a). */
 export function NextGame({ session }: { session: Session }) {
   const id = useId()
@@ -21,8 +24,11 @@ export function NextGame({ session }: { session: Session }) {
       </span>
     ))
   const front = session.line.slice(0, session.play === 'singles' ? 2 : 4)
+  const shown = next ? [...next.teamA, ...next.teamB] : front
+  // Longer names stand beside their paddles, one player to a line, so none is broken in the middle.
+  const long = shown.length > 2 && shown.some((p) => nameOf(p).split(/\s+/).some((w) => w.length > FITS_UNDER))
   return (
-    <section className="sb-next" aria-labelledby={id}>
+    <section className={long ? 'sb-next sb-next-long' : 'sb-next'} aria-labelledby={id}>
       <div className="sb-next-head">
         <h2 id={id}>{next ? board.nextGame : board.frontOfLine}</h2>
         {next && <span>{board.nextFree}</span>}

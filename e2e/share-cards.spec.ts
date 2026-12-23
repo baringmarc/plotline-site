@@ -22,6 +22,9 @@ async function scoredBoard(page: Page, theme: (typeof themes)[number], names = N
   const court1 = page.getByRole('region', { name: 'Court 1' })
   await court1.getByRole('button', { name: / won, court 1$/ }).first().click()
   await page.getByRole('dialog', { name: 'Court 1: who won?' }).getByRole('button', { name: 'Loser scored 7' }).click()
+  // On a phone the standings are a tab of their own (T10.3b).
+  const standings = page.getByRole('tab', { name: 'Standings' })
+  if (await standings.count()) await standings.click()
   await page.getByRole('button', { name: 'Share standings' }).waitFor()
 }
 

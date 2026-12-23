@@ -15,13 +15,15 @@ interface SheetProps {
   fallbackFocus?: () => HTMLElement | null
   /** Beside the title (a player's paddle). */
   lead?: ReactNode
+  /** A line under the title. */
+  note?: string
 }
 
 /**
  * The board's dialog (T10.3a): a sheet from the bottom of a phone, a centred card on a wide screen. Focus moves in and
  * stays in, Escape and the backdrop close it, and focus goes back to the control that opened it.
  */
-export function Sheet({ title, onClose, children, role = 'dialog', fallbackFocus, lead }: SheetProps) {
+export function Sheet({ title, onClose, children, role = 'dialog', fallbackFocus, lead, note }: SheetProps) {
   const titleId = useId()
   const panel = useRef<HTMLDivElement>(null)
 
@@ -62,7 +64,10 @@ export function Sheet({ title, onClose, children, role = 'dialog', fallbackFocus
       <div ref={panel} className="sb-sheet" role={role} aria-modal="true" aria-labelledby={titleId} tabIndex={-1}>
         <div className="sb-sheet-head">
           {lead}
-          <h2 id={titleId}>{title}</h2>
+          <div className="sb-sheet-title">
+            <h2 id={titleId}>{title}</h2>
+            {note && <p>{note}</p>}
+          </div>
           {role === 'dialog' && (
             <button type="button" className="sb-icon-btn" aria-label={paddleStack.board.score.close} onClick={onClose}>
               <Icon name="close" />

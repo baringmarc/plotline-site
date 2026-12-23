@@ -193,11 +193,25 @@ describe('the message goes after 10 s, or at the next change (T10.3a)', () => {
   it('another change on the board takes it away, so its Undo can’t undo something else', () => {
     renderWith(six())
     score(1, 'Ana & Cy', 7)
-    // Eli & Ana went on against Fay & Ben, so Cy is first in line.
-    click(button(`${board.timeOut} Cy`))
-    expect(saved().players.find((p) => p.name === 'Cy')!.status).toBe('out')
+    // A change with no message of its own (Take a break has one since T10.3b; the next test).
+    click(button(board.addCourt))
+    expect(saved().courts).toBe(2)
     expect(says(board.score.won('Ana & Cy', 11, 7))).toBe(false)
     expect(undoButton()).toBeNull()
+  })
+
+  it('a break replaces it with its own message, whose Undo takes back the break and not the score (T10.3b)', () => {
+    renderWith(six())
+    score(1, 'Ana & Cy', 7)
+    const scored = saved()
+    // Eli & Ana went on against Fay & Ben, so Cy is first in line.
+    click(button(board.playerOptions(['Cy'])))
+    click(within(screen.getByRole('dialog', { name: 'Cy' })).getByRole('button', { name: board.takeBreak }))
+    expect(saved().players.find((p) => p.name === 'Cy')!.status).toBe('out')
+    expect(says(board.score.won('Ana & Cy', 11, 7))).toBe(false)
+    expect(says(board.breakDone(['Cy']))).toBe(true)
+    click(button(board.undo))
+    expect(saved()).toEqual(scored)
   })
 
   it('a change from the other window takes it away too', () => {

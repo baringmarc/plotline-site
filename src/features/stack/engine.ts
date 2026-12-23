@@ -1115,6 +1115,16 @@ const sidePool = (s: Session): SideKey => {
 
 // ---------- standings ----------
 
+/** A player's last games with a winner, oldest first (T10.3b). */
+export function recentResults(session: Session, playerId: string, n = 5): ('W' | 'L')[] {
+  const results: ('W' | 'L')[] = []
+  for (const g of session.games) {
+    const winner = gameWinner(g)
+    if (winner && inGame(g).includes(playerId)) results.push((winner === 'A' ? g.teamA : g.teamB).includes(playerId) ? 'W' : 'L')
+  }
+  return results.slice(-n)
+}
+
 export function standings(session: Session): StandingRow[] {
   const rows = new Map<string, StandingRow>()
   const join = new Map<string, number>()

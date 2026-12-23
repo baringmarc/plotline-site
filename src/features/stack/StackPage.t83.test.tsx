@@ -299,7 +299,8 @@ describe('a singles board (T8.3: one name a side)', () => {
     expect(court(1)).toHaveTextContent('Jose')
     const table = screen.getByRole('table', { name: standings.title })
     const andrew = within(table).getAllByRole('row').find((r) => r.textContent?.includes('Andrew'))!
-    expect(andrew.querySelectorAll('td')[2]).toHaveTextContent('1')
+    const column = within(table).getAllByRole('columnheader').findIndex((h) => h.textContent?.trim() === standings.record)
+    expect(andrew.querySelectorAll('td, th')[column]).toHaveTextContent(/^1–0$/)
   })
 
   it('call-outs name one player a side: "Court 1: Andrew, versus Maria."', async () => {

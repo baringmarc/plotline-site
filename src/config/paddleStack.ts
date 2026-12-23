@@ -166,16 +166,40 @@ export const paddleStack = {
     lowScore: "The winning score must be 11 or more.",
     upNext: "Up next",
     lineEmpty: "Nobody is waiting.",
-    timeOut: "Time out",
-    remove: "Remove",
-    onBreak: "On a time out",
+    /** T10.3b: the board's tabs on a phone. */
+    tabs: {
+      label: "Board",
+      courts: "Courts",
+      line: (n: number) => `Line (${n})`,
+      standings: "Standings",
+    },
+    /** T10.3b: the line, and a player's own menu. */
+    afterThat: "After that",
+    games: (n: number) => (n === 1 ? "1 game" : `${n} games`),
+    gamesEach: (a: number, b: number) => `${a} and ${b} games`,
+    playerOptions: (names: string[]) => `Options for ${names.join(" & ")}`,
+    matchOptions: (a: string, b: string) => `Options for ${a} vs ${b}`,
+    lineStatus: (games: number, place: number) =>
+      `${games === 1 ? "1 game" : `${games} games`} played, ${place} in line`,
+    /** A pair whose partners have played a different number of games. */
+    pairStatus: (a: number, b: number, place: number) => `${a} and ${b} games played, ${place} in line`,
+    restStatus: (games: string) => `${games} played, on a break`,
+    pair: "Pair with someone",
+    pairHint: "They play and queue as one team",
+    pairWho: "Who with?",
+    takeBreak: "Take a break",
+    takeBreakHint: "Skips turns until you put them back",
+    breakDone: (names: string[]) => `${names.join(" & ")} ${names.length > 1 ? "are" : "is"} on a break`,
+    leaves: "Leaves for the day",
+    leavesHint: "Off the list. You can undo this",
+    leftDone: (names: string[]) => `${names.join(" & ")} left`,
+    onBreak: "On a break",
     backInLine: "Back in line",
     addLabel: "Add players",
     addSubmit: "Add",
-    /** Pair locks on the board (T8.9): the picker on a waiting player, and Unlock on a pair. */
-    pairWith: (name: string) => `Pair ${name} with…`,
-    pairPlaceholder: "Pair with…",
+    /** Pair locks on the board (T8.9). */
     unlock: "Unlock",
+    unlockHint: "Each plays and queues on their own again",
     /** A Round Robin played in pairs takes late arrivals as a pair. */
     addPairLabel: "Add a pair",
     addPairFirst: "First player",
@@ -213,7 +237,7 @@ export const paddleStack = {
     matchShort: (n: number) => `A fixed match needs ${n} players waiting who aren’t in one already.`,
     matchEntry: (a: string, b: string) => `Fixed match: ${a} vs ${b}`,
     matchCancel: "Cancel match",
-    matchCancelLabel: (a: string, b: string) => `Cancel the fixed match ${a} vs ${b}`,
+    matchCancelHint: "Everyone keeps their place in line",
   },
   /** T10.3a: the running session's header and its menu. */
   session: {
@@ -241,6 +265,14 @@ export const paddleStack = {
     wins: "W",
     losses: "L",
     diff: "+/−",
+    /** T10.3b: a player's last five games as dots, and their wins and losses. */
+    tip: "Tap a player for their card.",
+    last: "Last games",
+    record: "W–L",
+    recent: (results: ("W" | "L")[]) => {
+      const words = results.map((r) => (r === "W" ? "won" : "lost")).join(", ");
+      return words.charAt(0).toUpperCase() + words.slice(1);
+    },
   },
   end: {
     button: "End session",
@@ -308,8 +340,7 @@ export const paddleStack = {
     /** The link on both share cards, bottom right (T8.7c). */
     footer: "plotline.fit/paddle-stack",
     failed: "Couldn’t make the image. Try again.",
-    /** Share cards (T8.7): "Share card" on each standings row, with the player's name for screen readers. */
-    cardButton: "Share card",
+    /** Share cards (T8.7): what a name in the standings does, for screen readers. */
     cardButtonFor: (name: string) => `Share card for ${name}`,
     dialogTitle: "Share a card",
     previewAlt: "Preview of the card",

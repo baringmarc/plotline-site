@@ -142,21 +142,22 @@ describe('the board’s standings in a Winner only session (T9.3)', () => {
     const table = standingsTable()
     expect(headers(table)).not.toContain(st.diff)
     expect(within(table).queryByRole('columnheader', { name: st.diff })).toBeNull()
-    expect(headers(table).slice(0, 4)).toEqual([st.place, st.player, st.wins, st.losses])
-    const rows = within(table)
+    // T10.3b: the last games as dots, and one W–L column.
+    expect(headers(table)).toEqual([st.place, st.player, st.last, st.record])
+    const cells = within(table)
       .getAllByRole('row')
       .slice(1)
-      .map((r) => within(r).getAllByRole('cell').slice(0, 4).map((c) => c.textContent?.trim()))
-    expect(rows).toEqual([
-      ['1', 'Ben', '1', '0'],
-      ['1', 'Dee', '1', '0'],
-      ['3', 'Ana', '0', '1'],
-      ['3', 'Cy', '0', '1'],
-      ['3', 'Eli', '0', '0'],
-      ['3', 'Fay', '0', '0'],
+      .map((r) => [...r.querySelectorAll('td, th')].map((c) => c.textContent?.trim() ?? ''))
+    expect(cells.map(([place, name, , record]) => [place, name, record])).toEqual([
+      ['1', 'Ben', '1–0'],
+      ['1', 'Dee', '1–0'],
+      ['3', 'Ana', '0–1'],
+      ['3', 'Cy', '0–1'],
+      ['3', 'Eli', '0–0'],
+      ['3', 'Fay', '0–0'],
     ])
     // No cell holds a signed point difference.
-    for (const cell of within(table).getAllByRole('cell')) expect(cell.textContent ?? '').not.toMatch(/^[+−]\d+$/)
+    for (const cell of cells.flat()) expect(cell).not.toMatch(/^[+−]\d+$/)
   })
 
   it('the final standings of an ended Winner only session have no +/− column', () => {

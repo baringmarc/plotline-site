@@ -4,13 +4,14 @@
 // T8.9 build row: Unlock where a pair is listed (the line, the time-out list), not on the court card). Copy from
 // `paddleStack.board` (src/config/paddleStack.ts, re-exported by site.ts).
 //
-// Structure the tests rely on (the plan's names):
+// Structure the tests rely on (the plan's names; since T10.3b a side's controls are behind its Options button,
+// `board.playerOptions(names)`, which opens a dialog named by the side):
 // - Up next (region `board.upNext`): where the board offers locks (doubles, not Americano, Mexicano or Round Robin),
-//   each solo waiting player has a `<select>` named `board.pairWith(name)`: first option `board.pairPlaceholder`
-//   (value ''), then the other solo players waiting or out (value = player id). Picking one locks the pair;
-// - a locked pair is one list item showing `${a} & ${b}` (the order they joined), with buttons named
-//   `${board.timeOut} ${a} & ${b}`, `${board.remove} ${a} & ${b}` and `${board.unlock} ${a} & ${b}` (no Unlock in
-//   Round Robin); the time-out list shows a pair the same way with `${board.backInLine} ${a} & ${b}` and Unlock;
+//   each solo waiting player's menu has `board.pair`, which shows `board.pairWho` and a button per other solo player
+//   waiting or out. Picking one locks the pair;
+// - a locked pair is one list item showing `${a} & ${b}` (the order they joined), whose menu has `board.takeBreak`,
+//   `board.leaves` and `board.unlock` (no Unlock in Round Robin); the break list shows a pair the same way with
+//   `${board.backInLine} ${a} & ${b}` and Unlock in its menu;
 // - an all-pairs Round Robin replaces Add players with an Add a pair form: inputs labelled `board.addPairFirst` and
 //   `board.addPairSecond`, submit `board.addPairSubmit`, under `board.addPairLabel`. Elsewhere Add players
 //   (`board.addLabel`) adds names one by one.
@@ -77,10 +78,37 @@ const savedLine = () => {
 const upNext = () => screen.getByRole('region', { name: board.upNext })
 const items = () => within(upNext()).queryAllByRole('listitem')
 const court = (n: number) => screen.getByRole('region', { name: `${board.court} ${n}` })
-const pairSelect = (name: string) => screen.queryByRole('combobox', { name: board.pairWith(name) })
 const button = (name: string) => screen.queryByRole('button', { name })
-const options = (select: HTMLElement) =>
-  (within(select).getAllByRole('option') as HTMLOptionElement[]).map((o) => ({ value: o.value, text: o.textContent }))
+type User = ReturnType<typeof userEvent.setup>
+
+/** A side's Options (in the line or on a break), open. */
+async function openMenu(user: User, ...names: string[]) {
+  await user.click(screen.getByRole('button', { name: board.playerOptions(names) }))
+  return within(screen.getByRole('dialog', { name: names.join(' & ') }))
+}
+/** A side's Options → this item. */
+const option = async (user: User, names: string[], item: string) => user.click((await openMenu(user, ...names)).getByRole('button', { name: item }))
+/** A waiting player's Options → Pair with someone → this partner. */
+async function pairWith(user: User, name: string, partner: string) {
+  await option(user, [name], board.pair)
+  await user.click(within(screen.getByRole('dialog', { name })).getByRole('button', { name: partner }))
+}
+/** Who a player can pair with, from their menu (closed again after); null where it has no Pair with someone. */
+async function partnersOf(user: User, name: string): Promise<string[] | null> {
+  const menu = await openMenu(user, name)
+  expect(menu.getByRole('button', { name: board.takeBreak }), `${name}'s menu`).toBeInTheDocument()
+  const pair = menu.queryByRole('button', { name: board.pair })
+  let found: string[] | null = null
+  if (pair) {
+    await user.click(pair)
+    const who = within(screen.getByRole('dialog', { name }))
+    expect(who.getByText(board.pairWho)).toBeInTheDocument()
+    found = saved().players.map((p) => p.name).filter((n) => who.queryByRole('button', { name: n }))
+  }
+  await user.keyboard('{Escape}')
+  expect(screen.queryByRole('dialog')).toBeNull()
+  return found
+}
 
 /**
  * Fair rotation, one court: Ana, Ben, Cy and Dee play; Eli, Fay and Gus wait; Hal is on a time out.
@@ -96,29 +124,26 @@ function locked(): Session {
   return lockPair(s, id(s, 'Eli'), id(s, 'Gus'))
 }
 
-describe('Up next: "Pair with…" on a solo waiting player (T8.9)', () => {
-  it('each solo waiting player has a picker: the placeholder first, then the other solo players waiting or out', () => {
-    const s = base()
-    renderBoard(s)
-    for (const name of ['Eli', 'Fay', 'Gus']) {
-      const select = pairSelect(name)
-      expect(select, `${name} has a pair picker`).not.toBeNull()
-      const opts = options(select!)
-      expect(opts[0]).toEqual({ value: '', text: board.pairPlaceholder })
-      const others = ['Eli', 'Fay', 'Gus', 'Hal'].filter((n) => n !== name)
-      expect(opts.slice(1).map((o) => o.value).sort(), name).toEqual(others.map((n) => id(s, n)).sort())
-      expect(opts.slice(1).map((o) => o.text).sort(), name).toEqual([...others].sort())
-      expect((select as HTMLSelectElement).value).toBe('')
-    }
-    // Players on court can't be picked.
-    for (const name of ['Ana', 'Ben', 'Cy', 'Dee']) expect(pairSelect(name), name).toBeNull()
-  })
-
-  it('picking a partner locks the pair: one list item "Eli & Gus" with Time out, Remove and Unlock', async () => {
+describe('Up next: "Pair with someone" on a solo waiting player (T8.9, T10.3b)', () => {
+  it('each solo waiting player can pair with the other solo players waiting or out, and nobody on court', async () => {
     const user = userEvent.setup()
     const s = base()
     renderBoard(s)
-    await user.selectOptions(pairSelect('Eli')!, id(s, 'Gus'))
+    for (const name of ['Eli', 'Fay', 'Gus']) {
+      const others = ['Eli', 'Fay', 'Gus', 'Hal'].filter((n) => n !== name)
+      expect(await partnersOf(user, name), name).toEqual(others)
+    }
+    // Looking changes nothing, and players on court have no Options.
+    expect(saved()).toEqual(s)
+    for (const name of ['Ana', 'Ben', 'Cy', 'Dee']) expect(button(board.playerOptions([name])), name).toBeNull()
+  })
+
+  it('picking a partner locks the pair: one list item "Eli & Gus" with Take a break, Leaves for the day and Unlock', async () => {
+    const user = userEvent.setup()
+    const s = base()
+    renderBoard(s)
+    await pairWith(user, 'Eli', 'Gus')
+    expect(screen.queryByRole('dialog')).toBeNull()
     expect(savedPlayer('Eli').partner).toBe(id(s, 'Gus'))
     expect(savedPlayer('Gus').partner).toBe(id(s, 'Eli'))
     expect(savedLine()).toEqual(['Fay', 'Eli', 'Gus'])
@@ -126,57 +151,61 @@ describe('Up next: "Pair with…" on a solo waiting player (T8.9)', () => {
     expect(list).toHaveLength(2)
     expect(list[0]).toHaveTextContent('Fay')
     expect(list[1]).toHaveTextContent('Eli & Gus')
-    for (const label of [board.timeOut, board.remove, board.unlock]) {
-      expect(within(list[1]).getByRole('button', { name: `${label} Eli & Gus` })).toBeInTheDocument()
+    expect(within(list[1]).getByRole('button', { name: board.playerOptions(['Eli', 'Gus']) })).toBeInTheDocument()
+    const menu = await openMenu(user, 'Eli', 'Gus')
+    for (const label of [board.takeBreak, board.leaves, board.unlock]) {
+      expect(menu.getByRole('button', { name: label }), label).toBeInTheDocument()
     }
-    expect(pairSelect('Eli')).toBeNull()
-    expect(pairSelect('Gus')).toBeNull()
-    expect(options(pairSelect('Fay')!).map((o) => o.value)).toEqual(['', id(s, 'Hal')])
+    expect(menu.queryByRole('button', { name: board.pair })).toBeNull()
+    await user.keyboard('{Escape}')
+    expect(button(board.playerOptions(['Eli']))).toBeNull()
+    expect(button(board.playerOptions(['Gus']))).toBeNull()
+    expect(await partnersOf(user, 'Fay')).toEqual(['Hal'])
   })
 
-  it('Unlock splits the pair where it stands: two solo items again, each with a picker', async () => {
+  it('Unlock splits the pair where it stands: two solo items again, each able to pair', async () => {
     const user = userEvent.setup()
     renderBoard(locked())
-    await user.click(button(`${board.unlock} Eli & Gus`)!)
+    await option(user, ['Eli', 'Gus'], board.unlock)
     expect(savedPlayer('Eli').partner).toBeUndefined()
     expect(savedPlayer('Gus').partner).toBeUndefined()
     expect(savedLine()).toEqual(['Fay', 'Eli', 'Gus'])
     expect(items()).toHaveLength(3)
-    expect(pairSelect('Eli')).not.toBeNull()
-    expect(pairSelect('Gus')).not.toBeNull()
-    expect(button(`${board.unlock} Eli & Gus`)).toBeNull()
+    expect(button(board.playerOptions(['Eli', 'Gus']))).toBeNull()
+    expect(await partnersOf(user, 'Eli')).toEqual(['Fay', 'Gus', 'Hal'])
+    expect(await partnersOf(user, 'Gus')).toEqual(['Eli', 'Fay', 'Hal'])
   })
 
-  it('Remove on a pair removes both partners', async () => {
+  it('Leaves for the day on a pair removes both partners', async () => {
     const user = userEvent.setup()
     renderBoard(locked())
-    await user.click(button(`${board.remove} Eli & Gus`)!)
+    await option(user, ['Eli', 'Gus'], board.leaves)
     expect(savedPlayer('Eli').status).toBe('removed')
     expect(savedPlayer('Gus').status).toBe('removed')
     expect(savedLine()).toEqual(['Fay'])
     expect(items()).toHaveLength(1)
   })
 
-  it('picking a partner who is on a time out puts the pair on the time out', async () => {
+  it('picking a partner who is on a break puts the pair on the break', async () => {
     const user = userEvent.setup()
     const s = base()
     renderBoard(s)
-    await user.selectOptions(pairSelect('Fay')!, id(s, 'Hal'))
+    await pairWith(user, 'Fay', 'Hal')
     expect(savedPlayer('Fay').status).toBe('out')
     expect(savedPlayer('Hal').status).toBe('out')
     expect(savedPlayer('Fay').partner).toBe(id(s, 'Hal'))
     expect(savedLine()).toEqual(['Eli', 'Gus'])
     const back = button(`${board.backInLine} Fay & Hal`)
-    expect(back, 'the time-out list shows the pair').not.toBeNull()
+    expect(back, 'the break list shows the pair').not.toBeNull()
     expect(back!.closest('li')).toHaveTextContent('Fay & Hal')
   })
 })
 
-describe('the time-out list shows a pair together (T8.9)', () => {
-  it('Time out on a pair takes both out; the list shows "Eli & Gus" with Back in line and Unlock', async () => {
+describe('the break list shows a pair together (T8.9)', () => {
+  it('Take a break on a pair takes both out; the list shows "Eli & Gus" with Back in line, and Unlock in its menu', async () => {
     const user = userEvent.setup()
     renderBoard(locked())
-    await user.click(button(`${board.timeOut} Eli & Gus`)!)
+    await option(user, ['Eli', 'Gus'], board.takeBreak)
     expect(savedPlayer('Eli').status).toBe('out')
     expect(savedPlayer('Gus').status).toBe('out')
     expect(savedLine()).toEqual(['Fay'])
@@ -184,7 +213,9 @@ describe('the time-out list shows a pair together (T8.9)', () => {
     expect(back).not.toBeNull()
     const li = back!.closest('li')!
     expect(li).toHaveTextContent('Eli & Gus')
-    expect(within(li).getByRole('button', { name: `${board.unlock} Eli & Gus` })).toBeInTheDocument()
+    expect(within(li).getByRole('button', { name: board.playerOptions(['Eli', 'Gus']) })).toBeInTheDocument()
+    expect((await openMenu(user, 'Eli', 'Gus')).getByRole('button', { name: board.unlock })).toBeInTheDocument()
+    await user.keyboard('{Escape}')
     expect(button(`${board.backInLine} Hal`)).not.toBeNull()
     await user.click(back!)
     expect(savedPlayer('Eli').status).toBe('waiting')
@@ -193,12 +224,12 @@ describe('the time-out list shows a pair together (T8.9)', () => {
     expect(items()[1]).toHaveTextContent('Eli & Gus')
   })
 
-  it('Unlock in the time-out list leaves both on the time out, as two players', async () => {
+  it('Unlock in the break list leaves both on the break, as two players', async () => {
     const user = userEvent.setup()
     let s = locked()
     s = timeOut(s, id(s, 'Eli'))
     renderBoard(s)
-    await user.click(button(`${board.unlock} Eli & Gus`)!)
+    await option(user, ['Eli', 'Gus'], board.unlock)
     expect(savedPlayer('Eli').partner).toBeUndefined()
     expect(savedPlayer('Eli').status).toBe('out')
     expect(savedPlayer('Gus').status).toBe('out')
@@ -208,11 +239,15 @@ describe('the time-out list shows a pair together (T8.9)', () => {
 })
 
 describe('where the board offers locks (T8.9)', () => {
-  it('the court card offers no Unlock: a pair on court is unlocked from the line or not at all', () => {
+  it('the court card offers no Unlock: a pair on court is unlocked from the line or not at all', async () => {
+    const user = userEvent.setup()
     const s = fillCourts(addPlayers(createSession({ format: 'fair', courts: 1, pairs: [['Ana', 'Ben'], ['Cy', 'Dee']] }), ['Eli', 'Fay']))
     renderBoard(s)
     expect(within(court(1)).queryAllByRole('button', { name: re(board.unlock) })).toHaveLength(0)
-    expect(options(pairSelect('Eli')!).map((o) => o.value)).toEqual(['', id(s, 'Fay')])
+    await user.click(within(court(1)).getByRole('button', { name: board.courtOptions(1) }))
+    expect(within(screen.getByRole('dialog', { name: board.courtMenu(1) })).queryByRole('button', { name: board.unlock })).toBeNull()
+    await user.keyboard('{Escape}')
+    expect(await partnersOf(user, 'Eli')).toEqual(['Fay'])
   })
 
   it.each<[string, Play, Format]>([
@@ -220,21 +255,25 @@ describe('where the board offers locks (T8.9)', () => {
     ['Americano', 'doubles', 'americano'],
     ['Mexicano', 'doubles', 'mexicano'],
     ['a no-pairs Round Robin', 'doubles', 'round-robin'],
-  ])('%s: no pair pickers in Up next', (_label, play, format) => {
+  ])('%s: nobody in Up next can pair', async (_label, play, format) => {
+    const user = userEvent.setup()
     const s = fillCourts(createSession({ format, play, courts: 1, names: NAMES.slice(0, 6) }))
     expect(s.line.length, 'two players wait').toBeGreaterThanOrEqual(2)
     renderBoard(s)
-    for (const p of s.players) expect(pairSelect(p.name), p.name).toBeNull()
-    expect(screen.queryAllByRole('button', { name: re(board.unlock) })).toHaveLength(0)
+    for (const name of savedLine()) {
+      expect(await partnersOf(user, name), name).toBeNull()
+      expect((await openMenu(user, name)).queryByRole('button', { name: board.unlock }), name).toBeNull()
+      await user.keyboard('{Escape}')
+    }
   })
 
-  it.each<Format>(['winners-split', 'skill-groups', 'winners-losers'])('doubles %s: pair pickers in Up next', (format) => {
+  it.each<Format>(['winners-split', 'skill-groups', 'winners-losers'])('doubles %s: the players in Up next can pair', async (format) => {
+    const user = userEvent.setup()
     const s = fillCourts(createSession({ format, courts: 1, names: NAMES.slice(0, 6) }))
     renderBoard(s)
-    for (const x of s.line) {
-      const name = s.players.find((p) => p.id === x)!.name
-      expect(pairSelect(name), name).not.toBeNull()
-    }
+    const line = savedLine()
+    expect(line).toHaveLength(2)
+    for (const name of line) expect(await partnersOf(user, name), name).toEqual(line.filter((n) => n !== name))
   })
 })
 
@@ -251,25 +290,27 @@ describe('Add players and Add a pair (T8.9; user, 2026-11-23)', () => {
     const list = items()
     expect(list).toHaveLength(3)
     expect(list[0]).toHaveTextContent('Eli & Fay')
-    expect(pairSelect('Zed')).not.toBeNull()
-    expect(pairSelect('Yan')).not.toBeNull()
+    expect(await partnersOf(user, 'Zed')).toEqual(['Yan'])
+    expect(await partnersOf(user, 'Yan')).toEqual(['Zed'])
   })
 
   /** An all-pairs Round Robin, one court: one pair on each side of the court, one pair waiting. */
   const allPairsRoundRobin = () =>
     fillCourts(createSession({ format: 'round-robin', courts: 1, pairs: [['Ana', 'Ben'], ['Cy', 'Dee'], ['Eli', 'Fay']] }))
 
-  it('an all-pairs Round Robin lists the waiting pair with Time out and Remove, and no Unlock or picker', () => {
+  it('an all-pairs Round Robin lists the waiting pair with Take a break and Leaves for the day, and no Unlock or Pair with someone', async () => {
+    const user = userEvent.setup()
     const s = allPairsRoundRobin()
     const [a, b] = s.line.map((x) => s.players.find((p) => p.id === x)!.name)
     renderBoard(s)
     const list = items()
     expect(list).toHaveLength(1)
     expect(list[0]).toHaveTextContent(`${a} & ${b}`)
-    expect(within(list[0]).getByRole('button', { name: `${board.timeOut} ${a} & ${b}` })).toBeInTheDocument()
-    expect(within(list[0]).getByRole('button', { name: `${board.remove} ${a} & ${b}` })).toBeInTheDocument()
-    expect(screen.queryAllByRole('button', { name: re(board.unlock) })).toHaveLength(0)
-    for (const p of s.players) expect(pairSelect(p.name), p.name).toBeNull()
+    const menu = await openMenu(user, a, b)
+    expect(menu.getByRole('button', { name: board.takeBreak })).toBeInTheDocument()
+    expect(menu.getByRole('button', { name: board.leaves })).toBeInTheDocument()
+    expect(menu.queryByRole('button', { name: board.unlock })).toBeNull()
+    expect(menu.queryByRole('button', { name: board.pair })).toBeNull()
   })
 
   it('an all-pairs Round Robin has Add a pair instead of Add players: two name boxes and a submit, under its label', () => {

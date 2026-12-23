@@ -104,6 +104,12 @@ async function menuItem(user: User, name: string) {
   await user.click(within(screen.getByRole('dialog', { name: session.menu })).getByRole('button', { name }))
 }
 
+/** A waiting player's Options → Take a break (T10.3b). */
+async function takeBreak(user: User, name: string) {
+  await user.click(screen.getByRole('button', { name: board.playerOptions([name]) }))
+  await user.click(within(screen.getByRole('dialog', { name })).getByRole('button', { name: board.takeBreak }))
+}
+
 /** A running stack saved on this device: 1 court, Ana Ben Cy Dee on court, Eli and Fay up next. */
 function saveRunningStack() {
   const session = fillCourts(
@@ -183,7 +189,7 @@ describe('StackPage live wiring (T6.2)', () => {
     saveRunningStack()
     saveLiveKey({ code: 'KEPT', secret: 'KEPTSECRET', version: 3 })
     renderPage()
-    await user.click(screen.getByRole('button', { name: `${board.timeOut} Eli` }))
+    await takeBreak(user, 'Eli')
     await waitFor(() => expect(publishLiveStack).toHaveBeenCalledTimes(1))
     expect(publishArg(0)).toMatchObject({ code: 'KEPT', secret: 'KEPTSECRET', version: 4 })
     expect(publishArg(0).end ?? false).toBe(false)
@@ -197,7 +203,7 @@ describe('StackPage live wiring (T6.2)', () => {
     const user = userEvent.setup()
     saveRunningStack()
     renderPage()
-    await user.click(screen.getByRole('button', { name: `${board.timeOut} Eli` }))
+    await takeBreak(user, 'Eli')
     await new Promise((r) => setTimeout(r, 30))
     expect(publishLiveStack).not.toHaveBeenCalled()
   })
@@ -240,7 +246,7 @@ describe('StackPage live wiring (T6.2)', () => {
     // The board still works: a change is saved on this device, and nothing is published.
     await user.keyboard('{Escape}')
     expect(screen.queryByRole('dialog')).toBeNull()
-    await user.click(screen.getByRole('button', { name: `${board.timeOut} Eli` }))
+    await takeBreak(user, 'Eli')
     expect(loadStack()!.session.players.find((p) => p.name === 'Eli')!.status).toBe('out')
     expect(publishLiveStack).not.toHaveBeenCalled()
   })
