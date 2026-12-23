@@ -1,22 +1,27 @@
 /// <reference types="node" />
 // T11.1 The redesigned hero (TASKS.md Milestone 11): the court photo, "Fill your hours.", its two links, and "On
 // Plotline now: …", the names of up to three venues from the live feed (no line while it loads, fails or is empty).
+// T11.2 puts the two-step form in it, at #contact (what the form does: src/features/contact/VenueForm.test.tsx).
 // Plan names: `Hero` from ./Hero (section class `hp-hero`), `usePublicVenues`, `hero` in src/config/site.ts.
 // Words: designs/homepage-final/mock.html. Widths and themes are checked in the browser (e2e).
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen, waitFor, within } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { contactAnchor, hero } from '../../config/site'
+import { contact, contactAnchor, hero } from '../../config/site'
 import { ApiError } from '../../lib/queryClient'
 import type { PublicVenue } from '../venues/api'
 import { usePublicVenues } from '../venues/hooks'
 import { Hero } from './Hero'
+import { VenueDraftProvider } from './VenueDraftProvider'
 
-// No network: the read is mocked at the api module.
+// No network: the read and the form's send are mocked at their api modules.
 const fetchPublicVenues = vi.fn<() => Promise<PublicVenue[]>>()
 vi.mock('../venues/api', () => ({ fetchPublicVenues: () => fetchPublicVenues(), DEMO_SLUG: 'claudex-courts' }))
+vi.mock('../contact/api', () => ({ sendContact: vi.fn() }))
+vi.mock('../../components/Turnstile', () => ({ Turnstile: () => null }))
 
 const venue = (name: string, i = 0): PublicVenue => ({
   slug: `venue-${i}`,
@@ -36,7 +41,11 @@ function renderHero() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const { container } = render(
     <QueryClientProvider client={client}>
-      <Hero />
+      <MemoryRouter>
+        <VenueDraftProvider>
+          <Hero />
+        </VenueDraftProvider>
+      </MemoryRouter>
       <FeedStatus />
     </QueryClientProvider>,
   )
@@ -51,8 +60,12 @@ async function renderSettled(status: 'success' | 'error') {
   return section
 }
 
-/** The hero's text with every run of spaces (line breaks, no-break spaces) as one. */
-const text = (el: HTMLElement) => (el.textContent ?? '').replace(/\s+/g, ' ')
+/** The hero's text beside its form ("Step 1 of 2" isn't about venues), with every run of spaces (line breaks, no-break spaces) as one. */
+function text(el: HTMLElement): string {
+  const copy = el.cloneNode(true) as HTMLElement
+  copy.querySelector('#contact')?.remove()
+  return (copy.textContent ?? '').replace(/\s+/g, ' ')
+}
 
 /** The hero with nothing about venues in it: no line, no message, no count. The rest is all there. */
 function expectNoVenueLine(section: HTMLElement) {
@@ -92,6 +105,19 @@ describe('Hero: words and links (T11.1)', () => {
     expect(section.querySelector('.eyebrow, .promises, .phone')).toBeNull()
     expect(within(section).queryByRole('list')).toBeNull()
     expect(within(section).queryByRole('link', { name: /live demo/i })).toBeNull()
+  })
+})
+
+describe('Hero: the form (T11.2)', () => {
+  it('holds the two-step form at #contact, on step 1, where "Get your venue online" goes', () => {
+    const section = renderHero()
+    const card = section.querySelector<HTMLElement>(contactAnchor)
+    expect(card).not.toBeNull()
+    expect(within(card!).getByText(contact.stepOneTitle)).toBeVisible()
+    expect(within(card!).getByText(contact.stepNote(1))).toBeVisible()
+    expect(within(card!).getByLabelText(contact.fields.venueName)).toBeVisible()
+    expect(within(card!).getByRole('button', { name: contact.continue })).toBeEnabled()
+    expect(within(section).getAllByRole('button', { name: contact.continue })).toHaveLength(1)
   })
 })
 

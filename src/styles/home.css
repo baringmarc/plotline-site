@@ -3,16 +3,25 @@
 :root {
   --hp-night: #2b231f;      /* behind the hero photo, and its menu */
   --hp-green: #4c6b3c;      /* the booking app's green: selected, free, links */
+  --hp-edge: #8c7b70;       /* the outline of fields on paper */
   --hp-focus: var(--hp-green);
 }
 @media (prefers-color-scheme: dark) {
   :root { --hp-focus: var(--rose); }
 }
 
+/* Paper: a card that stays light in both themes, so the roles inside it are the light ones. */
+.hp-paper {
+  color-scheme: light;
+  --bg: var(--cream); --surface: var(--warm-white); --field: #fff; --text: var(--brown); --text-soft: var(--brown-soft);
+  --line: var(--sand); --highlight: var(--terracotta); --ok: var(--hp-green); --ok-soft: var(--sage-soft);
+  --err: #a3361f; --err-soft: #f6ded6; --hp-focus: var(--hp-green);
+  background: var(--warm-white); color: var(--brown);
+}
 /* A band with light text on it, in both themes. */
 .hp-dark { --hp-focus: var(--rose); color: var(--cream); }
 
-:is(.hp-hero, .hp-bar, .hp-over) :is(a, button, input, summary, [tabindex]):focus-visible {
+:is(.hp-hero, .hp-close, .hp-bar, .hp-over) :is(a, button, input, summary, [tabindex]):focus-visible {
   outline: 3px solid var(--hp-focus); outline-offset: 2px;
 }
 
@@ -23,6 +32,8 @@
 .hp-btn-sm { min-height: 44px; padding: 0 20px; font-size: 15px; }
 .hp-btn-sage { background: var(--sage); color: var(--brown); }
 .hp-btn-sage:hover { background: var(--sage-dark); }
+.hp-btn-brown { background: var(--brown); color: var(--cream); }
+.hp-btn-brown:hover { background: var(--brown-soft); }
 .hp-btn-line { border-color: var(--cream); color: var(--cream); background: transparent; }
 .hp-btn-line:hover { background: rgba(245, 239, 230, 0.14); }
 
@@ -47,7 +58,8 @@
 .hp-over .menupanel { background: var(--hp-night); border-color: var(--brown-soft); }
 .hp-over .menupanel a { color: var(--cream); border-color: var(--brown-soft); }
 
-/* Hero: the court photo under a shade that keeps the words readable (4.5:1 or more on the brightest part). */
+/* Hero: the court photo under a shade that keeps the words readable (4.5:1 or more on the brightest part).
+   The headline waits for its font in Times: Georgia is so much wider that it takes a line more, and the page jumps. */
 .hp-hero { position: relative; isolation: isolate; padding: 88px 0 150px; background: var(--hp-night); }
 .hp-hero-photo img { position: absolute; inset: 0; z-index: -2; width: 100%; height: 100%; object-fit: cover; object-position: center 72%; }
 .hp-hero-shade {
@@ -56,22 +68,89 @@
     linear-gradient(90deg, rgba(33, 26, 22, 0.74) 0%, rgba(33, 26, 22, 0.66) 44%, rgba(33, 26, 22, 0) 80%),
     linear-gradient(180deg, rgba(33, 26, 22, 0.78) 0%, rgba(33, 26, 22, 0.3) 34%, rgba(33, 26, 22, 0) 62%);
 }
-.hp-hero-in { position: relative; max-width: 1280px; margin: 0 auto; padding: 60px 48px 0; }
+.hp-hero-in {
+  position: relative; max-width: 1280px; margin: 0 auto; padding: 60px 48px 0; box-sizing: border-box;
+  display: grid; grid-template-columns: minmax(0, 1fr) 416px; gap: 0 40px;
+}
+/* The form's card, in the flow: step 2 is taller, and the hero grows with it. */
+.hp-hero-card { align-self: end; min-width: 0; scroll-margin-top: 20px; }
 .hp-hero-text { display: flex; flex-direction: column; gap: 26px; max-width: 700px; }
-.hp-hero h1 { margin: 0; font-size: 156px; line-height: 0.86; letter-spacing: -0.035em; }
+.hp-hero h1 { margin: 0; font-family: 'Fraunces', 'Times New Roman', serif; font-size: 156px; line-height: 0.86; letter-spacing: -0.035em; }
 .hp-hero-lead { margin: 0; max-width: 34ch; font-size: 21px; line-height: 1.5; }
 .hp-hero-ctas { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; }
 .hp-hero-player { display: inline-flex; align-items: center; min-height: 52px; color: var(--cream); font-weight: 700; font-size: 16px; text-underline-offset: 3px; }
 .hp-hero-player:hover { color: var(--rose); }
 .hp-hero-now { margin: 14px 0 0; max-width: 46ch; font-size: 15px; line-height: 1.5; }
+.hp-hero-now:empty { min-height: 45px; }
 /* a name stays on one line when it fits, and wraps inside itself when it doesn't */
 .hp-hero-now b { display: inline-block; max-width: 100%; vertical-align: top; overflow-wrap: anywhere; }
+
+.hp-h2 { margin: 0; font-size: 60px; line-height: 1; letter-spacing: -0.02em; text-wrap: balance; overflow-wrap: anywhere; }
+
+/* The owner's form, on a paper card (VenueForm.tsx). */
+.hp-form { display: flex; flex-direction: column; gap: 16px; box-sizing: border-box; padding: 28px; border-radius: 22px; box-shadow: 0 30px 60px rgba(33, 26, 22, 0.35); }
+.hp-form :is(h2, h3) { margin: 0; font-size: 24px; line-height: 1.1; text-wrap: balance; }
+.hp-form :is(h2, h3):focus { outline: none; }
+.hp-form p { margin: 0; }
+.hp-form a { color: var(--terracotta); text-underline-offset: 3px; }
+.hp-form a:hover { color: var(--brown); }
+.hp-form-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.hp-form-head span { flex: none; font-size: 14px; color: var(--text-soft); }
+.hp-form-place, .hp-form-two { display: grid; gap: 12px; }
+.hp-form-place { grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); }
+.hp-form-two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.hp-label { display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 700; }
+.hp-label small { font-size: inherit; font-weight: 500; color: var(--text-soft); }
+.hp-label input {
+  width: 100%; box-sizing: border-box; height: 48px; padding: 0 14px; border: 1.5px solid var(--hp-edge); border-radius: 12px;
+  background: var(--field); color: var(--text); font: 500 16px var(--sans);
+}
+.hp-label input::placeholder { color: #75655a; opacity: 1; }
+.hp-label .hp-name {
+  height: 50px; padding: 2px 0 8px; border: 0; border-bottom: 3px solid var(--brown); border-radius: 0; background: transparent;
+  font: 700 32px/1.15 var(--serif); letter-spacing: -0.01em;
+}
+.hp-label .hp-name::placeholder { color: #8c7a6e; }
+.hp-label .hp-name-m { font-size: 26px; }
+.hp-label .hp-name-s { font-size: 20px; }
+.hp-label .hp-name-xs { font-size: 18px; }
+.hp-consent { display: flex; gap: 10px; align-items: flex-start; font-size: 15px; line-height: 1.45; cursor: pointer; }
+.hp-consent input { flex: none; width: 22px; height: 22px; margin: 0; accent-color: var(--hp-green); }
+.hp-form-go { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; font-size: 15px; color: var(--text-soft); }
+.hp-form-go .hp-btn { min-height: 48px; padding: 0 28px; font-size: 16px; }
+.hp-form-go .hp-btn:disabled { opacity: 0.65; cursor: default; }
+.hp-form-go > span { flex: none; }
+.hp-form-go a { display: inline-block; padding: 12px 0; font-weight: 700; }
+.hp-textbtn { min-height: 48px; padding: 0 6px; border: 0; background: none; color: var(--terracotta); font: 700 15px var(--sans); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.hp-form-note { font-size: 14px; line-height: 1.45; color: var(--text-soft); }
+.hp-trap { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+.hp-sent { display: flex; align-items: center; justify-content: center; width: 52px; height: 52px; border-radius: 50%; background: var(--sage); }
+.hp-sent svg { width: 28px; height: 28px; fill: none; stroke: var(--brown); stroke-width: 2.4; }
+.hp-form[role='status'] { align-items: flex-start; }
+.hp-form[role='status'] :is(h2, h3) { font-size: 28px; }
+.hp-form[role='status'] a.hp-btn { color: var(--cream); }
+
+/* The closing band: the same form again. */
+.hp-close { padding: 28px; background: var(--terracotta); }
+.hp-close-box {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 416px); gap: 44px 64px; align-items: center;
+  max-width: 1280px; margin: 0 auto; box-sizing: border-box; padding: 40px 52px; border: 4px solid var(--cream);
+}
+.hp-close-text { display: flex; flex-direction: column; align-items: flex-start; gap: 24px; min-width: 0; }
+.hp-close-text .hp-h2 { max-width: 13ch; }
+.hp-close-text p { margin: 0; max-width: 36ch; font-size: 19px; line-height: 1.5; }
 
 /* The phone's bar at the bottom of the screen, out of the way while someone types in the form. */
 .hp-bar { display: none; }
 
 @media (max-width: 1120px) {
+  .hp-hero-in { grid-template-columns: minmax(0, 1fr); }
+  .hp-hero-card { justify-self: end; width: 416px; margin-top: 24px; }
+  /* beside the venue names, which are narrow here */
+  .hp-hero-text:has(.hp-hero-now) + .hp-hero-card { margin-top: -84px; }
+  .hp-close-box { grid-template-columns: minmax(0, 1fr); }
   .hp-hero-now { max-width: 300px; }
+  .hp-hero-now, .hp-hero-now:empty { min-height: 68px; } /* three lines, so the card clears the links above when there is one name */
   .hp-hero-shade {
     background:
       linear-gradient(90deg, rgba(33, 26, 22, 0.76) 0%, rgba(33, 26, 22, 0.7) 58%, rgba(33, 26, 22, 0.1) 100%),
@@ -84,7 +163,13 @@
   .hp-hero { padding: 80px 0 56px; }
   .hp-hero-in { padding: 26px 20px 0; }
   .hp-hero h1 { font-size: 82px; }
-  .hp-hero-now { max-width: none; }
+  .hp-hero-now { max-width: none; min-height: 0; }
+  .hp-hero-now:empty { min-height: 68px; }
+  .hp-hero-card, .hp-hero-text:has(.hp-hero-now) + .hp-hero-card { justify-self: stretch; width: auto; margin-top: 36px; }
+  .hp-form { padding: 24px 20px; }
+  .hp-h2 { font-size: 42px; }
+  .hp-close { padding: 20px; }
+  .hp-close-box { padding: 44px 20px; }
   .hp-hero-shade { background: linear-gradient(180deg, rgba(33, 26, 22, 0.8) 0%, rgba(33, 26, 22, 0.68) 52%, rgba(33, 26, 22, 0.66) 100%); }
   .hp-bar {
     display: flex; gap: 8px; position: sticky; bottom: 0; z-index: 5; padding: 10px 12px calc(10px + env(safe-area-inset-bottom));

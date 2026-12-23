@@ -474,14 +474,8 @@ section.white .tile:not(.hot) { background: var(--bg); }
 .grp dd { margin: 0; font-size: 15.5px; }
 
 /* forms */
-.formcard { max-width: 760px; margin: 0; border-radius: 22px; padding: 24px 22px; }
-.contact .formcard { background: var(--surface); }
-@media (min-width: 760px) { .formcard { padding: 32px; } }
 /* Turnstile's flexible widget fills the form's width; reserve its height so the button doesn't jump */
 .turnstile { min-height: 65px; }
-.fields { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
-.fields .wide { grid-column: 1 / -1; }
-@media (max-width: 560px) { .fields { grid-template-columns: 1fr; } }
 label.f { display: flex; flex-direction: column; gap: 6px; font-weight: 700; font-size: 14px; }
 label.f small { font-weight: 500; color: var(--text-soft); }
 input, select, textarea {
@@ -490,7 +484,6 @@ input, select, textarea {
 }
 input:focus, select:focus, textarea:focus { outline: none; border-color: var(--text-soft); box-shadow: 0 0 0 3px rgba(183, 196, 168, 0.55); }
 .check { display: flex; gap: 10px; align-items: flex-start; font-size: 14px; font-weight: 400; }
-form.formcard > .btn { align-self: flex-start; }
 .check input { width: 18px; height: 18px; margin-top: 2px; flex: 0 0 auto; accent-color: var(--text); }
 .radios { display: flex; gap: 16px; }
 .radios label { display: flex; gap: 6px; align-items: center; font-weight: 700; }
@@ -531,9 +524,6 @@ form.formcard > .btn { align-self: flex-start; }
 .more a { font-weight: 700; }
 
 /* final band and footer: warm brown (deeper in the dark theme), where the logo tile is allowed on a dark background */
-.band { background: var(--band); color: var(--on-band); text-align: center; }
-.band h2 { font-size: clamp(28px, 3.8vw, 40px); line-height: 1.15; margin: 16px auto 10px; max-width: 640px; }
-.band p { color: var(--on-band-soft); margin: 0 auto 22px; max-width: 520px; }
 .foot { background: var(--band); color: var(--on-band-soft); padding: 28px 0; font-size: 14px; border-top: 1px solid rgba(245, 239, 230, 0.12); }
 .foot .in { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
 .foot a { color: var(--on-band); text-decoration: none; margin-left: 16px; }

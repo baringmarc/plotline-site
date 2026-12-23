@@ -86,6 +86,51 @@ describe('site content', () => {
     expect(content.nav).toEqual({ cta: 'Get your venue online', demo: 'Try the demo', messenger: 'Message us' })
   })
 
+  it('has the two-step form\'s words, and none of the old Contact section\'s (T11.2)', () => {
+    const { contact } = content
+    expect(contact).toMatchObject({
+      stepOneTitle: 'Put your name on it',
+      stepTwoTitle: 'Where do we reach you?',
+      continue: 'Continue',
+      back: 'Back',
+      or: 'or',
+      messageInstead: 'message us',
+      note: 'Nothing to pay and no account. This page fills in as you type.',
+      submit: 'Send',
+      thanksTitle: 'Thanks, we’ll be in touch',
+    })
+    expect([contact.stepNote(1), contact.stepNote(2)]).toEqual(['Step 1 of 2', 'Step 2 of 2'])
+    expect(contact.fields).toEqual({
+      venueName: 'Your venue’s name',
+      venueNamePlaceholder: 'Type it here',
+      location: 'City or town',
+      locationPlaceholder: 'e.g. Mandaue',
+      courts: 'Courts',
+      courtsPlaceholder: 'e.g. 4',
+      firstName: 'First name',
+      lastName: 'Last name',
+      phone: 'Mobile number',
+      phonePlaceholder: '0917 123 4567',
+      email: 'Email',
+      facebook: 'Facebook page',
+      facebookPlaceholder: 'facebook.com/yourvenue',
+      optional: '(optional)',
+    })
+    for (const key of ['label', 'title', 'lead']) expect(contact, key).not.toHaveProperty(key)
+  })
+
+  it('has the closing band\'s words, with and without a venue\'s name, in place of the final band\'s (T11.2)', () => {
+    const { titleNamed, ...words } = content.closing
+    expect(words).toEqual({
+      title: 'Ready to stop answering “available pa po?”',
+      body: 'Free for your venue. Tell us about your courts and we’ll set you up.',
+      bodyNamed: 'Step 1 is already started. Finish it here and we’ll get in touch to build the real page.',
+      message: 'Message us on Messenger',
+    })
+    expect(titleNamed('Sample Pickle Park')).toBe('Put Sample Pickle Park online')
+    expect(content).not.toHaveProperty('finalBand')
+  })
+
   it('replaces the flat FAQ list with three groups of 5, 3 and 5 questions (T27.9) (T2.1, grown 2026-11-02)', () => {
     expect(content).not.toHaveProperty('faqs')
     expect(faqGroups.map((g) => g.id)).toEqual(['players', 'money', 'setup'])

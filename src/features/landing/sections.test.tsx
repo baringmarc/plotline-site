@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState, type ReactNode } from 'react'
+import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   atAGlance,
@@ -12,6 +13,7 @@ import {
   hero,
   highlights,
   highlightsAlso,
+  messageLink,
   moneyFlow,
   navLinks,
   openPlay,
@@ -31,16 +33,18 @@ import {
   Faq,
   AdminTour,
   Highlights,
-  FinalBand,
   PlayerSide,
   ShortVersion,
   Steps,
 } from './sections'
+import { ClosingBand } from './ClosingBand'
 import { Hero } from './Hero'
+import { VenueDraftProvider } from './VenueDraftProvider'
 import { VenuesSection } from '../venues/VenuesSection'
 
-// No network: the venue feed is mocked at its api module (T3.1).
+// No network: the venue feed (T3.1) and the form's send (T11.2) are mocked at their api modules.
 vi.mock('../venues/api', () => ({ fetchPublicVenues: () => Promise.resolve([]), DEMO_SLUG: 'claudex-courts' }))
+vi.mock('../contact/api', () => ({ sendContact: vi.fn() }))
 
 /** An empty venue feed, seeded in the cache, for the sections that read it. */
 function EmptyFeed({ children }: { children: ReactNode }) {
@@ -61,12 +65,32 @@ function VenuesDemo() {
   )
 }
 
+/** What the two sections with the form in them need around them (T11.2): the shared draft, the router and React Query. */
+function WithForm({ children }: { children: ReactNode }) {
+  return (
+    <EmptyFeed>
+      <MemoryRouter>
+        <VenueDraftProvider>{children}</VenueDraftProvider>
+      </MemoryRouter>
+    </EmptyFeed>
+  )
+}
+
 /** The hero with no venues in the feed (T11.1; its own tests, feed states included: Hero.test.tsx). */
 function HeroNoVenues() {
   return (
-    <EmptyFeed>
+    <WithForm>
       <Hero />
-    </EmptyFeed>
+    </WithForm>
+  )
+}
+
+/** The closing band with nothing typed yet (T11.2; its own tests: ClosingBand.test.tsx). */
+function ClosingUntouched() {
+  return (
+    <WithForm>
+      <ClosingBand />
+    </WithForm>
   )
 }
 
@@ -81,7 +105,7 @@ const STATIC_SECTIONS = [
   ['AtAGlance', AtAGlance],
   ['Steps', Steps],
   ['Faq', Faq],
-  ['FinalBand', FinalBand],
+  ['ClosingBand', ClosingUntouched],
 ] as const
 
 /**
@@ -106,6 +130,10 @@ describe('ShortVersion', () => {
 describe('the hero moved out of sections.tsx (T11.1)', () => {
   it('sections.tsx no longer exports Hero: it lives in Hero.tsx', () => {
     expect(sectionsModule).not.toHaveProperty('Hero')
+  })
+
+  it('nor FinalBand: ClosingBand.tsx replaces it (T11.2)', () => {
+    expect(sectionsModule).not.toHaveProperty('FinalBand')
   })
 })
 
@@ -493,20 +521,24 @@ describe.each(STATIC_SECTIONS)('%s', (_, Section) => {
 })
 
 describe('calls to action', () => {
-  it('all point at the contact form', () => {
+  it('all point at the contact form, or at a message to us', () => {
     const { getAllByRole } = render(
       <>
         <HeroNoVenues />
         <Costs />
-        <FinalBand />
+        <ClosingUntouched />
       </>,
     )
     // every link is a call to action, except the hero's one for players (the demo's link is in the nav since T11.1)
     const links = getAllByRole('link')
     const ctas = links.filter((a) => !a.textContent?.includes(hero.playerLink))
-    expect(links).toHaveLength(4)
-    expect(ctas).toHaveLength(3)
-    for (const a of ctas) expect(a).toHaveAttribute('href', contactAnchor)
+    expect(links).toHaveLength(ctas.length + 1)
+    const to = (href: string) => ctas.filter((a) => a.getAttribute('href') === href)
+    // The hero's and Pricing's go to the form; the closing band has the form itself since T11.2.
+    expect(to(contactAnchor)).toHaveLength(2)
+    // "Message us on Messenger", and "message us" in each of the two forms.
+    expect(to(messageLink)).toHaveLength(3)
+    expect(ctas).toHaveLength(5)
   })
 
   it('nav anchor links each point at a section on the page', () => {
@@ -862,8 +894,12 @@ describe('a different booking fee, across the page (T2.1)', () => {
       return { pricing, peso: (n: number) => `${pricing.currency}${n.toLocaleString('en-PH')}` }
     })
     const swapped = await import('./sections')
-    // The hero and the Venues section (T3.1) with an empty feed, from the same fresh module registry as the swapped pricing.
+    // The hero, the Venues section (T3.1) with an empty feed and the closing band (T11.2), from the same fresh module
+    // registry as the swapped pricing.
     const { Hero: SwappedHero } = await import('./Hero')
+    const { ClosingBand: SwappedClosing } = await import('./ClosingBand')
+    const { VenueDraftProvider: SwappedDraft } = await import('./VenueDraftProvider')
+    const { MemoryRouter: SwappedRouter } = await import('react-router-dom')
     const { VenuesSection: SwappedVenues } = await import('../venues/VenuesSection')
     const rq = await import('@tanstack/react-query')
     const venuesClient = new rq.QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -871,7 +907,12 @@ describe('a different booking fee, across the page (T2.1)', () => {
     const { container } = render(
       <>
         <rq.QueryClientProvider client={venuesClient}>
-          <SwappedHero />
+          <SwappedRouter>
+            <SwappedDraft>
+              <SwappedHero />
+              <SwappedClosing />
+            </SwappedDraft>
+          </SwappedRouter>
         </rq.QueryClientProvider>
         <swapped.ShortVersion />
         <swapped.PlayerSide />
@@ -884,7 +925,6 @@ describe('a different booking fee, across the page (T2.1)', () => {
         </rq.QueryClientProvider>
         <swapped.Steps />
         <swapped.Faq />
-        <swapped.FinalBand />
       </>,
     )
     const found = amounts(container)
@@ -1095,7 +1135,7 @@ describe('Faq tabs (T2.5)', () => {
 // ---- Landing page follows the artifact design (2026-11-02) -------------------------------------
 
 describe('section heads (artifact design)', () => {
-  it.each(STATIC_SECTIONS.filter(([name]) => name !== 'Hero' && name !== 'FinalBand' && name !== 'ShortVersion'))(
+  it.each(STATIC_SECTIONS.filter(([name]) => name !== 'Hero' && name !== 'ClosingBand' && name !== 'ShortVersion'))(
     '%s: its head is a plain left-aligned .shead, with no accent bar and no "left" modifier',
     (_, Section) => {
       const { container } = render(<Section />)

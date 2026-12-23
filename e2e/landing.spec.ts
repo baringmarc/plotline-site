@@ -16,6 +16,25 @@ async function feed(page: Page, names: string[]): Promise<void> {
   )
 }
 
+/** Cloudflare's check, passing at once, and `site-contact`, answering ok (after `stubNetwork`, so they win). */
+async function letItSend(page: Page): Promise<void> {
+  await page.route('https://challenges.cloudflare.com/**', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'text/javascript',
+      body: `window.turnstile = { render: (box, o) => { setTimeout(() => o.callback('token')); return 'id' }, reset() {}, remove() {} }`,
+    }),
+  )
+  await page.route('**/functions/v1/site-contact', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' },
+      body: JSON.stringify({ ok: true }),
+    }),
+  )
+}
+
 async function open(page: Page): Promise<void> {
   await page.goto('/')
   await page.getByRole('heading', { level: 1 }).waitFor()
@@ -53,6 +72,45 @@ for (const theme of themes) {
     await checkPage(page, testInfo, { name: `landing-long-${theme}`, cards: 'main > *:not(.hp-bar)' })
   })
 
+  test(`the two-step form, started in the hero and sent from the closing band, ${theme}`, async ({ page }, testInfo) => {
+    watch(page)
+    await stubNetwork(page)
+    await letItSend(page)
+    await setTheme(page, theme)
+    await open(page)
+    const hero = page.locator('#contact')
+    const closing = page.locator('#final')
+    await hero.getByLabel('Your venue’s name').fill(LONG[1])
+    await hero.getByLabel('City or town').fill('Consolacion')
+    await hero.getByLabel('Courts').fill('50')
+    await expect(closing.getByRole('heading', { level: 2 })).toContainText(LONG[1])
+    await checkPage(page, testInfo, { name: `landing-named-${theme}`, cards: 'main > *:not(.hp-bar)' })
+    await hero.getByRole('button', { name: 'Continue' }).click()
+
+    await expect(hero.getByLabel('First name')).toBeFocused()
+    await checkPage(page, testInfo, { name: `landing-step-two-${theme}`, cards: 'main > *:not(.hp-bar)' })
+    await axe(page)
+    await hero.getByLabel('First name').fill('Ana')
+    await hero.getByLabel('Last name').fill('Reyes')
+    await hero.getByLabel('Mobile number').fill('0917 123 4567')
+    await hero.getByLabel('Email').fill('ana@example.com')
+    await hero.getByRole('checkbox').check()
+
+    // the first press on the other form: its check appears where its room was kept, and Send doesn't move away
+    const send = closing.getByRole('button', { name: 'Send' })
+    await send.scrollIntoViewIfNeeded()
+    const before = await send.boundingBox()
+    await closing.getByLabel('Email').focus()
+    expect((await send.boundingBox())!.y).toBeCloseTo(before!.y, 0)
+    await expect(async () => {
+      await send.click()
+      await expect(closing.getByRole('heading', { name: 'Thanks, we’ll be in touch' })).toBeFocused({ timeout: 1000 })
+    }).toPass()
+    await expect(hero.getByRole('status')).toBeVisible()
+    await checkPage(page, testInfo, { name: `landing-thanks-${theme}`, cards: 'main > *:not(.hp-bar)' })
+    await axe(page)
+  })
+
   test(`landing page menu, ${theme}`, async ({ page }, testInfo) => {
     await stubNetwork(page)
     await setTheme(page, theme)
@@ -66,6 +124,21 @@ for (const theme of themes) {
     await page.keyboard.press('Escape')
     await expect(page.locator('#menupanel')).toBeHidden()
     await expect(menu).toBeFocused()
+  })
+}
+
+for (const width of [821, 834, 971, 1120]) {
+  test(`the hero's form card leaves the player link free at ${width} px, whatever the feed holds`, async ({ page }, testInfo) => {
+    test.skip(!testInfo.project.name.endsWith('-laptop'), 'sets its own width, so once per engine')
+    await stubNetwork(page)
+    await page.setViewportSize({ width, height: 1100 })
+    for (const names of [[], ['Leonard’s Pickleball'], ['Leonard’s Pickleball', 'Three S Paddle Court'], LONG]) {
+      await feed(page, names)
+      await open(page)
+      const link = (await page.locator('.hp-hero-player').boundingBox())!
+      const card = (await page.locator('.hp-hero-card').boundingBox())!
+      expect(card.y, `${names.length} venues`).toBeGreaterThanOrEqual(link.y + link.height)
+    }
   })
 }
 
@@ -85,6 +158,7 @@ test('on a phone held sideways, the sticky header’s menu scrolls to its last e
 
 test('the landing page holds still while it loads', async ({ page }) => {
   await stubNetwork(page)
+  await feed(page, ['Leonard’s Pickleball', 'PRJ Pickle Court Sports Center', 'Three S Paddle Court'])
   await page.addInitScript(() => {
     const w = window as unknown as { shift: number }
     w.shift = 0

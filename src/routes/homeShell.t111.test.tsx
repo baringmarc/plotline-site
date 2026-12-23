@@ -65,13 +65,19 @@ describe('the landing page’s shell (T11.1)', () => {
     for (const id of targets) expect(document.getElementById(id), `#${id}`).not.toBeNull()
   })
 
-  it.each(['start', 'players', 'venues', 'pricing', 'faq', 'features', 'contact'])(
+  it.each(['start', 'players', 'venues', 'pricing', 'faq', 'features'])(
     'keeps the section id "%s", so old links work',
     (id) => {
       renderSite('/')
       expect(document.querySelectorAll(`section[id="${id}"]`)).toHaveLength(1)
     },
   )
+
+  it('keeps the id "contact" for the form, which is in the hero since T11.2', () => {
+    renderSite('/')
+    expect(document.querySelectorAll('[id="contact"]')).toHaveLength(1)
+    expect(document.querySelector('.hp-hero')).toContainElement(document.getElementById('contact'))
+  })
 
   it('the bar makes way while a field of the contact form has focus', async () => {
     renderSite('/')

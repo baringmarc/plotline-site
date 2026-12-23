@@ -24,7 +24,7 @@ The live demo it links to is the product's demo venue: `https://claudex-courts.p
 | Section | Component | Notes |
 | --- | --- | --- |
 | Header | `Nav`, `HomeBar` (`src/components/`) | Over the photo on `/`, sticky elsewhere; the phone's bottom bar |
-| Hero | `Hero` (`features/landing/Hero.tsx`) | Court photo (`public/home/hero.webp`, `hero-phone.webp`), CTA, find a court, venue names from the live feed |
+| Hero | `Hero` (`features/landing/Hero.tsx`) | The form in a card (`#contact`), court photo (`public/home/hero.webp`, `hero-phone.webp`), CTA, find a court, venue names from the live feed |
 | The short version | `ShortVersion` | A two-column card: the cost in one line and a link to Pricing, beside what you get as ticked chips |
 | The player's side | `PlayerSide` | 4 drawn dark phone screens (`PlayerScreens.tsx`, the pay screen with a GCash QR), open play card |
 | Your side | `AdminTour` | Tabbed tour of the seven admin pages with real screenshots (`public/admin-tour/`, made in court-booking-system), callouts of shipped features only; under them `AdminDemo`, the silent demo video (click to play, self-hosted) |
@@ -35,8 +35,8 @@ The live demo it links to is the product's demo venue: `https://claudex-courts.p
 | Reviews | `features/reviews` | Approved reviews from Supabase + a review form |
 | Getting started | `Steps` | 4 setup steps |
 | FAQ | `Faq` | Three tabs (Players, Money, Your setup) with `<details>` answers, the first of each open, objection-led; all Q&As stay in the DOM |
-| Contact | `features/contact` | Owner contact form at `#contact` → `site-contact`, with Turnstile (`components/Turnstile.tsx`) |
-| Final band + footer | `FinalBand`, `components/Footer.tsx` | |
+| Form | `VenueForm` (`features/contact`), `VenueDraftProvider`, `draft.ts` (`features/landing`) | Two steps → `site-contact`, with Turnstile (`components/Turnstile.tsx`); in the hero and in the closing band, sharing one draft |
+| Closing band + footer | `ClosingBand` (`features/landing/ClosingBand.tsx`), `components/Footer.tsx` | The form again, in the venue's name once it's typed |
 
 All pricing reads `src/config/pricing.ts`, and every claim must match SPEC §3.1 ("Pricing claims", "Feature claims").
 
@@ -44,7 +44,7 @@ Other routes: `/terms` and `/privacy`, and `/paddle-stack` (Paddle Stack, the fr
 
 ## How the forms work
 
-1. **Contact form:** validated in the browser with `src/lib/siteForms.ts` (an exact copy of the platform's rules), protected by Cloudflare Turnstile and a honeypot, then posted to `site-contact`. That stores a **lead**; no account is created and there's no trial. We follow up and set the venue up together.
+1. **Contact form** (two steps, shown twice, one draft): validated in the browser with `src/lib/siteForms.ts` (an exact copy of the platform's rules), protected by Cloudflare Turnstile and a honeypot, then posted to `site-contact`. That stores a **lead**; no account is created and there's no trial. We follow up and set the venue up together.
 2. **Review form:** posted to `site-review`, stored unapproved, and shown once we approve it.
 
 ## Local development

@@ -11,8 +11,6 @@ import {
   costs,
   faqGroups,
   faqHead,
-  finalBand,
-  hero,
   highlights,
   highlightsAlso,
   highlightsAlsoLabel,
@@ -544,17 +542,3 @@ export function AtAGlance() {
   )
 }
 
-export function FinalBand() {
-  return (
-    <section className="band" id="final">
-      <div className="in">
-        <img src="/logo.svg" alt="" width={56} height={56} />
-        <h2>{finalBand.title}</h2>
-        <p>{finalBand.body}</p>
-        <a className="btn main" href={contactAnchor}>
-          {hero.primaryCta} →
-        </a>
-      </div>
-    </section>
-  )
-}

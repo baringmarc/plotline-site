@@ -689,34 +689,32 @@ export const atAGlance = {
   ],
 };
 
-export const finalBand = {
-  title: "Ready to stop answering “available pa po?”",
-  body: "Free for your venue. Tell us about your courts and we’ll set you up.",
-};
-
 /** The owner contact form (court-booking-system docs/PLATFORM.md §4 `site-contact`). */
 export const contact = {
-  label: "Contact",
-  title: "Tell us about your courts",
-  lead: "We get back to you to set up a call. There is no account to create and nothing to pay.",
+  stepOneTitle: "Put your name on it",
+  stepTwoTitle: "Where do we reach you?",
+  stepNote: (step: 1 | 2) => `Step ${step} of 2`,
   fields: {
+    venueName: "Your venue’s name",
+    venueNamePlaceholder: "Type it here",
+    location: "City or town",
+    locationPlaceholder: "e.g. Mandaue",
+    courts: "Courts",
+    courtsPlaceholder: "e.g. 4",
     firstName: "First name",
     lastName: "Last name",
-    email: "Email",
     phone: "Mobile number",
     phonePlaceholder: "0917 123 4567",
-    venueName: "Venue name",
-    venueNamePlaceholder: "e.g. Claudex Courts",
-    location: "City or town",
-    locationPlaceholder: "e.g. Pasig",
-    courts: "Number of courts",
+    email: "Email",
     facebook: "Facebook page",
     facebookPlaceholder: "facebook.com/yourvenue",
-    message: "Anything we should know?",
-    messagePlaceholder:
-      "The best time to call, and whether you’d like an in-person or an online walkthrough",
     optional: "(optional)",
   },
+  continue: "Continue",
+  back: "Back",
+  or: "or",
+  messageInstead: "message us",
+  note: "Nothing to pay and no account. This page fills in as you type.",
   consentBefore: "You may contact me about Plotline. I’ve read the",
   consentLink: "privacy notice",
   turnstileNeeded: "Please complete the check above the button.",
@@ -728,4 +726,14 @@ export const contact = {
   thanksTitle: "Thanks, we’ll be in touch",
   thanksBody: "We got your message and will contact you soon to set up a call.",
   bookCall: "Or book a call now",
+};
+
+/** The last band: the form again, in the venue's name once it's typed. */
+export const closing = {
+  title: "Ready to stop answering “available pa po?”",
+  titleNamed: (name: string) => `Put ${name} online`,
+  body: "Free for your venue. Tell us about your courts and we’ll set you up.",
+  bodyNamed:
+    "Step 1 is already started. Finish it here and we’ll get in touch to build the real page.",
+  message: "Message us on Messenger",
 };
