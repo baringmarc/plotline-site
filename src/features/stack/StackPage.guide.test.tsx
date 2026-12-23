@@ -156,17 +156,13 @@ describe('StackPage shows the guide and FAQ under the tool (T5.6)', () => {
   it('on the board after starting a stack: the guide and FAQ go (T10.3a)', async () => {
     const user = userEvent.setup()
     renderPage()
-    const control = screen.getByLabelText(start.courtsLabel)
-    if (control.tagName === 'SELECT') await user.selectOptions(control, '1')
-    else {
-      await user.clear(control)
-      await user.type(control, '1')
-    }
+    // The Courts stepper (T10.4): 2 at first, so one press for 1.
+    await user.click(within(screen.getByRole('group', { name: start.courtsLabel })).getByRole('button', { name: start.fewerCourts }))
     const box = screen.getByRole('textbox', { name: start.namesLabel })
     await user.click(box)
     await user.paste('Andrew\nMaria\nJuan\nJose\nAna')
     expectGuideAndFaq()
-    await user.click(screen.getByRole('button', { name: start.submit }))
+    await user.click(screen.getByRole('button', { name: start.submitWith(5, 1) }))
     expect(screen.getByRole('region', { name: `${paddleStack.board.court} 1` })).toBeInTheDocument()
     expectNoGuideOrFaq()
   })

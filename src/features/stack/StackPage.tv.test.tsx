@@ -60,12 +60,11 @@ function renderPage(path = '/paddle-stack') {
 const re = (s: string) => new RegExp(`^${s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`)
 
 async function startStack(user: User, opts: { courts?: number; names?: string } = {}) {
-  const control = screen.getByLabelText(start.courtsLabel)
-  if (control.tagName === 'SELECT') {
-    await user.selectOptions(control, String(opts.courts ?? 1))
-  } else {
-    await user.clear(control)
-    await user.type(control, String(opts.courts ?? 1))
+  // The Courts stepper (T10.4).
+  const courts = within(screen.getByRole('group', { name: start.courtsLabel }))
+  const [from, to] = [Number(courts.getByRole('status').textContent), opts.courts ?? 1]
+  for (let i = 0; i < Math.abs(to - from); i++) {
+    await user.click(courts.getByRole('button', { name: to > from ? start.moreCourts : start.fewerCourts }))
   }
   const fair = paddleStack.formats.find((f) => f.id === 'fair')!.label
   const radio = screen.queryByRole('radio', { name: re(fair) })
@@ -74,7 +73,7 @@ async function startStack(user: User, opts: { courts?: number; names?: string } 
   const box = screen.getByRole('textbox', { name: start.namesLabel })
   await user.click(box)
   await user.paste(opts.names ?? SIX)
-  await user.click(screen.getByRole('button', { name: start.submit }))
+  await user.click(screen.getByRole('button', { name: start.submitWith((opts.names ?? SIX).split('\n').length, to) }))
 }
 
 const court = (n: number) => screen.getByRole('region', { name: `${board.court} ${n}` })

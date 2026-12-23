@@ -16,7 +16,7 @@ async function organizerLive(browser: Browser): Promise<{ organizer: Page; link:
   )
   await organizer.goto('/paddle-stack')
   await organizer.getByLabel('Players', { exact: true }).fill('Ana\nBen\nCy\nDee\nEli\nFay')
-  await organizer.getByRole('button', { name: 'Start the stack' }).click()
+  await organizer.getByRole('button', { name: /^Start with / }).click()
   await organizer.getByRole('button', { name: 'Go live', exact: true }).click()
   await organizer.getByRole('dialog', { name: 'Live link' }).getByRole('button', { name: 'Go live', exact: true }).click()
   await expect(organizer.getByLabel('Live status')).toHaveText('Live')

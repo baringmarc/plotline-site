@@ -10,7 +10,7 @@ import { themes, tvViewport } from './matrix.ts'
 
 const NAMES = ['Ana', 'Ben', 'Carla', 'Dante', 'Ella', 'Felix', 'Gia', 'Hugo', 'Ines', 'Jun'].join('\n')
 
-const startCards = '.formcard.stack-start, .stack-guide-grid > *, .stack-faq'
+const startCards = '.st-card, .st-rotation, .st-switches > *, .st-courts, .st-title, .stack-guide-grid > *, .stack-faq'
 const boardCards = '.sb-header, .sb-courts > *, .sb-next, .sb-courts-row, .sb-line, .sb-standings'
 const tvCards = '.stack-tv-logo, .stack-tv-title, .stack-tv-banner, .stack-tv-courts > *, .stack-tv-bottom'
 const tvJoinCards = '.stack-tv-logo, .stack-tv-title, .stack-tv-courts > *, .stack-tv-bottom-main, .stack-tv-qr'
@@ -28,8 +28,30 @@ async function startStack(page: Page, opts: { singles?: boolean; title?: string;
   if (opts.singles) await page.getByRole('radio', { name: 'Singles' }).check()
   if (opts.winnerOnly) await page.getByRole('radio', { name: 'Winner only' }).check()
   await page.getByRole('textbox', { name: 'Players' }).fill(NAMES)
-  await page.getByRole('button', { name: 'Start the stack' }).click()
+  await page.getByRole('button', { name: /^Start with 10 players on / }).click()
   await page.getByRole('button', { name: 'Session menu' }).waitFor()
+}
+
+/** Opens a player's sheet from their chip on the start screen, closing the typed list first (T10.4). */
+async function chip(page: Page, names: string) {
+  const done = page.getByRole('button', { name: 'Done', exact: true })
+  if (await done.count()) await done.click()
+  await page.getByRole('button', { name: names, exact: true }).click()
+  return page.locator('.sb-sheet')
+}
+
+/** Locks two players as a pair on the start screen (T10.4). */
+async function pairChips(page: Page, a: string, b: string) {
+  const sheet = await chip(page, a)
+  await sheet.getByRole('button', { name: 'Pair with someone' }).click()
+  await sheet.getByRole('button', { name: b, exact: true }).click()
+  await expect(sheet).toHaveCount(0)
+}
+
+/** Sets the number of courts on the start screen, from the first 2 (T10.4). */
+async function setCourts(page: Page, n: number) {
+  for (let i = 2; i < n; i++) await page.getByRole('button', { name: 'One court more' }).click()
+  await expect(page.getByRole('group', { name: 'Courts' }).getByRole('status')).toHaveText(String(n))
 }
 
 /** Picks an item from the session menu (T10.3a). */
@@ -80,6 +102,23 @@ async function checkControls(page: Page, scope: string) {
   expect(small).toEqual([])
 }
 
+/** Every control that takes focus while it's behind the bar at the bottom of the screen scrolls clear of it (T10.4). */
+async function checkClearOf(page: Page, controls: string, bar: string) {
+  const covered = await page.locator(controls).evaluateAll((els, barSelector) => {
+    document.documentElement.style.scrollBehavior = 'auto'
+    const top = () => document.querySelector(barSelector)!.getBoundingClientRect().top
+    return els.flatMap((el) => {
+      const control = el as HTMLElement
+      control.blur()
+      window.scrollBy(0, control.getBoundingClientRect().bottom - innerHeight + 5)
+      control.focus()
+      const under = control.getBoundingClientRect().bottom - top()
+      return under > 1 ? [`${control.getAttribute('aria-label') || control.textContent || control.id}: ${Math.round(under)} px under the bar`] : []
+    })
+  }, bar)
+  expect(covered).toEqual([])
+}
+
 /** Every name is inside its court, and no name is cut or runs over another. */
 async function checkNames(page: Page) {
   const bad = await page.locator('.sb-court').evaluateAll((courts) =>
@@ -103,31 +142,60 @@ for (const theme of themes) {
     test('start screen', async ({ page }, testInfo) => {
       await open(page, theme)
       await page.getByRole('button', { name: 'Start the stack' }).waitFor()
+      await checkControls(page, '.stack-start')
       await checkPage(page, testInfo, { name: `stack-start-${theme}`, cards: startCards })
     })
 
     test('start screen with players, levels and locked pairs', async ({ page }, testInfo) => {
       await open(page, theme)
       await page.getByRole('textbox', { name: 'Players' }).fill(NAMES)
-      await page.getByRole('combobox', { name: 'Level for Ana' }).selectOption({ label: 'Advanced' })
-      await page.getByRole('combobox', { name: 'Pair Ana with…' }).selectOption('Dante')
-      await page.getByRole('combobox', { name: 'Pair Ella with…' }).selectOption('Jun')
-      await page.getByRole('group', { name: 'Ana & Dante' }).waitFor()
-      await page.getByRole('group', { name: 'Ella & Jun' }).waitFor()
-      await expect(page.getByRole('radio', { name: 'Fixed pairs' })).toHaveCount(0)
-      const columns = await page
-        .locator('.stack-formats')
-        .evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(' ').filter(Boolean).length)
+      const ana = await chip(page, 'Ana')
+      await ana.getByRole('radio', { name: 'Advanced' }).check()
+      await checkControls(page, '.sb-sheet')
+      await checkPage(page, testInfo, { name: `stack-start-sheet-${theme}`, cards: '.sb-sheet > *' })
+      await ana.getByRole('button', { name: 'Pair with someone' }).click()
+      await ana.getByRole('button', { name: 'Dante', exact: true }).click()
+      await pairChips(page, 'Ella', 'Jun')
+      await expect(page.getByRole('button', { name: 'Ana Advanced & Dante' })).toBeVisible()
+      await expect(page.getByRole('button', { name: 'Ella & Jun' })).toBeVisible()
+      await checkControls(page, '.stack-start')
+      // Rotations: a sideways row on a phone, two columns once there's room.
+      const row = await page.locator('.stack-formats').evaluate((el) => ({ over: el.scrollWidth > el.clientWidth + 1, display: getComputedStyle(el).display }))
       const width = page.viewportSize()?.width ?? 0
-      expect(columns).toBe(width >= 820 ? 2 : 1)
-      await checkPage(page, testInfo, { name: `stack-start-full-${theme}`, cards: '.stack-formats > *, .stack-chips > *, .stack-format-details' })
+      expect(row).toEqual(width >= 820 ? { over: false, display: 'grid' } : { over: true, display: 'flex' })
+      await checkPage(page, testInfo, { name: `stack-start-full-${theme}`, cards: '.stack-format, .stack-format-details, .st-switches > *, .st-courts, .st-title' })
+      await checkPage(page, testInfo, { name: `stack-start-chips-${theme}`, cards: '.st-chip' })
+    })
+
+    test('the Start button is on screen with 14 and 40 players, and every rotation can be reached (T10.4)', async ({ page }) => {
+      await open(page, theme)
+      const box = page.getByRole('textbox', { name: 'Players' })
+      for (const n of [14, 40]) {
+        await box.fill(Array.from({ length: n }, (_, i) => `Player ${i + 1}`).join('\n'))
+        await page.getByRole('button', { name: 'Done', exact: true }).click()
+        const go = page.getByRole('button', { name: `Start with ${n} players on 2 courts` })
+        await expect(go).toBeInViewport({ ratio: 1 })
+        await page.getByRole('button', { name: 'Edit the list' }).click()
+        await expect(box).toBeFocused()
+        await expect(go).toBeInViewport({ ratio: 1 })
+        await box.fill('')
+      }
+      // By keyboard the picked rotation scrolls into view, up to the last of the row.
+      const radios = page.locator('.stack-format').getByRole('radio')
+      const last = (await radios.count()) - 1
+      await radios.first().focus()
+      for (let i = 0; i < last; i++) await page.keyboard.press('ArrowRight')
+      await expect(radios.nth(last)).toBeChecked()
+      await expect(radios.nth(last)).toBeInViewport({ ratio: 1 })
+      // Any control that takes focus while it's behind the Start bar scrolls clear of it.
+      await checkClearOf(page, '.stack-start :is(button, input):not(.st-bar *, :disabled)', '.st-bar')
     })
 
     test('mixed doubles board: solos and locked pairs', async ({ page }, testInfo) => {
       await open(page, theme)
       await page.getByRole('textbox', { name: 'Players' }).fill(NAMES)
-      await page.getByRole('combobox', { name: 'Pair Ana with…' }).selectOption('Ben')
-      await page.getByRole('button', { name: 'Start the stack' }).click()
+      await pairChips(page, 'Ana', 'Ben')
+      await page.getByRole('button', { name: /^Start with / }).click()
       await page.getByRole('button', { name: 'Session menu' }).waitFor()
       // Ana & Ben play the next two solos on court 1; court 2 takes the next four solos.
       await expect(page.getByRole('region', { name: 'Court 1' }).getByRole('button', { name: 'Ana & Ben won, court 1' })).toBeVisible()
@@ -296,6 +364,8 @@ for (const theme of themes) {
       await expect(page.getByRole('tab', { name: 'Line (2)' })).toBeFocused()
       await expect(line).toBeVisible()
       await expect(court1).toBeHidden()
+      await checkClearOf(page, '.sb-page :is(button, input):not(.sb-tabs *, :disabled)', '.sb-tabs')
+      await page.getByRole('tab', { name: 'Line (2)' }).focus()
       await page.keyboard.press('End')
       await expect(standings).toBeVisible()
       await expect(line).toBeHidden()
@@ -343,9 +413,9 @@ for (const theme of themes) {
       await open(page, theme)
       const long = ['Maximiliano Bartholomew', 'Wolfeschlegelsteinhausen', 'Ñ', 'Kristina Mae', 'Bea', 'Christopherson', 'Jo', 'Anna-Liza dela Cruz']
       await page.getByRole('textbox', { name: 'Players' }).fill(long.join('\n'))
-      await page.getByRole('combobox', { name: `Pair ${long[0]} with…` }).selectOption({ label: long[1] })
+      await pairChips(page, long[0], long[1])
       await page.getByRole('radio', { name: /^Winners stay/ }).check()
-      await page.getByRole('button', { name: 'Start the stack' }).click()
+      await page.getByRole('button', { name: /^Start with / }).click()
       await checkNames(page)
       await twoTaps(page, 1, 5)
       await checkNames(page)
@@ -443,7 +513,7 @@ for (const theme of themes) {
 
     test('12 courts on the board (T9.4)', async ({ page }, testInfo) => {
       await open(page, theme)
-      await page.getByRole('combobox', { name: 'Courts' }).selectOption('11')
+      await setCourts(page, 11)
       await startStack(page)
       await page.getByRole('button', { name: 'Add a court' }).click()
       await page.getByRole('region', { name: 'Court 12' }).waitFor()
@@ -455,7 +525,7 @@ for (const theme of themes) {
     test('12 courts on the TV (T9.4)', async ({ page }, testInfo) => {
       test.skip(!isTvProject(testInfo.project.name), 'the TV board runs only at 1920×1080')
       await open(page, theme)
-      await page.getByRole('combobox', { name: 'Courts' }).selectOption('11')
+      await setCourts(page, 11)
       await startStack(page)
       await page.getByRole('button', { name: 'Add a court' }).click()
       await menu(page, 'TV mode')

@@ -4,17 +4,17 @@
 //   then mexicano, winners-losers, skill-groups (column 'right'); all left entries before all right ones. Acceptance (user, 2026-11-18, from the by-eye
 //   check): Round Robin and Americano are one card, "Americano (Round Robin)"; `round-robin` is not in `formats`
 //   (the engine still accepts it, so a saved Round Robin session loads);
-// - `start.formatLabel`, `start.playersLabel`, `start.levelFor(name)`, `start.noLevel`,
-//   `start.levels: { value: Level; label }[]` (1–3), `start.pairsHint`;
+// - `start.formatLabel`, `start.levelFor(name)`, `start.noLevel`, `start.levels: { value: Level; label }[]` (1–3);
 // - T8.9 (Teams removed): `start.teamsLabel`, `start.teams`, `start.pairLabel`, `start.needEven` are gone;
-//   `start.pairWith(name)`, `start.pairPlaceholder`, `start.unlock`, `start.needAllPairs` are new, `start.pairsHint`
-//   is reworded (no pairing by list order); `board.pair`, `board.pairWho`, `board.playerOptions(names)` (T10.3b), `board.unlock`,
+//   `start.unlock`, `start.needAllPairs` are new. T10.4: a name's level and partner are set in a dialog, so
+//   `playersLabel`, `pairsHint`, `pairWith` and `pairPlaceholder` made way for `playersCount(n)`, `chipsHint` /
+//   `chipsHintLevel`, `pair` and `pairWho` (exact wording in paddleStack.t104.test.ts); `board.pair`, `board.pairWho`, `board.playerOptions(names)` (T10.3b), `board.unlock`,
 //   `board.addPairLabel`, `board.addPairFirst`, `board.addPairSecond`, `board.addPairSubmit` are new;
 // - `guide.sections` and `faq` describe all six formats and the options (levels, locked pairs), and no longer
 //   present Round Robin as a separate format or name a Teams mode (Open queue / Fixed pairs).
-// CSS (global.css): `.stack-start` is width 100% (no 640px cap, no 120px cap on its select); `.stack-formats` is the
-// format grid: one column by default, two from a `min-width` breakpoint of at most 820px; it holds two
-// `.stack-formats-col` columns, each a grid or flex column.
+// CSS (global.css): `.stack-start` is width 100% (no 640px cap, no 120px cap on its select); `.stack-formats` holds the
+// format cards: one row that scrolls sideways on a phone (T10.4), two columns from a `min-width` breakpoint of at most
+// 820px; it holds two `.stack-formats-col` columns, each a grid or flex column there.
 import { describe, expect, it } from 'vitest'
 import css from '../styles/global.css?raw'
 import { LEVELS } from '../features/stack/engine'
@@ -88,7 +88,7 @@ describe('paddleStack.start (T8.5: players, levels; T8.9: pair locks)', () => {
   })
 
   it('has the labels and messages', () => {
-    for (const k of ['formatLabel', 'playersLabel', 'noLevel', 'pairsHint', 'pairPlaceholder', 'unlock', 'needAllPairs'] as const) {
+    for (const k of ['formatLabel', 'edit', 'noLevel', 'chipsHint', 'chipsHintLevel', 'pair', 'pairWho', 'unlock', 'needAllPairs'] as const) {
       expect(nonEmpty(start[k]), k).toBe(true)
     }
   })
@@ -97,16 +97,16 @@ describe('paddleStack.start (T8.5: players, levels; T8.9: pair locks)', () => {
     for (const k of ['teamsLabel', 'teams', 'pairLabel', 'needEven']) expect(start, k).not.toHaveProperty(k)
   })
 
-  it('pairsHint no longer says names pair up in list order (T8.9)', () => {
-    expect(start.pairsHint).not.toMatch(/1 with 2|order you list|list order/i)
-    expect(start.pairsHint).toMatch(/lock|pair/i)
+  it('chipsHint doesn’t say names pair up in list order (T8.9), and says a partner is set from the name (T10.4)', () => {
+    expect(start.chipsHint).not.toMatch(/1 with 2|order you list|list order/i)
+    expect(start.chipsHint).toMatch(/partner|pair/i)
   })
 
-  it('pairWith names the player; the unlock label, the placeholder and the Round Robin message are distinct', () => {
-    expect(start.pairWith('Andrew')).toContain('Andrew')
-    expect(start.pairWith('Andrew')).not.toBe(start.pairWith('Maria'))
-    expect(start.pairWith('Andrew')).not.toBe(start.levelFor('Andrew'))
-    expect(start.pairPlaceholder).not.toBe(start.noLevel)
+  it('the pairing words, the unlock label and the Round Robin message are distinct', () => {
+    expect(start.pair).toMatch(/pair/i)
+    expect(start.pair).not.toBe(start.pairWho)
+    expect(start.pair).not.toBe(start.unlock)
+    expect(start.pairWho).not.toBe(start.noLevel)
     expect(start.needAllPairs).not.toBe(start.needFour)
   })
 
@@ -215,6 +215,32 @@ function minWidthBlocks(source: string): { px: number; body: string }[] {
   return out
 }
 
+/** What `selector` (exactly) gets at this width: the last declaration of each property wins, media blocks included. */
+function declsAt(source: string, width: number, selector: string): Record<string, string> {
+  const out: Record<string, string> = {}
+  const read = (text: string) => {
+    let i = 0
+    for (let open = text.indexOf('{', i); open !== -1; open = text.indexOf('{', i)) {
+      const prelude = text.slice(i, open).split(';').at(-1)!.trim()
+      let end = open + 1
+      for (let depth = 1; depth > 0 && end < text.length; end++) depth += text[end] === '{' ? 1 : text[end] === '}' ? -1 : 0
+      const body = text.slice(open + 1, end - 1)
+      if (prelude.startsWith('@media')) {
+        const conditions = [...prelude.matchAll(/\(([^)]*)\)/g)].map((m) => m[1].match(/^\s*(min|max)-width:\s*([\d.]+)px\s*$/))
+        if (conditions.length && conditions.every((c) => c && (c[1] === 'min' ? width >= Number(c[2]) : width <= Number(c[2])))) read(body)
+      } else if (prelude.split(',').some((s) => s.trim() === selector)) {
+        for (const decl of body.split(';')) {
+          const at = decl.indexOf(':')
+          if (at > 0) out[decl.slice(0, at).trim()] = decl.slice(at + 1).trim()
+        }
+      }
+      i = end
+    }
+  }
+  read(source.replace(/\/\*[\s\S]*?\*\//g, ''))
+  return out
+}
+
 describe('start card layout CSS (T8.5)', () => {
   it('.stack-start is full width, with no 640px cap', () => {
     const decls = rules(css, '.stack-start').join(';')
@@ -227,11 +253,13 @@ describe('start card layout CSS (T8.5)', () => {
     expect(css).not.toMatch(/\.stack-start\s+select\s*\{[^}]*max-width:\s*120px/)
   })
 
-  it('.stack-formats is a one-column grid by default', () => {
-    const decls = rules(css, '.stack-formats').join(';')
-    expect(decls).toMatch(/display:\s*grid/)
-    const cols = decls.match(/grid-template-columns:\s*([^;]+)/)
-    if (cols) expect(cols[1].trim()).toMatch(/^(1fr|minmax\([^)]*\)|100%|auto|none)$/)
+  it('.stack-formats is one row that scrolls sideways on a phone (T10.4)', () => {
+    for (const width of [360, 390]) {
+      const decls = declsAt(css, width, '.stack-formats')
+      expect(decls['overflow-x'] ?? decls.overflow, `${width} px`).toMatch(/^(auto|scroll)/)
+      const row = /flex/.test(decls.display) ? !/column/.test(decls['flex-direction'] ?? '') : /^column/.test(decls['grid-auto-flow'] ?? '')
+      expect(row, `${width} px: one row, not a column: ${JSON.stringify(decls)}`).toBe(true)
+    }
   })
 
   it('.stack-formats has two columns from a min-width breakpoint of at most 820px', () => {
@@ -240,15 +268,15 @@ describe('start card layout CSS (T8.5)', () => {
     )
     expect(twoCol.length, 'a @media (min-width) rule giving .stack-formats two columns').toBeGreaterThan(0)
     expect(Math.min(...twoCol.map((b) => b.px))).toBeLessThanOrEqual(820)
-    // Phones (360 and 390) stay one column.
+    // Phones (360 and 390) keep the sideways row.
     expect(Math.min(...twoCol.map((b) => b.px))).toBeGreaterThan(390)
   })
 
-  it('.stack-formats-col is a grid or flex column (user, 2026-11-18, second by-eye look)', () => {
-    const decls = rules(css, '.stack-formats-col').join(';')
-    expect(decls, 'a .stack-formats-col rule').not.toBe('')
-    const grid = /display:\s*grid/.test(decls)
-    const flexCol = /display:\s*flex/.test(decls) && /flex-direction:\s*column/.test(decls)
-    expect(grid || flexCol, `.stack-formats-col is a grid or a flex column: ${decls}`).toBe(true)
+  it('.stack-formats-col is a grid or flex column from 820 px (user, 2026-11-18, second by-eye look; T10.4: a row on a phone)', () => {
+    const decls = declsAt(css, 820, '.stack-formats-col')
+    expect(Object.keys(decls), 'a .stack-formats-col rule').not.toHaveLength(0)
+    const grid = decls.display === 'grid' && !/^column/.test(decls['grid-auto-flow'] ?? '')
+    const flexCol = decls.display === 'flex' && decls['flex-direction'] === 'column'
+    expect(grid || flexCol, `.stack-formats-col is a grid or a flex column: ${JSON.stringify(decls)}`).toBe(true)
   })
 })

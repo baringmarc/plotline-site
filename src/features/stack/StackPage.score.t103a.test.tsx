@@ -319,10 +319,11 @@ describe('"Playing to" 11, 15 or 21 (T10.3a)', () => {
     await user.click(await menuItem(user, end.button))
     await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: end.yes }))
     await user.click(screen.getByRole('button', { name: ended.again }))
-    await user.selectOptions(screen.getByLabelText(start.courtsLabel), '1')
+    // The Courts stepper (T10.4): 2 at first, so one press for 1.
+    await user.click(within(screen.getByRole('group', { name: start.courtsLabel })).getByRole('button', { name: start.fewerCourts }))
     await user.click(screen.getByRole('textbox', { name: start.namesLabel }))
     await user.paste('Ana\nBen\nCy\nDee\nEli')
-    await user.click(screen.getByRole('button', { name: start.submit }))
+    await user.click(screen.getByRole('button', { name: start.submitWith(5, 1) }))
     await user.click(sides(1)[0])
     expect(pressedTargets()).toEqual([11])
   })

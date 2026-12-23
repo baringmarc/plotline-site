@@ -18,7 +18,7 @@ async function scoredBoard(page: Page, theme: (typeof themes)[number], names = N
   await page.goto('/paddle-stack')
   await page.getByRole('textbox', { name: 'Game title (optional)' }).fill('Sunday Open Play')
   await page.getByRole('textbox', { name: 'Players' }).fill(names)
-  await page.getByRole('button', { name: 'Start the stack' }).click()
+  await page.getByRole('button', { name: /^Start with / }).click()
   const court1 = page.getByRole('region', { name: 'Court 1' })
   await court1.getByRole('button', { name: / won, court 1$/ }).first().click()
   await page.getByRole('dialog', { name: 'Court 1: who won?' }).getByRole('button', { name: 'Loser scored 7' }).click()

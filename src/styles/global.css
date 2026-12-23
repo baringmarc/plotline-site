@@ -631,36 +631,7 @@ form.formcard > .btn { align-self: flex-start; }
 .paddle-stack .lead { font-size: 18px; color: var(--text-soft); max-width: 640px; }
 .paddle-stack section, .paddle-stack aside { padding: 0; }
 .paddle-stack h2 { font-size: 22px; margin: 0 0 12px; }
-.stack-start { background: var(--surface); display: flex; flex-direction: column; gap: 10px; width: 100%; max-width: none; box-sizing: border-box; }
-.stack-start > label, .stack-start legend, .stack-add label { font-weight: 700; font-size: 14px; }
-.stack-start > select { width: auto; min-width: 96px; align-self: flex-start; }
-.stack-formats { display: grid; grid-template-columns: 1fr; gap: 8px; }
-@media (min-width: 820px) { .stack-formats { grid-template-columns: 1fr 1fr; align-items: start; } }
-.stack-formats-col { display: grid; gap: 8px; align-content: start; }
-.stack-format .stack-format-head { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
-.stack-format .stack-badge { display: inline-block; padding: 1px 8px; border-radius: 999px; background: var(--text); color: var(--surface); font-size: 12px; font-weight: 700; line-height: 1.5; }
-.stack-format-details { margin: 4px 0 0; padding: 12px 14px; border-radius: 12px; background: var(--bg); color: var(--text-soft); font-size: 14px; }
-.stack-chips { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-/* T8.9: a pair locked on the start screen: its two chips and Unlock, inside one dashed outline. */
-.stack-pair-group { display: inline-flex; flex-wrap: wrap; gap: 6px; align-items: center; max-width: 100%; padding: 6px; border: 1.5px dashed var(--highlight); border-radius: 18px; }
-.stack-chip { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 4px 4px 4px 12px; border: 1.5px solid var(--line); border-radius: 999px; background: var(--surface); }
-.stack-chip b { font-family: var(--stack-display); overflow-wrap: anywhere; flex-shrink: 0; max-width: 100%; }
-/* T8.9: a chip with the partner picker wraps onto a second row on narrow phones instead of squeezing the name. */
-.stack-chip:has(.stack-pair-pick) { flex-wrap: wrap; border-radius: 18px; }
-.stack-chip select { width: auto; min-height: 36px; padding: 2px 10px; border-radius: 999px; font-size: 16px; }
-.stack-start fieldset { border: 0; padding: 0; margin: 8px 0; display: grid; gap: 8px; }
-.stack-format { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border: 1.5px solid var(--line); border-radius: 12px; cursor: pointer; }
-.stack-format:has(input:checked) { border-color: var(--text); }
-.stack-format input { width: 18px; height: 18px; margin-top: 3px; flex: 0 0 auto; accent-color: var(--text); }
-.stack-format span { display: flex; flex-direction: column; gap: 2px; }
-.stack-format small { color: var(--text-soft); font-size: 14px; }
-.stack-start fieldset.stack-play { grid-template-columns: 1fr 1fr; }
-.stack-start fieldset.stack-play legend { margin-bottom: 8px; }
-/* T9.3: the Scoring choice, laid out like Play. */
-.stack-start fieldset.stack-scoring { grid-template-columns: 1fr 1fr; }
-.stack-start fieldset.stack-scoring legend { margin-bottom: 8px; }
-.stack-start .hint { margin: 0; }
-.stack-start > .btn { align-self: flex-start; margin-top: 6px; }
+.stack-add label { font-weight: 700; font-size: 14px; }
 
 .stack-courts { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); }
 .paddle-stack .stack-court { background: var(--surface); border: 1.5px solid var(--line); border-radius: var(--radius); padding: 18px; display: flex; flex-direction: column; gap: 12px; }
@@ -1150,6 +1121,7 @@ form.formcard > .btn { align-self: flex-start; }
 }
 .sb-tabs button { min-height: 48px; border: 0; border-radius: 16px; background: transparent; color: var(--text); font: 700 15px var(--sans); cursor: pointer; }
 .sb-tabs [aria-selected='true'] { background: var(--text); color: var(--bg-alt); }
+html:has(.sb-tabs) { scroll-padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px)); }
 .sb-page:has(.sb-tabs) { padding-bottom: calc(84px + env(safe-area-inset-bottom, 0px)); }
 .sb-page:has(.sb-tabs) .sb-message { bottom: calc(76px + env(safe-area-inset-bottom, 0px)); }
 .sb-header-btn { display: flex; align-items: center; gap: 8px; }
@@ -1159,3 +1131,70 @@ form.formcard > .btn { align-self: flex-start; }
 .sb-wide { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 340px); grid-template-rows: auto 1fr; gap: 14px 18px; align-items: start; }
 .sb-wide .sb-panel { gap: 14px; min-width: 0; }
 .sb-wide .sb-panel-line { grid-area: 1 / 2 / span 2; }
+
+/* T10.4: the start screen. */
+.paddle-stack:has(.stack-start) { padding-top: 24px; gap: 12px; }
+.paddle-stack:has(.stack-start) .lead { margin: 0 0 8px; font-size: 16px; }
+.stack-start { display: flex; flex-direction: column; gap: 20px; width: 100%; }
+.paddle-stack .st-card { background: var(--surface); border-radius: 20px; padding: 16px; margin: 0; display: flex; flex-direction: column; align-items: stretch; gap: 10px; }
+.st-label, .stack-start legend, .st-courts > span:first-child { padding: 0; font-weight: 700; font-size: 15px; }
+.stack-start .hint { margin: 0; }
+.st-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.paddle-stack .st-head h2 { margin: 0; font-size: 20px; }
+.st-text-btn { min-height: 44px; padding: 0 4px; border: 0; background: transparent; color: var(--highlight); font: 700 15px var(--sans); cursor: pointer; }
+.st-text-btn:hover { text-decoration: underline; text-underline-offset: 3px; }
+.st-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.st-chip { min-height: 44px; min-width: 44px; max-width: 100%; padding: 6px 14px; border: 1.5px solid var(--line); border-radius: 14px; background: transparent; color: var(--text); font: 700 15px/1.25 var(--sans); text-align: left; overflow-wrap: anywhere; cursor: pointer; }
+.st-chip.pair { border: 1.5px dashed var(--highlight); background: color-mix(in srgb, var(--rose) 22%, transparent); }
+.st-chip:hover { border-color: var(--highlight); }
+.st-chip small { color: var(--text-soft); font-size: 13px; font-weight: 500; }
+.stack-start :is(button, input, textarea):focus-visible { outline: 3px solid var(--highlight); outline-offset: 2px; }
+.stack-start fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+.st-rotation { position: relative; }
+.st-head span { font-size: 14px; color: var(--text-soft); }
+/* A row that scrolls sideways on a phone, past the page's edges; the two columns once there's room. */
+.stack-formats { display: flex; gap: 10px; overflow-x: auto; scroll-snap-type: x proximity; margin: 8px -20px 0; padding: 2px 20px 8px; scroll-padding: 0 20px; }
+.stack-formats-col { display: contents; }
+.stack-format {
+  position: relative; flex: 0 0 min(200px, 70vw); box-sizing: border-box; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 14px; scroll-snap-align: start;
+  border: 2px solid var(--line); border-radius: 18px; background: var(--surface); cursor: pointer;
+}
+.stack-format:has(input:checked) { border-color: var(--text); }
+.stack-format:has(input:focus-visible) { outline: 3px solid var(--highlight); outline-offset: 1px; }
+.stack-format-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding-right: 28px; }
+.paddle-stack .stack-format b { font: 800 17px/1.2 var(--stack-display); }
+.stack-format input { position: absolute; top: 14px; right: 12px; width: 20px; height: 20px; margin: 0; accent-color: var(--text); outline: none; }
+.stack-format small { font-size: 14px; line-height: 1.35; color: var(--text-soft); }
+.stack-badge { padding: 2px 9px; border-radius: 999px; background: var(--panel); color: var(--text); font-size: 12px; font-weight: 700; }
+.stack-format-details { margin: 8px 0 0; font-size: 14px; color: var(--text-soft); max-width: 70ch; }
+.st-switches { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.st-switch > div { display: grid; grid-template-columns: 1fr 1fr; margin-top: 8px; padding: 4px; border-radius: 16px; background: var(--panel); }
+.st-switch label { position: relative; display: grid; place-items: center; min-height: 44px; padding: 0 4px; border-radius: 12px; font-weight: 700; font-size: 14px; line-height: 1.15; text-align: center; cursor: pointer; }
+.st-switch label:has(input:checked) { background: var(--text); color: var(--bg-alt); }
+.st-switch label:has(input:focus-visible) { outline: 3px solid var(--highlight); }
+.st-switch input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.st-courts { display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 16px; border-radius: 18px; background: var(--surface); }
+.st-courts > span:first-child { flex: 1; }
+.paddle-stack .st-courts [role='status'] { min-width: 44px; text-align: center; font: 800 24px var(--stack-display); }
+.paddle-stack .st-courts button { width: 48px; height: 48px; border: 0; border-radius: 14px; background: var(--panel); color: var(--text); font: 800 24px/1 var(--stack-display); cursor: pointer; }
+.st-courts button:disabled { opacity: 0.45; cursor: default; }
+.st-title { display: grid; gap: 8px; }
+/* A control that takes focus scrolls clear of the bar, an error line included. */
+html:has(.stack-start) { scroll-padding-bottom: calc(120px + env(safe-area-inset-bottom, 0px)); }
+.st-bar { position: sticky; bottom: 0; z-index: 30; margin: 0 -20px; padding: 10px 20px calc(12px + env(safe-area-inset-bottom, 0px)); background: var(--bg); }
+.st-bar .btn { width: 100%; min-height: 54px; border-radius: 18px; font-size: 17px; }
+.st-bar .err { margin: 0 0 8px; }
+.st-levels { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0; padding: 0; border: 0; }
+.st-levels legend { padding: 0; margin-bottom: 8px; font-weight: 700; font-size: 15px; }
+.st-levels label { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 12px; box-sizing: border-box; border: 1.5px solid var(--line); border-radius: 14px; font-size: 15px; font-weight: 700; cursor: pointer; }
+.st-levels label:has(input:checked) { border-color: var(--text); box-shadow: inset 0 0 0 1px var(--text); }
+.st-levels input { width: 18px; height: 18px; margin: 0; accent-color: var(--text); }
+@media (min-width: 820px) {
+  .stack-formats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-inline: 0; padding-inline: 0; overflow: visible; }
+  .stack-formats-col { display: flex; flex-direction: column; gap: 10px; }
+  .stack-format { flex: none; }
+  .st-switches { grid-template-columns: repeat(2, minmax(0, 340px)); }
+  .st-courts { max-width: 340px; }
+  .st-title { max-width: 480px; }
+  .st-bar .btn { width: auto; min-width: 340px; }
+}

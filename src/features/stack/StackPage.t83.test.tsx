@@ -88,7 +88,8 @@ async function openOtherScore(user: User) {
 }
 
 async function fillStart(user: User, opts: { title?: string; play?: 'singles' | 'doubles'; format?: string; names?: string } = {}) {
-  await user.selectOptions(screen.getByLabelText(start.courtsLabel), '1')
+  // The Courts stepper (T10.4): 2 at first, so one press for 1.
+  await user.click(within(screen.getByRole('group', { name: start.courtsLabel })).getByRole('button', { name: start.fewerCourts }))
   if (opts.play) await user.click(playRadio(opts.play))
   if (opts.format) await user.click(formatRadio(opts.format)!)
   if (opts.title !== undefined) {
@@ -98,7 +99,7 @@ async function fillStart(user: User, opts: { title?: string; play?: 'singles' | 
   const box = screen.getByRole('textbox', { name: start.namesLabel })
   await user.click(box)
   await user.paste(opts.names ?? SIX)
-  await user.click(screen.getByRole('button', { name: start.submit }))
+  await user.click(screen.getByRole('button', { name: start.submitWith((opts.names ?? SIX).split('\n').length, 1) }))
 }
 
 describe('start form: title box (T8.3)', () => {
@@ -210,7 +211,7 @@ describe('start form: Singles or Doubles (T8.3)', () => {
     await fillStart(user, { play: 'singles', names: 'Andrew' })
     expect(screen.getByRole('alert')).toHaveTextContent(start.needTwo)
     expect(loadStack()).toBeNull()
-    expect(screen.getByRole('button', { name: start.submit })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: start.submitWith(1, 1) })).toBeInTheDocument()
   })
 
   it('doubles with 3 players still shows start.needFour', async () => {

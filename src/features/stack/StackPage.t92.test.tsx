@@ -4,7 +4,7 @@
 // `paddleStack.board.lowScore` the same way it shows `board.tie` / `board.badScore`, records nothing, and stays
 // open with the typed values. Accessible structure as in StackPage.test.tsx: each court a region "Court N", the
 // score inputs named "Score for <team names>" (team A first), buttons `board.score.other` / `board.saveScore`.
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -28,12 +28,12 @@ function renderPage() {
 const re = (s: string) => new RegExp(`^${s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`)
 const formatLabel = (id: string) => paddleStack.formats.find((f) => f.id === id)!.label
 
+/** The Courts stepper (T10.4). */
 async function chooseCourts(user: User, n: number) {
-  const control = screen.getByLabelText(start.courtsLabel)
-  if (control.tagName === 'SELECT') {
-    await user.selectOptions(control, String(n))
-  } else {
-    fireEvent.change(control, { target: { value: String(n) } })
+  const group = within(screen.getByRole('group', { name: start.courtsLabel }))
+  const from = Number(group.getByRole('status').textContent)
+  for (let i = 0; i < Math.abs(n - from); i++) {
+    await user.click(group.getByRole('button', { name: n > from ? start.moreCourts : start.fewerCourts }))
   }
 }
 
@@ -54,7 +54,7 @@ async function startStack(user: User) {
   await user.clear(box)
   await user.click(box)
   await user.paste(SIX)
-  await user.click(screen.getByRole('button', { name: start.submit }))
+  await user.click(screen.getByRole('button', { name: start.submitWith(6, 1) }))
 }
 
 const court = (n: number) => screen.getByRole('region', { name: `${board.court} ${n}` })

@@ -29,8 +29,15 @@ export const paddleStack = {
     namesHint:
       "One per line, or separated by commas. A list copied from Reclub or Messenger works as is: numbers like “1.” are ignored, and so are repeated names.",
     namesPlaceholder: "1. Andrew\n2. Maria\n3. Juan\n4. Jose",
-    /** Heading over the name chips. */
-    playersLabel: "Who’s playing",
+    /** T10.4: the list as chips once the names are in. */
+    namesDone: "Done",
+    playersCount: (n: number) => (n === 1 ? "1 player" : `${n} players`),
+    edit: "Edit the list",
+    chipsHint: "Tap a name to set a level or a partner.",
+    chipsHintLevel: "Tap a name to set a level.",
+    formatCount: (n: number) => `${n} to choose from`,
+    fewerCourts: "One court fewer",
+    moreCourts: "One court more",
     levelFor: (name: string) => `Level for ${name}`,
     noLevel: "Any level",
     levels: [
@@ -38,17 +45,19 @@ export const paddleStack = {
       { value: 2, label: "Intermediate" },
       { value: 3, label: "Advanced" },
     ] as { value: 1 | 2 | 3; label: string }[],
-    /** The partner picker on a name chip (T8.9), and its empty first option. */
-    pairWith: (name: string) => `Pair ${name} with…`,
-    pairPlaceholder: "Pair with…",
-    pairsHint:
-      "To lock two players as a pair, pick a partner on a name. A pair always plays together, as one team; everyone else gets new teams from the line.",
+    /** Pairs, from a name's chip (T8.9, T10.4). */
+    pair: "Pair with someone",
+    pairHint: "They always play together, as one team",
+    pairWho: "Who with?",
+    unlockHint: "Each gets new partners from the line",
     unlock: "Unlock",
     needFour: "Add at least 4 players to start.",
     needTwo: "Add at least 2 players to start.",
     needAllPairs:
       "Round Robin is played all in pairs or with no pairs. Pair everyone, or unlock the pairs.",
     submit: "Start the stack",
+    submitWith: (players: number, courts: number) =>
+      `Start with ${players === 1 ? "1 player" : `${players} players`} on ${courts === 1 ? "1 court" : `${courts} courts`}`,
   },
   /** Order matters: the start screen shows them in this order, the left column then the right (the user's order, 2026-11-18). Each has a one-line hint, a badge and a longer explanation. */
   formats: [

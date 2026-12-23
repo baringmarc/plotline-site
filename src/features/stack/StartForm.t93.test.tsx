@@ -33,7 +33,7 @@ const labelOf = (id: 'points' | 'winner') => start.scorings.find((x) => x.id ===
 async function fillAndStart(user: ReturnType<typeof userEvent.setup>) {
   await user.click(screen.getByRole('textbox', { name: start.namesLabel }))
   await user.paste('Andrew\nMaria\nJuan\nJose\nAna')
-  await user.click(screen.getByRole('button', { name: start.submit }))
+  await user.click(screen.getByRole('button', { name: start.submitWith(5, 2) }))
 }
 
 describe('scoring copy (T9.3)', () => {

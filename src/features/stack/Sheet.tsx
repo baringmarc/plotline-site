@@ -5,6 +5,13 @@ import { Icon } from './Icon'
 
 const FOCUSABLE = 'button:not(:disabled), input:not(:disabled), select:not(:disabled), a[href], [tabindex="0"]'
 
+/** The controls Tab stops at: in a group of radios only the picked one (or, with none picked, any of them). */
+const tabStops = (panel: HTMLElement) => {
+  const items = [...panel.querySelectorAll<HTMLElement>(FOCUSABLE)]
+  const picked = new Set(items.flatMap((el) => (el instanceof HTMLInputElement && el.type === 'radio' && el.checked ? [el.name] : [])))
+  return items.filter((el) => !(el instanceof HTMLInputElement && el.type === 'radio' && !el.checked && picked.has(el.name)))
+}
+
 interface SheetProps {
   title: string
   onClose: () => void
@@ -42,7 +49,7 @@ export function Sheet({ title, onClose, children, role = 'dialog', fallbackFocus
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose()
       if (e.key !== 'Tab' || !panel.current) return
-      const items = [...panel.current.querySelectorAll<HTMLElement>(FOCUSABLE)]
+      const items = tabStops(panel.current)
       if (items.length === 0) return
       const [first, last] = [items[0], items[items.length - 1]]
       const at = document.activeElement

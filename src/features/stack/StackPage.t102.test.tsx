@@ -193,13 +193,13 @@ async function startStack(user: User, names: string[], courts = 1) {
   await user.clear(screen.getByRole('textbox', { name: start.namesLabel }))
   await user.click(screen.getByRole('textbox', { name: start.namesLabel }))
   await user.paste(names.join('\n'))
-  const control = screen.getByLabelText(start.courtsLabel)
-  if (control.tagName === 'SELECT') await user.selectOptions(control, String(courts))
-  else {
-    await user.clear(control)
-    await user.type(control, String(courts))
+  // The Courts stepper (T10.4).
+  const group = within(screen.getByRole('group', { name: start.courtsLabel }))
+  const from = Number(group.getByRole('status').textContent)
+  for (let i = 0; i < Math.abs(courts - from); i++) {
+    await user.click(group.getByRole('button', { name: courts > from ? start.moreCourts : start.fewerCourts }))
   }
-  await click(user, start.submit)
+  await click(user, start.submitWith(names.length, courts))
 }
 
 /** 2 courts, 12 players, games on since T0: Ana & Cy v Ben & Dee, Eli & Gus v Fay & Hal; Ida, Jo, Kit and Lu wait. */

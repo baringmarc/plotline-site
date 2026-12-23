@@ -2,9 +2,9 @@
 // rules"); all copy comes from `paddleStack` in src/config/site.ts.
 // Accessible structure the tests rely on (see the test-writer report):
 // - h1 `paddleStack.title`;
-// - start screen: control labelled `start.courtsLabel` (number input or select), the format as radios or a
-//   select labelled `start.formatLabel` with the `formats[].label` names, a textbox labelled `start.namesLabel`,
-//   submit button `start.submit`;
+// - start screen (T10.4): a group `start.courtsLabel` with buttons `start.fewerCourts` / `start.moreCourts` and the
+//   number in a status, the format as radios with the `formats[].label` names, a textbox labelled `start.namesLabel`,
+//   submit button `start.submit` with no names, then `start.submitWith(players, courts)`;
 // - board (T10.3a): each court a region named "Court N" (`board.court` + number) with a button per side
 //   (`board.sideWon(team, n)`), team A first; a side opens the score sheet (dialog `board.score.title(n)`), whose
 //   `board.score.other` shows two inputs named "Score for <team names>" (starting with `board.scoreFor`), team A
@@ -13,12 +13,13 @@
 //   `board.upNext` with one listitem per waiting player, each with an Options button (`board.playerOptions(names)`,
 //   T10.3b) that opens a dialog named by the player: `board.takeBreak`, `board.leaves`;
 // - standings a table named `standings.title` (final: `ended.title`).
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { paddleStack } from '../../config/site'
 import { createSession, fillCourts } from './engine'
+import { parseNames } from './parseNames'
 import { StackPage } from './StackPage'
 import { STACK_STORAGE_KEY, loadStack, saveStack } from './storage'
 
@@ -38,14 +39,17 @@ function renderPage() {
 const re = (s: string) => new RegExp(`^${s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`)
 const formatLabel = (id: string) => paddleStack.formats.find((f) => f.id === id)!.label
 
+/** The Courts stepper (T10.4). */
+const courtsGroup = () => within(screen.getByRole('group', { name: start.courtsLabel }))
 async function chooseCourts(user: User, n: number) {
-  const control = screen.getByLabelText(start.courtsLabel)
-  if (control.tagName === 'SELECT') {
-    await user.selectOptions(control, String(n))
-  } else {
-    fireEvent.change(control, { target: { value: String(n) } })
+  const from = Number(courtsGroup().getByRole('status').textContent)
+  for (let i = 0; i < Math.abs(n - from); i++) {
+    await user.click(courtsGroup().getByRole('button', { name: n > from ? start.moreCourts : start.fewerCourts }))
   }
+  expect(courtsGroup().getByRole('status')).toHaveTextContent(new RegExp(`^${n}$`))
 }
+/** The start button, with or without names in. */
+const startButton = () => screen.queryByRole('button', { name: /^Start (the stack|with )/ })
 
 async function chooseFormat(user: User, id: string) {
   const radio = screen.queryByRole('radio', { name: re(formatLabel(id)) })
@@ -64,7 +68,8 @@ async function startStack(user: User, opts: { courts?: number; format?: string; 
   await user.clear(box)
   await user.click(box)
   await user.paste(opts.names ?? SIX)
-  await user.click(screen.getByRole('button', { name: start.submit }))
+  const players = parseNames(opts.names ?? SIX).length
+  await user.click(screen.getByRole('button', { name: start.submitWith(players, opts.courts ?? 1) }))
 }
 
 const court = (n: number) => screen.getByRole('region', { name: `${board.court} ${n}` })
@@ -188,7 +193,7 @@ describe('StackPage start screen (T5.3)', () => {
     renderPage()
     expect(screen.getByRole('heading', { level: 1, name: paddleStack.title })).toBeInTheDocument()
     expect(screen.getByText(paddleStack.lead)).toBeInTheDocument()
-    expect(screen.getByLabelText(start.courtsLabel)).toBeInTheDocument()
+    expect(screen.getByRole('group', { name: start.courtsLabel })).toBeInTheDocument()
     for (const f of paddleStack.formats) {
       const asRadio = screen.queryByRole('radio', { name: re(f.label) })
       const asOption = screen.queryByRole('option', { name: re(f.label) })
@@ -200,15 +205,12 @@ describe('StackPage start screen (T5.3)', () => {
   })
 
   it('offers 1 to 12 courts', async () => {
+    const user = userEvent.setup()
     renderPage()
-    const control = screen.getByLabelText(start.courtsLabel)
-    if (control.tagName === 'SELECT') {
-      const values = within(control).getAllByRole('option').map((o) => (o as HTMLOptionElement).value)
-      expect(values).toEqual(Array.from({ length: 12 }, (_, i) => String(i + 1)))
-    } else {
-      expect(control).toHaveAttribute('min', '1')
-      expect(control).toHaveAttribute('max', '12')
-    }
+    await chooseCourts(user, 1)
+    expect(courtsGroup().getByRole('button', { name: start.fewerCourts })).toBeDisabled()
+    await chooseCourts(user, 12)
+    expect(courtsGroup().getByRole('button', { name: start.moreCourts })).toBeDisabled()
   })
 
   it('refuses to start with fewer than 4 players (after numbering and duplicates are ignored)', async () => {
@@ -234,8 +236,9 @@ describe('StackPage board (T5.3)', () => {
   it('start → board: courts are filled automatically, the rest wait in "Up next"', async () => {
     const user = userEvent.setup()
     renderPage()
+    expect(startButton()).toBeInTheDocument()
     await startStack(user, { courts: 1 })
-    expect(screen.queryByRole('button', { name: start.submit })).not.toBeInTheDocument()
+    expect(startButton()).not.toBeInTheDocument()
     expectOnCourt(1, ['Andrew', 'Maria', 'Juan', 'Jose'])
     // The two sides, each a button that records its win, and the court's options.
     expect(sides(1)).toHaveLength(2)
