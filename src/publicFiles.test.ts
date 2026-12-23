@@ -48,6 +48,23 @@ describe('public/robots.txt (T5.6)', () => {
   })
 })
 
+describe('public/home: the hero photo (T11.1)', () => {
+  // The photo is swapped for a real venue's at T11.9, under the same names: these hold for that one too.
+  const MAX_BYTES = 200_000
+
+  it.each(['home/hero.webp', 'home/hero-phone.webp'])('%s exists, is a WebP and is at most 200 kB', (name) => {
+    expect(existsSync(file(name))).toBe(true)
+    const buf = readFileSync(file(name))
+    expect(buf.toString('latin1', 0, 4)).toBe('RIFF')
+    expect(buf.toString('latin1', 8, 12)).toBe('WEBP')
+    expect(buf.byteLength).toBeLessThanOrEqual(MAX_BYTES)
+  })
+
+  it('the phone’s photo is the smaller file', () => {
+    expect(readFileSync(file('home/hero-phone.webp')).byteLength).toBeLessThan(readFileSync(file('home/hero.webp')).byteLength)
+  })
+})
+
 describe('public/og-paddle-stack.jpg (T5.6)', () => {
   it('exists and is a JPEG', () => {
     expect(existsSync(file('og-paddle-stack.jpg'))).toBe(true)

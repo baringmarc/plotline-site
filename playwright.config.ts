@@ -11,7 +11,8 @@ const desktop: Record<Engine, (typeof devices)[string]> = {
   firefox: devices['Desktop Firefox'],
 }
 
-const PORT = 4173
+// E2E_PORT picks another port when something else (an old preview, say) holds this one: a server already there is reused. Not 4190: Firefox blocks it.
+const PORT = Number(process.env.E2E_PORT ?? 4173)
 
 export default defineConfig({
   testDir: 'e2e',

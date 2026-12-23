@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   atAGlance,
@@ -9,6 +9,7 @@ import {
   costs,
   faqGroups,
   faqHead,
+  hero,
   highlights,
   highlightsAlso,
   moneyFlow,
@@ -19,7 +20,6 @@ import {
   pricing,
   provider,
   shortVersion,
-  site,
   steps,
   stepsHead,
 } from '../../config/site'
@@ -32,33 +32,47 @@ import {
   AdminTour,
   Highlights,
   FinalBand,
-  Hero,
   PlayerSide,
   ShortVersion,
   Steps,
 } from './sections'
+import { Hero } from './Hero'
 import { VenuesSection } from '../venues/VenuesSection'
 
 // No network: the venue feed is mocked at its api module (T3.1).
 vi.mock('../venues/api', () => ({ fetchPublicVenues: () => Promise.resolve([]), DEMO_SLUG: 'claudex-courts' }))
 
-/** The Venues section in its demo state (an empty feed), rendered at once from a seeded cache (T3.1). */
-function VenuesDemo() {
+/** An empty venue feed, seeded in the cache, for the sections that read it. */
+function EmptyFeed({ children }: { children: ReactNode }) {
   const [client] = useState(() => {
     const c = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     c.setQueryData(['venues', 'public'], [])
     return c
   })
+  return <QueryClientProvider client={client}>{children}</QueryClientProvider>
+}
+
+/** The Venues section in its demo state (an empty feed), rendered at once from a seeded cache (T3.1). */
+function VenuesDemo() {
   return (
-    <QueryClientProvider client={client}>
+    <EmptyFeed>
       <VenuesSection />
-    </QueryClientProvider>
+    </EmptyFeed>
   )
 }
 
-/** Every section that needs no data (Venues and the reviews have their own states). */
+/** The hero with no venues in the feed (T11.1; its own tests, feed states included: Hero.test.tsx). */
+function HeroNoVenues() {
+  return (
+    <EmptyFeed>
+      <Hero />
+    </EmptyFeed>
+  )
+}
+
+/** Every section that needs no data (Venues and the reviews have their own states), and the hero with an empty feed. */
 const STATIC_SECTIONS = [
-  ['Hero', Hero],
+  ['Hero', HeroNoVenues],
   ['ShortVersion', ShortVersion],
   ['PlayerSide', PlayerSide],
   ['AdminTour', AdminTour],
@@ -80,20 +94,18 @@ function amounts(container: HTMLElement): string[] {
   return copy.textContent?.match(/₱\s?\d[\d,]*/g) ?? []
 }
 
-describe.each([
-  ['Hero', Hero],
-  ['ShortVersion', ShortVersion],
-])('%s', (_, Section) => {
+describe('ShortVersion', () => {
   it('only shows amounts built from the pricing config', () => {
-    const { container } = render(<Section />)
+    const { container } = render(<ShortVersion />)
     const found = amounts(container)
     expect(found).toContain(peso(pricing.bookingFee))
     for (const a of found) expect([peso(0), peso(pricing.bookingFee)]).toContain(a)
   })
+})
 
-  it('never mentions a trial, a sign-up or a monthly plan', () => {
-    const { container } = render(<Section />)
-    expect(container.textContent).not.toMatch(/trial|sign[ -]?up|\/month|per month|plan\b/i)
+describe('the hero moved out of sections.tsx (T11.1)', () => {
+  it('sections.tsx no longer exports Hero: it lives in Hero.tsx', () => {
+    expect(sectionsModule).not.toHaveProperty('Hero')
   })
 })
 
@@ -484,13 +496,15 @@ describe('calls to action', () => {
   it('all point at the contact form', () => {
     const { getAllByRole } = render(
       <>
-        <Hero />
+        <HeroNoVenues />
         <Costs />
         <FinalBand />
       </>,
     )
-    // every link except the live demo is a call to action
-    const ctas = getAllByRole('link').filter((a) => a.getAttribute('href') !== site.demoUrl)
+    // every link is a call to action, except the hero's one for players (the demo's link is in the nav since T11.1)
+    const links = getAllByRole('link')
+    const ctas = links.filter((a) => !a.textContent?.includes(hero.playerLink))
+    expect(links).toHaveLength(4)
     expect(ctas).toHaveLength(3)
     for (const a of ctas) expect(a).toHaveAttribute('href', contactAnchor)
   })
@@ -498,7 +512,7 @@ describe('calls to action', () => {
   it('nav anchor links each point at a section on the page', () => {
     const { container } = render(
       <>
-        {STATIC_SECTIONS.map(([name, Section]) => (
+        {PAGE_SECTIONS.map(([name, Section]) => (
           <Section key={name} />
         ))}
       </>,
@@ -598,20 +612,15 @@ describe('a different booking fee', () => {
     vi.resetModules()
   })
 
-  it('changes every amount in the hero and the short version', async () => {
+  it('changes every amount in the short version', async () => {
     vi.resetModules()
     vi.doMock('../../config/pricing', async (importOriginal) => {
       const real = await importOriginal<typeof import('../../config/pricing')>()
       const pricing = { ...real.pricing, bookingFee: 15 }
       return { pricing, peso: (n: number) => `${pricing.currency}${n.toLocaleString('en-PH')}` }
     })
-    const { Hero: SwappedHero, ShortVersion: SwappedShort } = await import('./sections')
-    const { container } = render(
-      <>
-        <SwappedHero />
-        <SwappedShort />
-      </>,
-    )
+    const { ShortVersion: SwappedShort } = await import('./sections')
+    const { container } = render(<SwappedShort />)
     const found = amounts(container)
     expect(found).toContain('₱15')
     expect(found).not.toContain('₱10')
@@ -651,14 +660,6 @@ describe('a different booking fee', () => {
     const { container, getByText } = render(<SwappedGlance />)
     expect(getByText('₱15')).toBeInTheDocument()
     expect(container.textContent).not.toMatch(/₱10(?!\d)/)
-  })
-})
-
-describe('Hero', () => {
-  it('links the secondary button to the live demo', () => {
-    const { getByRole } = render(<Hero />)
-    expect(getByRole('link', { name: /live demo/i })).toHaveAttribute('href', site.demoUrl)
-    expect(site.demoUrl).toBe('https://claudex-courts.plotline.fit')
   })
 })
 
@@ -716,7 +717,7 @@ describe('"paid by the player" (T2.1)', () => {
 
 describe('Hero (T2.1)', () => {
   it('has no stat tiles', () => {
-    const { container } = render(<Hero />)
+    const { container } = render(<HeroNoVenues />)
     expect(container.querySelector('.stat')).toBeNull()
     expect(container.querySelector('.stats')).toBeNull()
   })
@@ -861,14 +862,17 @@ describe('a different booking fee, across the page (T2.1)', () => {
       return { pricing, peso: (n: number) => `${pricing.currency}${n.toLocaleString('en-PH')}` }
     })
     const swapped = await import('./sections')
-    // The Venues section (T3.1) in its demo state, from the same fresh module registry as the swapped pricing.
+    // The hero and the Venues section (T3.1) with an empty feed, from the same fresh module registry as the swapped pricing.
+    const { Hero: SwappedHero } = await import('./Hero')
     const { VenuesSection: SwappedVenues } = await import('../venues/VenuesSection')
     const rq = await import('@tanstack/react-query')
     const venuesClient = new rq.QueryClient({ defaultOptions: { queries: { retry: false } } })
     venuesClient.setQueryData(['venues', 'public'], [])
     const { container } = render(
       <>
-        <swapped.Hero />
+        <rq.QueryClientProvider client={venuesClient}>
+          <SwappedHero />
+        </rq.QueryClientProvider>
         <swapped.ShortVersion />
         <swapped.PlayerSide />
         <swapped.AdminTour />

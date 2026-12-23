@@ -1,6 +1,5 @@
 // The static sections of the landing page, top to bottom. Their words come from config/site.ts.
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
-import { PhoneMockup } from '../../components/PhoneMockup'
 import { Reveal } from '../../components/Reveal'
 import { SectionHead } from '../../components/SectionHead'
 import {
@@ -25,44 +24,12 @@ import {
   playerSide,
   pricing,
   shortVersion,
-  site,
   steps,
   stepsHead,
 } from '../../config/site'
 import { VenueFrame } from './Illustrations'
 import { PlayerScreen } from './PlayerScreens'
 import { feeComparison, workedExample } from './pricing'
-
-export function Hero() {
-  return (
-    <section className="hero">
-      <div className="in">
-        <div>
-          <span className="eyebrow">{hero.eyebrow}</span>
-          <h1>{withHighlight(hero.title, hero.titleHighlight)}</h1>
-          <p className="lead">{hero.lead}</p>
-          <div className="promises">
-            <span className="eyebrow">{hero.promisesLabel}</span>
-            <ul className="ticks">
-              {hero.promises.map((p) => (
-                <li key={p}>{p}</li>
-              ))}
-            </ul>
-          </div>
-          <div className="ctas">
-            <a className="btn main" href={contactAnchor}>
-              {hero.primaryCta} →
-            </a>
-            <a className="btn ghost" href={site.demoUrl} target="_blank" rel="noreferrer">
-              {hero.secondaryCta}
-            </a>
-          </div>
-        </div>
-        <PhoneMockup />
-      </div>
-    </section>
-  )
-}
 
 export function ShortVersion() {
   const { get } = shortVersion

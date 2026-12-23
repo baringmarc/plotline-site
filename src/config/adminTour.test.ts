@@ -37,9 +37,10 @@ describe('admin tour config (T4.1)', () => {
     expect(adminTour.map((t) => t.label)).toEqual(LABELS)
   })
 
-  it('keeps the section label "Your side" and names the nav link to #features "For venue owners" (user, 2026-11-11)', () => {
+  it('keeps the section label "Your side"; the nav no longer links to #features (T11.1, was "For venue owners")', () => {
     expect(adminTourHead.label).toBe('Your side')
-    expect(navLinks).toContainEqual({ href: '#features', label: 'For venue owners' })
+    expect(navLinks.map((l) => l.href)).not.toContain('#features')
+    expect(navLinks.map((l) => l.label)).not.toContain('For venue owners')
   })
 
   it('has a head that says every venue gets its own admin, and keeps the "from your phone" line', () => {

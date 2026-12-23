@@ -5,11 +5,12 @@ import {
   Faq,
   Highlights,
   FinalBand,
-  Hero,
   PlayerSide,
   ShortVersion,
   Steps,
 } from '../features/landing/sections'
+import { HomeBar } from '../components/HomeBar'
+import { Hero } from '../features/landing/Hero'
 import { VenuesSection } from '../features/venues/VenuesSection'
 import { ReviewsSection } from '../features/reviews/ReviewsSection'
 import { ContactSection } from '../features/contact/ContactForm'
@@ -31,6 +32,7 @@ export function LandingPage() {
       <Faq />
       <ContactSection />
       <FinalBand />
+      <HomeBar />
     </>
   )
 }

@@ -62,6 +62,30 @@ describe('site content', () => {
     expect(shortVersion.get.points).toHaveLength(8)
   })
 
+  it('has the redesigned hero\'s words, and none of the old hero\'s (T11.1)', () => {
+    expect(hero).toMatchObject({
+      title: 'Fill your hours.',
+      lead: 'Your own booking page, so players stop asking and start booking. Free for your venue, and we set it up with you.',
+      primaryCta: 'Get your venue online',
+      playerLink: 'Here to play? Find a court',
+      nowOn: 'On Plotline now:',
+    })
+    for (const key of ['eyebrow', 'titleHighlight', 'promisesLabel', 'promises', 'secondaryCta']) {
+      expect(hero, key).not.toHaveProperty(key)
+    }
+  })
+
+  it('has the redesigned nav\'s links and buttons (T11.1)', () => {
+    expect(content.navLinks).toEqual([
+      { href: '#start', label: 'How it works' },
+      { href: '#players', label: 'For players' },
+      { href: '#venues', label: 'Venues' },
+      { href: '#pricing', label: 'Pricing' },
+      { href: '/paddle-stack', label: 'Paddle Stack' },
+    ])
+    expect(content.nav).toEqual({ cta: 'Get your venue online', demo: 'Try the demo', messenger: 'Message us' })
+  })
+
   it('replaces the flat FAQ list with three groups of 5, 3 and 5 questions (T27.9) (T2.1, grown 2026-11-02)', () => {
     expect(content).not.toHaveProperty('faqs')
     expect(faqGroups.map((g) => g.id)).toEqual(['players', 'money', 'setup'])

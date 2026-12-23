@@ -42,18 +42,18 @@ export const messageLink = site.messengerUrl || `mailto:${site.supportEmail}`;
 const fee = peso(pricing.bookingFee);
 
 /** Paddle Stack's page (Milestone 5), linked from the top bar and the footer. */
-export const stackLink = { href: "/paddle-stack", label: "Paddle stack" };
+export const stackLink = { href: "/paddle-stack", label: "Paddle Stack" };
 
 /**
  * Links in the top bar: section anchors (`#…`, each must match a section id on the landing page) and
  * pages (`/…`, a route).
  */
 export const navLinks = [
+  { href: "#start", label: "How it works" },
   { href: "#players", label: "For players" },
-  { href: "#features", label: "For venue owners" },
-  stackLink,
+  { href: "#venues", label: "Venues" },
   { href: "#pricing", label: "Pricing" },
-  { href: "#faq", label: "FAQ" },
+  stackLink,
 ];
 
 /** Shown while a lazy page (Paddle Stack) loads, or when its file can't be fetched (offline, or an old tab after a deploy). */
@@ -67,24 +67,26 @@ export const routeStatus = {
 export const contactAnchor = "#contact";
 
 export const nav = {
-  cta: "Get started",
+  cta: "Get your venue online",
+  demo: "Try the demo",
   messenger: "Message us",
 };
 
 export const hero = {
-  eyebrow: "For pickleball and court sports venues",
-  title: "Online booking for your courts, free for your venue",
-  /** Words in the title shown in the highlight colour. Empty for none. */
-  titleHighlight: "free for your venue",
-  lead: "Your venue gets its own booking page. Players see what is open, book a slot and pay you directly, with no app to install. You see every booking from your phone.",
-  promisesLabel: "The deal",
-  promises: [
-    "Free for venues: no subscription and no setup fee",
-    "Players pay you directly, into your own GCash, Maya or bank, by QR code",
-    `Players add a ${fee} booking fee to each online booking`,
-  ],
+  title: "Fill your hours.",
+  lead: "Your own booking page, so players stop asking and start booking. Free for your venue, and we set it up with you.",
   primaryCta: "Get your venue online",
-  secondaryCta: "See a live demo",
+  playerLink: "Here to play? Find a court",
+  /** Before the names of venues from the live feed. */
+  nowOn: "On Plotline now:",
+  /** The court photo and its phone crop. Swapping it means swapping the files in public/home/ (at most 200 kB each). */
+  photo: {
+    src: "/home/hero.webp",
+    width: 1800,
+    height: 1200,
+    alt: "A covered pickleball court in the late afternoon, with a green court and a terracotta surround",
+    phone: { src: "/home/hero-phone.webp", width: 800, height: 1200 },
+  },
 };
 
 /** A slim card that points to Pricing; the cost story is told there once. */
