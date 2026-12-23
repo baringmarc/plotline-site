@@ -31,6 +31,10 @@ The builder thinks one of your tests contradicts SPEC or the task. Re-read the c
 - **The test is right:** change nothing and explain, citing SPEC or the criterion, so the builder fixes the code:
   `node .claude/hooks/log-event.mjs dispute '{"file":"<path>","summary":"<why it stands>","outcome":"test stands"}'`
 
+**Planned updates are not mistakes.** When a new decision or the task's Acceptance changes a rule that older tests hold (a renamed button, a new save version), update those tests to the new rule, and log it **once per task**, not once per file:
+`node .claude/hooks/log-event.mjs dispute '{"file":"<first path>, and <n> more","summary":"<the rule that changed, and the decision behind it>","outcome":"test updated"}'`
+Keep `"test fixed"` for a test that was wrong under the rule it was written for; `/retro` counts only those.
+
 ## Report (exactly this)
 
 ```
