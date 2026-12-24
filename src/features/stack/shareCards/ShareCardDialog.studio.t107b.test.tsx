@@ -201,7 +201,7 @@ describe('the card studio: every choice shows what it does (T10.7b)', () => {
 })
 
 describe('the card studio: Save and Share (T10.7b)', () => {
-  const file = { blob: mocks.blob, fileName: 'paddle-stack-maximo-wenceslao-manalac.png' }
+  const file = { blob: mocks.blob, fileName: 'paddleline-maximo-wenceslao-manalac.png' }
 
   it('both are off until the card is drawn', async () => {
     let done: (b: Blob) => void = () => {}

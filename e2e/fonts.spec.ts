@@ -1,4 +1,4 @@
-// T8.2: Paddle Stack's display face (Bricolage Grotesque) loads on `/paddle-stack` only. The landing page's
+// T8.2: PaddleLine's display face (Bricolage Grotesque) loads on `/paddle-stack` only. The landing page's
 // network log has no request for it, and the stack page really renders it (not a silent fallback).
 /// <reference lib="dom" />
 import { expect, test, type Page } from '@playwright/test'
@@ -13,7 +13,7 @@ function logRequests(page: Page): string[] {
 
 const isStackFont = (url: string) => /Bricolage/i.test(decodeURIComponent(url))
 
-test('the landing page requests no Paddle Stack font', async ({ page }) => {
+test('the landing page requests no PaddleLine font', async ({ page }) => {
   watch(page)
   await stubNetwork(page)
   const urls = logRequests(page)

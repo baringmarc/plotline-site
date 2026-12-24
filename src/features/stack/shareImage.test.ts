@@ -263,7 +263,7 @@ function stubDownloads() {
   return { urls, createObjectURL, revokeObjectURL, clicked }
 }
 
-const pageNames = ['paddle-stack-standings-1.png', 'paddle-stack-standings-2.png', 'paddle-stack-standings-3.png']
+const pageNames = ['paddleline-standings-1.png', 'paddleline-standings-2.png', 'paddleline-standings-3.png']
 const threeFiles = () => pageNames.map((fileName, i) => ({ blob: new Blob([`png-${i + 1}`], { type: 'image/png' }), fileName }))
 
 describe('shareOrDownloadMany: several images shared together (T9.1)', () => {
@@ -432,7 +432,7 @@ describe('saveImages: Save always downloads (T10.7b)', () => {
     const image = { blob: png(), fileName: share.playerFileName('Maximo Wenceslao Mañalac') }
     shareImage.saveImages([image])
     expect(dl.createObjectURL).toHaveBeenCalledExactlyOnceWith(image.blob)
-    expect(dl.clicked).toEqual([{ href: dl.urls[0], download: 'paddle-stack-maximo-wenceslao-manalac.png' }])
+    expect(dl.clicked).toEqual([{ href: dl.urls[0], download: 'paddleline-maximo-wenceslao-manalac.png' }])
     expect(shareFn).not.toHaveBeenCalled()
     expect(document.querySelector('a[download]'), 'no link left on the page').toBeNull()
   })

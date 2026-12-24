@@ -40,7 +40,7 @@ describe('paddleStackMeta (T5.6)', () => {
     expect(paddleStackMeta.path).toBe('/paddle-stack')
     expect(paddleStackMeta.url).toBe('https://plotline.fit/paddle-stack')
     expect(paddleStackMeta.image).toBe('https://plotline.fit/og-paddle-stack.jpg')
-    expect(paddleStackMeta.title).toContain('Paddle Stack')
+    expect(paddleStackMeta.title).toContain('PaddleLine by Plotline') // T11.10
     expect(paddleStackMeta.description.trim()).not.toBe('')
     expect(paddleStackMeta.imageAlt.trim()).not.toBe('')
   })
@@ -60,7 +60,7 @@ describe('paddleStackMeta (T5.6)', () => {
 describe('withPageMeta: the rewritten head for /paddle-stack (T5.6)', () => {
   const out = withPageMeta(indexHtml, paddleStackMeta)
 
-  it('sets exactly one <title>, Paddle Stack’s', () => {
+  it('sets exactly one <title>, PaddleLine’s', () => {
     expect(titles(out)).toEqual([paddleStackMeta.title])
   })
 
@@ -74,7 +74,7 @@ describe('withPageMeta: the rewritten head for /paddle-stack (T5.6)', () => {
     expect(metaContents(out, 'og:url')).toEqual([paddleStackMeta.url])
   })
 
-  it('sets og:image and og:image:alt to the Paddle Stack image', () => {
+  it('sets og:image and og:image:alt to the PaddleLine image', () => {
     expect(metaContents(out, 'og:image')).toEqual(['https://plotline.fit/og-paddle-stack.jpg'])
     expect(metaContents(out, 'og:image:alt')).toEqual([paddleStackMeta.imageAlt])
   })

@@ -39,7 +39,7 @@ describe('the footer on every page (T11.8)', () => {
     const links = within(nav).getAllByRole('link').map((a) => [a.textContent?.trim(), a.getAttribute('href')])
     expect(links).toEqual([
       ['FAQ', '/#faq'],
-      ['Paddle Stack', '/paddle-stack'],
+      ['PaddleLine', '/paddle-stack'], // T11.10
       ['Write a review', '/review'],
       ['Terms', '/terms'],
       ['Privacy', '/privacy'],

@@ -1,5 +1,5 @@
 /**
- * Paddle Stack engine: pure functions over a session (SPEC §4 "Paddle Stack rules").
+ * PaddleLine engine: pure functions over a session (SPEC §4 "PaddleLine rules").
  * Every action returns a new session and never mutates its input. A broken rule throws a
  * `StackError` and changes nothing.
  */

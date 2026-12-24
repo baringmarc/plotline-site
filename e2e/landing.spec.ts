@@ -381,7 +381,7 @@ test('the landing page holds still while it loads', async ({ page }) => {
   expect(await page.evaluate(() => (window as unknown as { shift: number }).shift)).toBeLessThan(0.1)
 })
 
-test('the homepage’s largest paint is in the hero, and none of Paddle Stack’s styles or code load with it', async ({ page }) => {
+test('the homepage’s largest paint is in the hero, and none of PaddleLine’s styles or code load with it', async ({ page }) => {
   await stubNetwork(page)
   await feed(page, ['Leonard’s Pickleball', 'PRJ Pickle Court Sports Center', 'Three S Paddle Court'])
   const files: string[] = []

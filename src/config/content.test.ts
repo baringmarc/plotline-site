@@ -33,7 +33,7 @@ describe('site content', () => {
       },
       stack: {
         lead: 'Running open play?',
-        link: 'Paddle Stack rotates your courts and keeps the score.',
+        link: 'PaddleLine rotates your courts and keeps the score.', // T11.10
         note: 'Free, no account needed.',
       },
     })
@@ -209,7 +209,7 @@ describe('site content', () => {
       { href: '#players', label: 'For players' },
       { href: '#venues', label: 'Venues' },
       { href: '#pricing', label: 'Pricing' },
-      { href: '/paddle-stack', label: 'Paddle Stack' },
+      { href: '/paddle-stack', label: 'PaddleLine' }, // T11.10: the new name, the same address
     ])
     expect(content.nav).toEqual({ cta: 'Get your venue online', demo: 'Try the demo', messenger: 'Message us' })
   })
