@@ -2,14 +2,14 @@
 /// <reference lib="dom" />
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
-import { checkPage, setTheme, strayText, stubNetwork, watch } from './helpers.ts'
+import { checkPage, cutText, setTheme, strayText, stubNetwork, watch } from './helpers.ts'
 import { themes } from './matrix.ts'
 
 /** The worst names the feed can hold: 80 characters, one of them without a space. */
 const LONG = ['Sentrong Pampalakasan at Pickleball ng Barangay San Antonio de Padua, Cagayan', 'W'.repeat(80), 'PRJ Pickle Court']
 
 /** The sections Milestone 11 has rebuilt so far. */
-const REDESIGNED = '.hp-hero, #start, #players, #final'
+const REDESIGNED = '.hp-hero, #start, #players, #features, #final'
 
 /** Answers the venue feed with these names (after `stubNetwork`, so it wins). */
 async function feed(page: Page, names: string[]): Promise<void> {
@@ -117,6 +117,16 @@ for (const theme of themes) {
     await axe(page)
   })
 
+  test(`the day in the group chat, ${theme}`, async ({ page }, testInfo) => {
+    await stubNetwork(page)
+    await setTheme(page, theme)
+    await open(page)
+    await page.getByRole('button', { name: 'Before', exact: true }).click()
+    await expect(page.locator('.hp-chat')).toBeVisible()
+    await checkPage(page, testInfo, { name: `landing-before-${theme}`, cards: '#features .hp-board' })
+    await axe(page)
+  })
+
   test(`landing page menu, ${theme}`, async ({ page }, testInfo) => {
     await stubNetwork(page)
     await setTheme(page, theme)
@@ -146,6 +156,11 @@ for (const width of [360, 390, 821, 834, 1000, 1121]) {
     await hero.getByLabel('City or town').fill('Barangay San Antonio de Padua, Cagayan de Oro')
     await hero.getByLabel('Courts').fill('50')
     expect(await strayText(page, REDESIGNED)).toEqual([])
+    await page.getByRole('button', { name: 'Before', exact: true }).click()
+    expect(await strayText(page, '#features')).toEqual([])
+    expect(await cutText(page, '#features')).toEqual([])
+    await page.getByRole('button', { name: 'With Plotline' }).click()
+    expect(await cutText(page, '#features')).toEqual([])
     // the words painted on the court stand clear of the net
     const touching = await page.locator('.hp-kitchen-a, .hp-kitchen-b').evaluateAll((words) => {
       const net = document.querySelector('.hp-net')!.getBoundingClientRect()
@@ -158,6 +173,42 @@ for (const width of [360, 390, 821, 834, 1000, 1121]) {
     expect(touching).toBe(0)
   })
 }
+
+for (const width of [360, 390, 820]) {
+  test(`the day board opens at the evening at ${width} px, and scrolls under its court names`, async ({ page }, testInfo) => {
+    test.skip(!testInfo.project.name.endsWith('-laptop'), 'sets its own width, so once per engine')
+    await stubNetwork(page)
+    await page.setViewportSize({ width, height: 800 })
+    await open(page)
+    const board = page.getByRole('region', { name: 'The day’s bookings by court' })
+    const place = () =>
+      board.evaluate((el) => {
+        const name = el.querySelector('li > b')!.getBoundingClientRect()
+        const evening = [...el.querySelectorAll('.hp-block')].find((b) => b.textContent!.startsWith('4–6 PM'))!.getBoundingClientRect()
+        return { left: el.scrollLeft, end: el.scrollWidth - el.clientWidth, name: name.left, clear: evening.left - name.right }
+      })
+    const start = await place()
+    // the 4 PM booking is out from under the court's name; on a phone it's the first thing beside it
+    expect(start.left).toBeGreaterThan(0)
+    expect(start.clear).toBeGreaterThanOrEqual(0)
+    if (width < 400) expect(start.clear).toBeLessThan(24)
+    for (const left of [0, start.end]) {
+      await board.evaluate((el, x) => el.scrollTo({ left: x, behavior: 'instant' }), left)
+      expect((await place()).name).toBeCloseTo(start.name, 0)
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0)
+  })
+}
+
+test('the day board starts at 6 AM where nearly the whole day fits', async ({ page }, testInfo) => {
+  test.skip(!testInfo.project.name.endsWith('-laptop'), 'sets its own width, so once per engine')
+  await stubNetwork(page)
+  for (const width of [1100, 1120]) {
+    await page.setViewportSize({ width, height: 800 })
+    await open(page)
+    expect(await page.getByRole('region', { name: 'The day’s bookings by court' }).evaluate((el) => el.scrollLeft), `${width}`).toBe(0)
+  }
+})
 
 for (const width of [821, 834, 971, 1120]) {
   test(`the hero's form card leaves the player link free at ${width} px, whatever the feed holds`, async ({ page }, testInfo) => {

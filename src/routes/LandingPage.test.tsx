@@ -3,7 +3,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
-import { closing, contact, howItWorks } from '../config/site'
+import { adminTourHead, closing, contact, dayBoard, howItWorks } from '../config/site'
 import { LandingPage } from './LandingPage'
 
 // No network: the reviews read, the venue feed and the forms are mocked at their api modules.
@@ -52,6 +52,7 @@ describe('LandingPage section order (T2.2)', () => {
       'players',
       'short-version',
       'features',
+      'tour',
       'pricing',
       'at-a-glance',
       'venues',
@@ -135,6 +136,36 @@ describe('LandingPage, the venue’s page drawn (T11.4)', () => {
     expect(section.querySelector('.hp-window')).toHaveTextContent('Pasig')
     expect(section.querySelector('.hp-phone')).toHaveTextContent('Sample Pickle Park')
     expect(section.querySelectorAll('.hp-grid-court')).toHaveLength(2)
+  })
+})
+
+describe('LandingPage, the same Tuesday run two ways (T11.5)', () => {
+  /** The page and the day board's section. */
+  function board() {
+    const page = renderPage()
+    const section = page.querySelector<HTMLElement>('section#features')
+    if (!section) throw new Error('no section#features')
+    return { page, section }
+  }
+
+  it('is #features, once, right before the admin tour, which is #tour until T11.6 replaces it', () => {
+    const { page, section } = board()
+    expect(within(section).getByRole('heading', { level: 2, name: 'The same Tuesday, run two ways' })).toBeVisible()
+    const tour = section.nextElementSibling as HTMLElement
+    expect(tour).toHaveAttribute('id', 'tour')
+    expect(within(tour).getByRole('heading', { level: 2, name: adminTourHead.title })).toBeVisible()
+    for (const id of ['features', 'tour']) expect(page.querySelectorAll(`[id="${id}"]`), id).toHaveLength(1)
+  })
+
+  it.each([
+    ['the hero', '.hp-hero'],
+    ['the closing band', '#final'],
+  ])('carries the name typed in %s’s form', (_, place) => {
+    const { page, section } = board()
+    expect(within(section).getByRole('heading', { name: dayBoard.heading(dayBoard.sampleName) })).toBeVisible()
+    const form = within(page.querySelector<HTMLElement>(place)!)
+    fireEvent.input(form.getByLabelText(contact.fields.venueName), { target: { value: 'Sample Pickle Park' } })
+    expect(within(section).getByRole('heading', { name: 'Sample Pickle Park, Tuesday' })).toBeVisible()
   })
 })
 

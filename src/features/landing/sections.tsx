@@ -129,7 +129,7 @@ export function AdminTour() {
   }
 
   return (
-    <section className="white" id="features">
+    <section className="white" id="tour">
       <div className="in">
         <SectionHead label={adminTourHead.label} title={adminTourHead.title} lead={adminTourHead.lead} />
         <div className="admin-tabs" role="tablist" aria-label={adminTourHead.title}>

@@ -1,5 +1,5 @@
 // T4.2 Demo video in the tour: the "Watch the demo" block (`AdminDemo` in sections.tsx), rendered inside `AdminTour`
-// (section #features), outside the tab panels. Poster: set straight away without IntersectionObserver (jsdom),
+// (section #tour since T11.5), outside the tab panels. Poster: set straight away without IntersectionObserver (jsdom),
 // otherwise once the block nears the viewport (the Reveal.tsx pattern).
 import { act, render, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -46,9 +46,9 @@ describe('AdminDemo block (T4.2)', () => {
     expect(sectionsModule).toHaveProperty('AdminDemo')
   })
 
-  it('renders inside AdminTour’s #features section, with the "Watch the demo" heading and the one-line caption', () => {
+  it('renders inside AdminTour’s #tour section, with the "Watch the demo" heading and the one-line caption', () => {
     const { container, getByRole, getByText } = render(<AdminTour />)
-    const section = container.querySelector('section#features')!
+    const section = container.querySelector('section#tour')!
     expect(section).not.toBeNull()
     expect(section.contains(video(container))).toBe(true)
     const heading = getByRole('heading', { level: 3, name: adminDemo.title })

@@ -142,3 +142,10 @@ export async function strayText(page: Page, root: string): Promise<string[]> {
     return [...stray]
   })
 }
+
+/** The one-line names and notes (`.hp-cut`) in `root` that don't fit and end in "…". */
+export async function cutText(page: Page, root: string): Promise<string[]> {
+  return page
+    .locator(`${root} .hp-cut`)
+    .evaluateAll((els) => els.filter((el) => el.scrollWidth > el.clientWidth).map((el) => el.textContent ?? ''))
+}

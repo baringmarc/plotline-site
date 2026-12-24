@@ -1,4 +1,5 @@
-// T4.1 Admin tour: the tabbed "Your side" section (`AdminTour`, still <section class="white" id="features">).
+// T4.1 Admin tour: the tabbed "Your side" section (`AdminTour`, <section class="white" id="tour">: #features is the day
+// board's since T11.5, DayBoard.test.tsx).
 // Same tab pattern as the FAQ (T2.5). Plan ids: tab `admin-tab-<id>`, panel `admin-panel-<id>`; frames `.admin-frame`,
 // phone shot in `.admin-phone`. The video is T4.2 and not tested here.
 import { render, within } from '@testing-library/react'
@@ -25,11 +26,11 @@ describe('AdminTour section (T4.1)', () => {
     expect(sectionsModule).not.toHaveProperty('Features')
   })
 
-  it('is one <section class="white" id="features"> with the head: label, h2 title and lead', () => {
+  it('is one <section class="white" id="tour"> with the head: label, h2 title and lead', () => {
     const { container, getByRole, getByText } = render(<AdminTour />)
     const sections = container.querySelectorAll('section')
     expect(sections).toHaveLength(1)
-    expect(sections[0]).toHaveAttribute('id', 'features')
+    expect(sections[0]).toHaveAttribute('id', 'tour')
     expect(sections[0]).toHaveClass('white')
     expect(getByRole('heading', { level: 2, name: adminTourHead.title })).toBeInTheDocument()
     expect(getByText(adminTourHead.label)).toBeInTheDocument()

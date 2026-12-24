@@ -234,6 +234,75 @@ describe('site content', () => {
     expect(words).not.toMatch(/PayMongo|\btrial\b|sign(ing)?[ -]?up|weekly|per month|monthly|subscription|credit card/i)
   })
 
+  it('has the day board\'s words (T11.5)', () => {
+    const { dayBoard } = content
+    expect(dayBoard).toMatchObject({
+      title: 'The same Tuesday, run two ways',
+      lead: 'Same courts, same players. Switch between a day in the group chat and a day on Plotline.',
+      sampleName: 'Your venue',
+      views: { before: 'Before', with: 'With Plotline' },
+      legend: [
+        { status: 'paid', label: 'Paid' },
+        { status: 'proof', label: 'Proof to review' },
+        { status: 'open', label: 'Open play' },
+        { status: 'closed', label: 'Closed' },
+      ],
+      // court-booking-system's own words for them (its NeedsAttention.tsx and slotsImage.ts)
+      attention: 'Needs attention',
+      proof: 'Proof to review',
+      review: 'Review',
+      openSlots: { picture: 'Open slots today', title: 'Post what’s still open' },
+      chat: { title: 'Messages' },
+    })
+    expect([dayBoard.sampleName, 'Sample Pickle Park'].map((name) => dayBoard.heading(name))).toEqual([
+      'Your venue, Tuesday',
+      'Sample Pickle Park, Tuesday',
+    ])
+    const labels = [dayBoard.switchLabel, dayBoard.boardLabel, dayBoard.legendLabel]
+    for (const label of labels) expect(label.trim()).not.toBe('')
+    expect(new Set(labels).size, 'each of the three says what it is').toBe(3)
+  })
+
+  it('says the board is a sample, on both days (T11.5)', () => {
+    const { before, with: withPlotline } = content.dayBoard.notes
+    for (const note of [before, withPlotline]) expect(note).toMatch(/\bsample\b/i)
+    expect(before).not.toBe(withPlotline)
+  })
+
+  it('has more messages unanswered than it shows, each with who sent it and when (T11.5)', () => {
+    const { chat } = content.dayBoard
+    const unanswered = /^(\d+) unanswered$/.exec(chat.unanswered)
+    expect(Number(unanswered?.[1])).toBeGreaterThanOrEqual(chat.messages.length)
+    for (const m of chat.messages) {
+      expect(m.text.trim()).not.toBe('')
+      expect(m.who.trim(), m.text).not.toBe('')
+      expect(m.time, m.text).toMatch(/^(1[0-2]|[1-9]):[0-5]\d [AP]M$/)
+    }
+  })
+
+  it('claims with the day board only what ships: the email while payments wait, and the open slots picture (T11.5)', () => {
+    const { away, openSlots } = content.dayBoard
+    // court-booking-system M56, live since 2026-12-22
+    expect(away).toMatch(/\bwe email you when payments are waiting\b/i)
+    // T31.1: a picture and a caption the owner posts; it posts nothing by itself
+    expect(openSlots.body).toMatch(/\bpicture\b/i)
+    expect(openSlots.body).toMatch(/\bcaption\b/i)
+    expect(openSlots.body).not.toMatch(/\b(post(s|ed)?|share[sd]?) (it |them )?(for you|by itself|automatically)/i)
+  })
+
+  it('claims nothing on the day board that hasn\'t shipped or isn\'t offered (SPEC §3.1) (T11.5)', () => {
+    // its values, wherever in site.ts they're written, and its own source for the words inside functions
+    const from = source.indexOf('export const dayBoard')
+    expect(from).toBeGreaterThanOrEqual(0)
+    const next = source.indexOf('\nexport ', from + 1)
+    const words = `${JSON.stringify(content.dayBoard)} ${source.slice(from, next < 0 ? undefined : next)}`
+    expect(words).toContain('Never billed')
+    expect(words).not.toMatch(
+      /waitlist|skill level|all levels|\b(beginner|intermediate|advanced)\b|remind|\blogo|pay at the venue|pay when they arrive|walk-?in|join open play|staff account/i,
+    )
+    expect(words).not.toMatch(/PayMongo|\btrial\b|sign(ing)?[ -]?up|weekly|per month|monthly|subscription|credit card/i)
+  })
+
   it('has the domain venues get their address on (T11.3)', () => {
     expect(site.domain).toBe('plotline.fit')
   })

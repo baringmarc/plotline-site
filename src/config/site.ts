@@ -3,6 +3,7 @@
 // T1.11b replaces them (`grep -rn PLACEHOLDER src index.html`).
 
 import { provider } from "./legal";
+import type { BlockStatus, DayCourt } from "../features/landing/sampleDay";
 import { peso, pricing } from "./pricing";
 
 /** The pricing model lives in ./pricing; re-exported so components import copy from one place. */
@@ -723,4 +724,137 @@ export const bookingPreview = {
     },
   ],
   demo: "Book at our demo venue",
+};
+
+/** One sample Tuesday, twice: as the group chat knows it, and on Plotline. Hours are on a 24-hour clock. */
+const onPlotline: DayCourt[] = [
+  {
+    court: "Pickleball 1",
+    rate: 400,
+    blocks: [
+      { start: 6, hours: 2, who: "Ana R.", note: "Paid", status: "paid" },
+      { start: 9, hours: 1, who: "Ben", note: "Paid", status: "paid" },
+      { start: 11, hours: 2, who: "Kim & Lara", note: "Paid", status: "paid" },
+      { start: 16, hours: 2, who: "Mika S.", note: "Proof to review", status: "proof", method: "GCash" },
+      { start: 18, hours: 3, who: "Open play", note: "Never billed", status: "open" },
+    ],
+  },
+  {
+    court: "Pickleball 2",
+    rate: 400,
+    blocks: [
+      { start: 7, hours: 2, who: "Jules P.", note: "Paid", status: "paid" },
+      { start: 10, hours: 2, who: "Carlo D.", note: "Paid", status: "paid" },
+      { start: 14, hours: 1, who: "Mae", note: "Paid", status: "paid" },
+      { start: 15, hours: 2, who: "Rina V.", note: "Paid", status: "paid" },
+      { start: 18, hours: 2, who: "Diego C.", note: "Proof to review", status: "proof", method: "Maya" },
+      { start: 20, hours: 2, who: "Paolo G.", note: "Paid", status: "paid" },
+    ],
+  },
+  {
+    court: "Badminton 1",
+    rate: 350,
+    blocks: [
+      { start: 6, hours: 1, who: "Lea", note: "Paid", status: "paid" },
+      { start: 8, hours: 2, who: "Team Smash", note: "Paid", status: "paid" },
+      { start: 13, hours: 2, who: "Repairs", note: "Closed", status: "closed" },
+      { start: 17, hours: 3, who: "Bea L.", note: "Paid", status: "paid" },
+      { start: 20, hours: 2, who: "Joy A.", note: "Proof to review", status: "proof", method: "GCash" },
+    ],
+  },
+  {
+    court: "Basketball",
+    rate: 600,
+    blocks: [
+      { start: 8, hours: 2, who: "Coach Ian", note: "Paid", status: "paid" },
+      { start: 14, hours: 2, who: "Barkada 5", note: "Paid", status: "paid" },
+      { start: 17, hours: 5, who: "League night", note: "Paid", status: "paid" },
+    ],
+  },
+];
+
+const inTheChat: DayCourt[] = [
+  {
+    court: "Pickleball 1",
+    rate: 400,
+    blocks: [
+      { start: 6, hours: 2, who: "Ana", note: "Said yes in chat", status: "maybe" },
+      { start: 9, hours: 1, who: "Ben", note: "Paid?", status: "maybe" },
+      { start: 11, hours: 2, who: "Kim & Lara", note: "Deposit?", status: "maybe" },
+      { start: 16, hours: 2, who: "Mika", note: "Sent GCash?", status: "maybe" },
+      { start: 18, hours: 3, who: "Open play", note: "Posted in the group", status: "maybe" },
+    ],
+  },
+  {
+    court: "Pickleball 2",
+    rate: 400,
+    blocks: [
+      { start: 7, hours: 2, who: "Jules", note: "The usual?", status: "maybe" },
+      { start: 10, hours: 2, who: "Carlo", note: "In the notebook", status: "maybe" },
+      { start: 14, hours: 1, who: "Mae", note: "Seen", status: "maybe" },
+      { start: 15, hours: 2, who: "Rina", note: "Paid cash?", status: "maybe" },
+      { start: 18, hours: 2, who: "Diego + Paolo", note: "Both told yes", status: "clash" },
+    ],
+  },
+  {
+    court: "Badminton 1",
+    rate: 350,
+    blocks: [
+      { start: 8, hours: 2, who: "Team Smash", note: "No reply yet", status: "maybe" },
+      { start: 17, hours: 3, who: "Bea", note: "Asked to move", status: "maybe" },
+      { start: 20, hours: 2, who: "Joy", note: "Which court?", status: "maybe" },
+    ],
+  },
+  {
+    court: "Basketball",
+    rate: 600,
+    blocks: [
+      { start: 8, hours: 2, who: "Coach Ian", note: "In the notebook", status: "maybe" },
+      { start: 14, hours: 2, who: "Barkada 5", note: "Deposit later", status: "maybe" },
+      { start: 17, hours: 5, who: "League night", note: "Will call back", status: "maybe" },
+    ],
+  },
+];
+
+export const dayBoard = {
+  title: "The same Tuesday, run two ways",
+  lead: "Same courts, same players. Switch between a day in the group chat and a day on Plotline.",
+  heading: (name: string) => `${name}, Tuesday`,
+  sampleName: "Your venue",
+  switchLabel: "Show the day",
+  views: { before: "Before", with: "With Plotline" },
+  notes: {
+    before: "A sample day. The same players, and nobody is sure.",
+    with: "A sample day. Every hour is booked, open or closed.",
+  },
+  boardLabel: "The day’s bookings by court",
+  days: { before: inTheChat, with: onPlotline },
+  legendLabel: "What the colours mean",
+  legend: [
+    { status: "paid", label: "Paid" },
+    { status: "proof", label: "Proof to review" },
+    { status: "open", label: "Open play" },
+    { status: "closed", label: "Closed" },
+  ] as { status: BlockStatus; label: string }[],
+  attention: "Needs attention",
+  proof: "Proof to review",
+  review: "Review",
+  away: "Away from the desk? We email you when payments are waiting.",
+  openSlots: {
+    picture: "Open slots today",
+    title: "Post what’s still open",
+    body: "Today’s free hours as a picture, with a caption, for your Facebook page.",
+  },
+  chat: {
+    title: "Messages",
+    unanswered: "14 unanswered",
+    note: "Who paid? Who’s coming at 6? It’s all in here somewhere.",
+    messages: [
+      { text: "Available pa po Court 2 mamayang 6?", who: "Diego", time: "4:12 PM" },
+      { text: "Pwede pa reserve bukas 6 to 8 AM?", who: "Ana", time: "4:20 PM" },
+      { text: "Magkano po per hour sa badminton?", who: "Lea", time: "4:31 PM" },
+      { text: "Sent na po GCash, pa-check po", who: "Mika", time: "4:47 PM" },
+      { text: "Court 2 at 6 po ha, papunta na kami", who: "Paolo", time: "5:02 PM" },
+    ],
+  },
 };

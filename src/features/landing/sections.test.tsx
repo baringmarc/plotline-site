@@ -30,6 +30,7 @@ import {
 } from './sections'
 import { BookingPreview } from './BookingPreview'
 import { ClosingBand } from './ClosingBand'
+import { DayBoard } from './DayBoard'
 import { Hero } from './Hero'
 import { HowItWorks } from './HowItWorks'
 import { VenueDraftProvider } from './VenueDraftProvider'
@@ -108,12 +109,22 @@ function BookingPreviewUntouched() {
   )
 }
 
+/** The day board with nothing typed yet, on the day it opens on (T11.5; its own tests: DayBoard.test.tsx). */
+function DayBoardUntouched() {
+  return (
+    <VenueDraftProvider>
+      <DayBoard />
+    </VenueDraftProvider>
+  )
+}
+
 /** Every section that needs no data (Venues and the reviews have their own states), and the hero with an empty feed. */
 const STATIC_SECTIONS = [
   ['Hero', HeroNoVenues],
   ['HowItWorks', HowItWorksUntouched],
   ['BookingPreview', BookingPreviewUntouched],
   ['ShortVersion', ShortVersion],
+  ['DayBoard', DayBoardUntouched],
   ['AdminTour', AdminTour],
   ['Costs', Costs],
   ['AtAGlance', AtAGlance],
@@ -744,12 +755,13 @@ describe('a different booking fee, across the page (T2.1)', () => {
       return { pricing, peso: (n: number) => `${pricing.currency}${n.toLocaleString('en-PH')}` }
     })
     const swapped = await import('./sections')
-    // The hero, the four steps (T11.3), the drawn booking page (T11.4), the Venues section (T3.1) with an empty feed and the closing band (T11.2), from
-    // the same fresh module registry as the swapped pricing.
+    // The hero, the four steps (T11.3), the drawn booking page (T11.4), the day board (T11.5), the Venues section (T3.1)
+    // with an empty feed and the closing band (T11.2), from the same fresh module registry as the swapped pricing.
     const { Hero: SwappedHero } = await import('./Hero')
     const { ClosingBand: SwappedClosing } = await import('./ClosingBand')
     const { HowItWorks: SwappedSteps } = await import('./HowItWorks')
     const { BookingPreview: SwappedPreview } = await import('./BookingPreview')
+    const { DayBoard: SwappedBoard } = await import('./DayBoard')
     const { VenueDraftProvider: SwappedDraft } = await import('./VenueDraftProvider')
     const { MemoryRouter: SwappedRouter } = await import('react-router-dom')
     const { VenuesSection: SwappedVenues } = await import('../venues/VenuesSection')
@@ -764,6 +776,7 @@ describe('a different booking fee, across the page (T2.1)', () => {
               <SwappedHero />
               <SwappedSteps />
               <SwappedPreview />
+              <SwappedBoard />
               <SwappedClosing />
             </SwappedDraft>
           </SwappedRouter>
@@ -798,6 +811,7 @@ describe('drawings (T2.3)', () => {
   it.each([
     ['AdminTour', AdminTour],
     ['BookingPreview', BookingPreviewUntouched],
+    ['DayBoard', DayBoardUntouched],
   ])('%s: every inline SVG is aria-hidden or labelled', (_, Section) => {
     const { container } = render(<Section />)
     for (const svg of container.querySelectorAll('svg')) expect(hiddenOrLabelled(svg)).toBe(true)
@@ -968,7 +982,7 @@ describe('Faq tabs (T2.5)', () => {
 
 describe('section heads (artifact design)', () => {
   // The redesigned sections (Milestone 11) have a head of their own, from the mock.
-  it.each(STATIC_SECTIONS.filter(([name]) => !['Hero', 'HowItWorks', 'BookingPreview', 'ClosingBand', 'ShortVersion'].includes(name)))(
+  it.each(STATIC_SECTIONS.filter(([name]) => !['Hero', 'HowItWorks', 'BookingPreview', 'DayBoard', 'ClosingBand', 'ShortVersion'].includes(name)))(
     '%s: its head is a plain left-aligned .shead, with no accent bar and no "left" modifier',
     (_, Section) => {
       const { container } = render(<Section />)
