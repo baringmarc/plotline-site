@@ -1,10 +1,11 @@
-// T10.2: the Privacy notice covers the start times a live stack now holds (TASKS.md Milestone 10, T10.2: "Live Paddle
-// Stacks" also lists when each game on court started). The rest of the section is in legal.test.ts.
+// T10.2: the Privacy notice covers the start times a live stack now holds (TASKS.md Milestone 10, T10.2: the section on
+// live stacks, "Live PaddleLine stacks" since T11.10, also lists when each game on court started). The rest of the
+// section is in legal.test.ts.
 import { describe, expect, it } from 'vitest'
 import { privacy } from './legal'
 
 const page = privacy('support@example.test')
-const live = page.sections.find((s) => s.title === 'Live Paddle Stacks')
+const live = page.sections.find((s) => s.title === 'Live PaddleLine stacks')
 const paragraphs = [...(live?.paragraphs ?? []), ...(live?.list ?? [])]
 
 describe('privacy(): start times in a live stack (T10.2)', () => {

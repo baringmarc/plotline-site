@@ -181,10 +181,27 @@ async function checkNames(page: Page) {
   expect(bad).toEqual([])
 }
 
+/** Texts that leave the screen sideways, are cut, or take more than `rows` lines (T11.10). */
+const outOfRow = (page: Page, selector: string, rows = 1) =>
+  page.locator(selector).evaluateAll(
+    (els, max) =>
+      els.flatMap((el) => {
+        const range = document.createRange()
+        range.selectNodeContents(el)
+        const lines = [...range.getClientRects()].filter((r) => r.width > 0)
+        const wrong = []
+        if (lines.some((r) => r.left < 0 || r.right > document.documentElement.clientWidth)) wrong.push('leaves the screen')
+        if (el.scrollWidth > el.clientWidth + 1 && el.clientWidth > 0) wrong.push('is cut')
+        if (new Set(lines.map((r) => Math.round(r.top))).size > max) wrong.push(`takes over ${max} line(s)`)
+        return wrong.map((w) => `${el.textContent} ${w}`)
+      }),
+    rows,
+  )
+
 const isTvProject = (projectName: string) => projectName.endsWith(`-${tvViewport}`)
 
 for (const theme of themes) {
-  test.describe(`paddle stack, ${theme}`, () => {
+  test.describe(`PaddleLine, ${theme}`, () => {
     test('start screen', async ({ page }, testInfo) => {
       await open(page, theme)
       await page.getByRole('button', { name: 'Start the stack' }).waitFor()
@@ -760,6 +777,33 @@ for (const theme of themes) {
       await page.goto('/paddle-stack?tv=1')
       await page.locator('.stack-tv').waitFor()
       await checkPage(page, testInfo, { name: `stack-tv-window-${theme}`, cards: tvCards })
+    })
+
+    // T11.10: the name is on one line in the heading, and the TV's footer ("PaddleLine by Plotline · free at …") fits at
+    // every size, beside the longest format name.
+    test('the PaddleLine name fits in the heading and the TV footer (T11.10)', async ({ page }, testInfo) => {
+      await open(page, theme)
+      const heading = page.getByRole('heading', { level: 1, name: 'PaddleLine', exact: true })
+      await expect(heading).toBeVisible()
+      await page.evaluate(() => document.fonts.ready)
+      expect(await outOfRow(page, 'h1'), 'the heading').toEqual([])
+      const s = fillCourts(addPlayers(createSession({ format: 'americano', courts: 2, title: TITLE }), NAMES.split('\n')))
+      await page.evaluate((saved) => localStorage.setItem('plotline.paddle-stack', saved), JSON.stringify({ ended: false, session: serialize(s), target: null }))
+      await page.goto('/paddle-stack?tv=1')
+      const foot = page.locator('.stack-tv-foot')
+      await expect(foot).toContainText('PaddleLine by Plotline · free at plotline.fit/paddle-stack')
+      await expect(foot).toContainText('Americano (Round Robin) · Doubles')
+      await page.evaluate(() => document.fonts.ready)
+      expect(await outOfRow(page, '.stack-tv-foot > *', 2), 'the footer').toEqual([])
+      const linesOfAddress = await foot.locator('span').first().evaluate((el) => {
+        const text = el.firstChild!
+        const range = document.createRange()
+        range.setStart(text, text.textContent!.indexOf('plotline.fit'))
+        range.setEnd(text, text.textContent!.length)
+        return range.getClientRects().length
+      })
+      expect(linesOfAddress, 'the address is whole, on one line').toBe(1)
+      await checkPage(page, testInfo, { name: `paddleline-tv-${theme}`, cards: '.stack-tv-foot > *' })
     })
 
     // T6.6: with a live key on this device the TV's bottom slot shows the join QR and short link. Nothing is

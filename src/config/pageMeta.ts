@@ -5,12 +5,12 @@
  */
 export const paddleStackMeta = {
   path: '/paddle-stack',
-  title: 'Paddle Stack: a free open-play queue for pickleball | Plotline',
+  title: 'PaddleLine by Plotline: a free open-play queue for pickleball',
   description:
     'Run open play from one phone: singles or doubles, locked pairs, and six formats including Americano and Mexicano. The courts rotate on their own. Free, no account needed.',
   url: 'https://plotline.fit/paddle-stack',
   image: 'https://plotline.fit/og-paddle-stack.jpg',
-  imageAlt: 'Paddle Stack: a free open-play queue for your pickleball group, at plotline.fit/paddle-stack',
+  imageAlt: 'PaddleLine by Plotline: a free open-play queue for your pickleball group, at plotline.fit/paddle-stack',
 }
 
 /** index.html's own title, for a page that sets its own and is left again. */
@@ -23,12 +23,12 @@ export type PageMeta = typeof paddleStackMeta & { noindex?: boolean }
 
 /**
  * Every `/paddle-stack/live/<code>` (T6.4): the same head for any code, and `noindex`, since a player link belongs to
- * one group and lives for a day. Its preview points at Paddle Stack itself.
+ * one group and lives for a day. Its preview points at PaddleLine itself.
  */
 export const liveStackMeta: PageMeta & { prefix: string } = {
   prefix: '/paddle-stack/live/',
   path: '/paddle-stack/live',
-  title: 'Live open play board | Paddle Stack by Plotline',
+  title: 'Live open play board | PaddleLine by Plotline',
   description: 'Follow this open play session live: the courts, who’s up next and the standings, on your own phone.',
   url: 'https://plotline.fit/paddle-stack',
   image: 'https://plotline.fit/og-paddle-stack.jpg',

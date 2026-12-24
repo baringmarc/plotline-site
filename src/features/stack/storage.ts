@@ -1,5 +1,5 @@
 /**
- * Keeps the organizer's Paddle Stack in this browser's localStorage, so a refresh or a closed tab resumes it.
+ * Keeps the organizer's stack in this browser's localStorage, so a refresh or a closed tab resumes it.
  * Storage can be missing or throw (private mode, blocked site data): nothing here throws, and a failed save
  * returns false so the page can say so.
  */

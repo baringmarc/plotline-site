@@ -9,7 +9,7 @@ export function Reviews() {
   const reviews = useApprovedReviews()
   if (!reviews.data?.length) return null
   return (
-    <div className="hp-reviews" id="reviews">
+    <div id="reviews">
       <div className="hp-reviews-head">
         <h3>{t.title}</h3>
         <Link to={t.link.href}>{t.link.label}</Link>

@@ -9,7 +9,7 @@ web
 ## Users
 
 - **Primary: venue owners and managers** of pickleball and other court-sports venues in the Philippines (badminton, basketball, tennis too). They currently take bookings by hand over Messenger and group chats ("available pa po?") and decide whether to let Plotline set up an online booking page for their venue. The homepage sells to them first (confirmed 2026-12-11).
-- **Secondary: players** who want to see how booking works or find a venue, and **open-play organizers** who use Paddle Stack. They are routed to their own paths (Paddle Stack page, live venues, demo) without diluting the owner pitch.
+- **Secondary: players** who want to see how booking works or find a venue, and **open-play organizers** who use PaddleLine. They are routed to their own paths (PaddleLine page, live venues, demo) without diluting the owner pitch.
 
 ## Product Purpose
 
@@ -20,7 +20,7 @@ The marketing site for Plotline, a court booking platform. Owners learn what the
 - Free for venues: no subscription, no setup fee, nothing per hour or per court. Plotline earns only a booking fee per confirmed online booking, paid by the player (amount in `src/config/pricing.ts`, from court-booking-system `docs/facts.json`; not final).
 - Players pay the venue directly into its own GCash, Maya or bank (QR or transfer, with a proof the venue approves). Plotline never holds venue money; one monthly invoice for the fees.
 - Assisted setup: Plotline builds the booking page with the owner and trains their staff. No self-serve sign-up and no free trial.
-- Paddle Stack: a free open-play queue for organizers (formats, levels, TV board, live link), no sign-up.
+- PaddleLine: a free open-play queue for organizers (formats, levels, TV board, live link), no sign-up.
 
 ## Operating Context
 

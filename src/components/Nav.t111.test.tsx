@@ -36,7 +36,7 @@ const LINKS = [
   ['For players', '/#players'],
   ['Venues', '/#venues'],
   ['Pricing', '/#pricing'],
-  ['Paddle Stack', '/paddle-stack'],
+  ['PaddleLine', '/paddle-stack'], // T11.10
 ]
 const hrefs = (links: HTMLElement[]) => links.map((a) => [a.textContent?.trim(), a.getAttribute('href')])
 

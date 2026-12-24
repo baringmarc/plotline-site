@@ -4,7 +4,7 @@
 // standings … The organizer also gets Start a new session, and the site's menu and venue pitch return." (The menu and
 // the pitch are in src/routes/siteChrome.t103a.test.tsx.)
 //
-// Plan: the page is headed by the session's title once ended (or "Paddle stack"), with no lead; the recap (region
+// Plan: the page is headed by the session's title once ended (or "PaddleLine"), with no lead; the recap (region
 // `ended.title`) holds `ended.again`; its date is when the last game went on court, or today for a session saved without
 // times. What the recap shows is in Recap.t106b.test.tsx.
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
@@ -123,7 +123,7 @@ describe('the organizer’s page once ended (T10.6b)', () => {
     expect(screen.queryByText(paddleStack.lead)).toBeNull()
   })
 
-  it('a session with no title is headed "Paddle stack", with no lead either', () => {
+  it('a session with no title is headed "PaddleLine", with no lead either', () => {
     openPage(played([undefined, undefined], { title: '' }))
     expect(screen.getByRole('heading', { level: 1, name: paddleStack.title })).toBeInTheDocument()
     expect(recap()).toBeInTheDocument()

@@ -5,8 +5,8 @@ import { describe, expect, it } from 'vitest'
 import { privacy } from './legal'
 
 describe('privacy(): the name a player picks (T10.6a)', () => {
-  it('"Live Paddle Stacks" says the picked name stays on the player’s phone and is never sent', () => {
-    const live = privacy('support@example.test').sections.find((s) => s.title === 'Live Paddle Stacks')
+  it('"Live PaddleLine stacks" says the picked name stays on the player’s phone and is never sent', () => {
+    const live = privacy('support@example.test').sections.find((s) => s.title === 'Live PaddleLine stacks')
     const text = [...(live?.paragraphs ?? []), ...(live?.list ?? [])]
     const picked = text.find((p) => /never sent/i.test(p))
     expect(picked, 'the paragraph about the picked name').toBeDefined()

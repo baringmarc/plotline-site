@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { privacy, terms, type LegalSection } from './legal'
 
-// T6.7: the Privacy notice covers live Paddle Stacks (court-booking-system PLATFORM.md §4 "Live stacks", "Privacy").
+// T6.7: the Privacy notice covers live stacks (court-booking-system PLATFORM.md §4 "Live stacks", "Privacy"), which are
+// PaddleLine's since T11.10.
 const email = 'support@example.test'
 const page = privacy(email)
 
@@ -11,7 +12,7 @@ const liveText = liveSections.map(text).join(' ')
 // Apostrophes in legal.ts are typographic (’); accept either.
 const apos = "['’]"
 
-describe('privacy(): live Paddle Stacks (T6.7)', () => {
+describe('privacy(): live PaddleLine stacks (T6.7)', () => {
   it('has one section about live stacks', () => {
     expect(liveSections).toHaveLength(1)
     const s = liveSections[0]
@@ -27,13 +28,13 @@ describe('privacy(): live Paddle Stacks (T6.7)', () => {
     expect(liveText).toMatch(/up to 3 days after its last change/i)
   })
 
-  it('names Paddle Stack and Go live in that section', () => {
-    expect(liveText).toMatch(/Paddle Stack/)
+  it('names PaddleLine and Go live in that section', () => {
+    expect(liveText).toMatch(/PaddleLine/)
     expect(liveText).toMatch(/Go live/)
   })
 
-  it('widens the intro to cover Paddle Stack’s Go live', () => {
-    expect(page.intro).toMatch(/Paddle Stack/)
+  it('widens the intro to cover PaddleLine’s Go live', () => {
+    expect(page.intro).toMatch(/PaddleLine/)
     expect(page.intro).toMatch(/Go live/)
   })
 

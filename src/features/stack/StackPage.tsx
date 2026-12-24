@@ -30,7 +30,7 @@ const playedOn = (s: Session) => new Date(Math.max(0, ...s.games.map((g) => g.st
 /** How often the minutes on court are worked out again. */
 const CLOCK_MS = 15_000
 
-/** `/paddle-stack`: a free open-play queue on one device (SPEC §4 "Paddle Stack rules"). */
+/** `/paddle-stack`: a free open-play queue on one device (SPEC §4 "PaddleLine rules"). */
 export function StackPage() {
   const [state, setState] = useState<StackState | null>(() => loadStack())
   /** Earlier sessions the board can go back to (T10.2): in memory only, latest last. */
@@ -84,7 +84,7 @@ export function StackPage() {
   useEffect(() => {
     current.current = state
   }, [state])
-  // Paddle Stack's display face (T8.2), loaded only here so the landing page's first load doesn't grow.
+  // PaddleLine's display face (T8.2), loaded only here so the landing page's first load doesn't grow.
   useEffect(() => {
     loadStackFonts()
   }, [])

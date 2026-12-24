@@ -1,4 +1,4 @@
-/** Paddle Stack session types. Rules: SPEC §4 "Paddle Stack rules". */
+/** PaddleLine session types. Rules: SPEC §4 "PaddleLine rules". */
 
 export type Format = 'fair' | 'winners-split' | 'americano' | 'round-robin' | 'mexicano' | 'skill-groups' | 'winners-losers'
 

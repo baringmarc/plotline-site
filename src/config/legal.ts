@@ -89,14 +89,14 @@ export const terms = (supportEmail: string): LegalPage => ({
 export const privacy = (supportEmail: string): LegalPage => ({
   title: 'Privacy notice',
   updated: 'December 2026',
-  intro: `This notice covers this website (plotline.fit), its two forms (the contact form and the review form) and Paddle Stack’s Go live, which shares a stack with players. It follows the Philippine Data Privacy Act of 2012. The personal information controller is ${provider}. Questions or requests: ${supportEmail}.`,
+  intro: `This notice covers this website (plotline.fit), its two forms (the contact form and the review form) and PaddleLine’s Go live, which shares a stack with players. It follows the Philippine Data Privacy Act of 2012. The personal information controller is ${provider}. Questions or requests: ${supportEmail}.`,
   sections: [
     {
       title: 'What we collect',
       list: [
         'Contact form: your first and last name, email, mobile number, venue name, city or town, number of courts and, if you add it, your Facebook page. We also keep the time you agreed to be contacted.',
         'Review form: your name, your venue if you add it, your review, whether you are a player or an owner, your star rating, and the time you agreed to have it shown.',
-        'Both forms use Cloudflare Turnstile to check that a person is sending them. Cloudflare processes technical details of your browser and connection for that check.',
+        'The contact form uses Cloudflare Turnstile to check that a person is sending it. Cloudflare processes technical details of your browser and connection for that check.',
       ],
     },
     {
@@ -124,12 +124,12 @@ export const privacy = (supportEmail: string): LegalPage => ({
       ],
     },
     {
-      title: 'Live Paddle Stacks',
+      title: 'Live PaddleLine stacks',
       paragraphs: [
-        'Paddle Stack keeps a stack on the organizer’s device. Nothing is sent to us unless the organizer taps Go live, or a venue opens a stack from its Plotline admin.',
+        'PaddleLine keeps a stack on the organizer’s device. Nothing is sent to us unless the organizer taps Go live, or a venue opens a stack from its Plotline admin.',
         'A live stack holds its title, the courts, the player names the organizer typed in, the games and their scores, and when each game on court started. It holds no levels, emails or phone numbers. Anyone with the stack’s link or QR code can see it.',
         'A player who picks their name on a live link keeps that choice on their own phone, for that link only. It is never sent to us.',
-        'Player names in a live stack are stored on Plotline’s servers in Singapore (Supabase) until up to 3 days after its last change, then deleted. Ending the session doesn’t delete it sooner. Go live uses Cloudflare Turnstile, like the forms.',
+        'Player names in a live stack are stored on Plotline’s servers in Singapore (Supabase) until up to 3 days after its last change, then deleted. Ending the session doesn’t delete it sooner. Go live uses Cloudflare Turnstile, like the contact form.',
       ],
     },
     {

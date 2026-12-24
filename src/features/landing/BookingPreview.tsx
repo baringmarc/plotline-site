@@ -168,7 +168,7 @@ export function BookingPreview() {
                     <Icon d={ICONS.copy} />
                   </i>
                 </div>
-                <b className="hp-pay-choose">{t.pay.choose}</b>
+                <b>{t.pay.choose}</b>
                 <ul>
                   {t.pay.accounts.map((a, i) => (
                     <li key={a}>

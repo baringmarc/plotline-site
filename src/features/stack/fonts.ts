@@ -1,5 +1,5 @@
 /**
- * Paddle Stack's own display face (T8.2, the user's pick 2026-11-18): Bricolage Grotesque for names, scores and
+ * PaddleLine's own display face (T8.2, the user's pick 2026-11-18): Bricolage Grotesque for names, scores and
  * headings, DM Sans kept for body text. BRAND.md is unchanged: the rest of the site keeps Fraunces and DM Sans, so
  * the stylesheet is added only when the lazy `/paddle-stack` page mounts, never by `index.html`.
  */

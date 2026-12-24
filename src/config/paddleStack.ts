@@ -1,8 +1,8 @@
 import type { Format } from "../features/stack/types";
 
-// Paddle Stack copy, re-exported by ./site (CLAUDE.md: visitor-facing copy lives in src/config/site.ts and its modules).
+// PaddleLine copy (Paddle Stack until T11.10; code names, storage keys and the address keep that name), re-exported by ./site (CLAUDE.md: visitor-facing copy lives in src/config/site.ts and its modules).
 /**
- * Paddle Stack (`/paddle-stack`, Milestone 5): a free open-play queue for organizers. It runs on one
+ * PaddleLine (`/paddle-stack`, Milestone 5): a free open-play queue for organizers. It runs on one
  * device and is a site tool, not a feature of the booking product (SPEC §3.1 "Feature claims").
  */
 const ordinal = (n: number) => {
@@ -11,7 +11,7 @@ const ordinal = (n: number) => {
 };
 
 export const paddleStack = {
-  title: "Paddle stack",
+  title: "PaddleLine",
   lead: "A free open-play queue. Paste your players, pick a format, and the courts rotate on their own. No sign-up, nothing to install.",
   start: {
     titleLabel: "Game title (optional)",
@@ -348,7 +348,7 @@ export const paddleStack = {
     lastGame: (high: number, low: number) => `Last game ${high}–${low}`,
     /** Beside a side that won its last games together (from 2; T8.6). Also on the board's court cards. */
     streak: (n: number) => `${n} wins in a row`,
-    footer: "Paddle Stack · free at plotline.fit/paddle-stack",
+    footer: "PaddleLine by Plotline · free at plotline.fit/paddle-stack",
     /** The join QR in the bottom band while the stack is live (T6.6). */
     join: {
       title: "Follow on your phone",
@@ -461,9 +461,9 @@ export const paddleStack = {
       },
       reset: "Reset layout",
     },
-    groupFileName: "paddle-stack-standings.png",
+    groupFileName: "paddleline-standings.png",
     /** Each image's file name when the standings take more than one (T9.1). */
-    groupPageFileName: (n: number) => `paddle-stack-standings-${n}.png`,
+    groupPageFileName: (n: number) => `paddleline-standings-${n}.png`,
     /** A file name safe on every phone: lowercase letters, digits and dashes. */
     playerFileName: (name: string) => {
       const slug = name
@@ -472,7 +472,7 @@ export const paddleStack = {
         .toLowerCase()
         .replace(/[^a-z0-9]+/g, "-")
         .replace(/^-+|-+$/g, "");
-      return `paddle-stack-${slug || "player"}.png`;
+      return `paddleline-${slug || "player"}.png`;
     },
   },
   handoff: {
@@ -543,8 +543,8 @@ export const paddleStack = {
     lastUpdated: "Last updated",
     statusLabel: "Live status",
     bookCourt: "Book a court",
-    ownStack: "Run your own open play with Paddle Stack, free.",
-    ownStackLink: "Open Paddle Stack",
+    ownStack: "Run your own open play with PaddleLine, free.",
+    ownStackLink: "Open PaddleLine",
     /** Where the player holding the phone stands (T10.6a). */
     me: {
       label: "Your place",
@@ -602,7 +602,7 @@ export const paddleStack = {
   },
   /** Under the tool (T5.6): how to run open play with it. Format titles match `formats[].label`. */
   guide: {
-    title: "How to run open play with Paddle Stack",
+    title: "How to run open play with PaddleLine",
     sections: [
       {
         title: "Paste your list",

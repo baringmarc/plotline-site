@@ -166,7 +166,7 @@ test('nothing but fonts is fetched while making and sharing a card, uploaded pho
   await previewReady(page)
   const download = page.waitForEvent('download')
   await page.getByRole('button', { name: 'Share', exact: true }).click()
-  expect((await download).suggestedFilename()).toMatch(/^paddle-stack-.+\.png$/)
+  expect((await download).suggestedFilename()).toMatch(/^paddleline-.+\.png$/)
 
   await page.getByRole('button', { name: 'Close', exact: true }).click()
   await page.getByRole('button', { name: 'Share standings' }).click()

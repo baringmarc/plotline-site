@@ -4,7 +4,7 @@ import { createContext, useContext, useLayoutEffect } from 'react'
 export const SiteChromeContext = createContext<(hidden: boolean) => void>(() => {})
 
 /**
- * Hides the site's nav and footer while `hide` is true and this component is mounted (T10.3a: a running Paddle Stack
+ * Hides the site's nav and footer while `hide` is true and this component is mounted (T10.3a: a running PaddleLine
  * has its own header). Before paint, so a resumed session never shows them for a frame.
  */
 export function useHideSiteChrome(hide: boolean): void {

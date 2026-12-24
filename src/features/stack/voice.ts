@@ -1,5 +1,5 @@
 /**
- * Call-outs and the screen wake lock for Paddle Stack. Browser APIs may be missing (no speech, no Web Audio, no
+ * Call-outs and the screen wake lock for PaddleLine. Browser APIs may be missing (no speech, no Web Audio, no
  * Wake Lock): nothing here throws, and missing features are skipped quietly.
  */
 import { paddleStack } from '../../config/paddleStack'
