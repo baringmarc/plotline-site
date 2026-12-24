@@ -9,7 +9,7 @@ import { themes } from './matrix.ts'
 const LONG = ['Sentrong Pampalakasan at Pickleball ng Barangay San Antonio de Padua, Cagayan', 'W'.repeat(80), 'PRJ Pickle Court']
 
 /** The sections Milestone 11 has rebuilt so far. */
-const REDESIGNED = '.hp-hero, #start, #final'
+const REDESIGNED = '.hp-hero, #start, #players, #final'
 
 /** Answers the venue feed with these names (after `stubNetwork`, so it wins). */
 async function feed(page: Page, names: string[]): Promise<void> {

@@ -5,12 +5,9 @@ import { render, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import css from '../../styles/global.css?raw'
-import * as illustrations from './Illustrations'
 import * as sectionsModule from './sections'
 import { adminTour, adminTourHead } from '../../config/site'
 import { AdminTour } from './sections'
-
-
 
 function expectSelected(container: HTMLElement, tabs: HTMLElement[], index: number) {
   tabs.forEach((tab, i) => {
@@ -23,11 +20,9 @@ function expectSelected(container: HTMLElement, tabs: HTMLElement[], index: numb
 }
 
 describe('AdminTour section (T4.1)', () => {
-  it('replaces Features: no Features export, no TodayGrid drawing; FeatureIcon and VenueFrame stay', () => {
+  // Its drawings went too: Illustrations.tsx is gone since T11.4 (BookingPreview.test.tsx).
+  it('replaces Features: no Features export', () => {
     expect(sectionsModule).not.toHaveProperty('Features')
-    expect(illustrations).not.toHaveProperty('TodayGrid')
-    expect(illustrations).toHaveProperty('FeatureIcon')
-    expect(illustrations).toHaveProperty('VenueFrame')
   })
 
   it('is one <section class="white" id="features"> with the head: label, h2 title and lead', () => {

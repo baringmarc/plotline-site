@@ -26,10 +26,9 @@ The live demo it links to is the product's demo venue: `https://claudex-courts.p
 | Header | `Nav`, `HomeBar` (`src/components/`) | Over the photo on `/`, sticky elsewhere; the phone's bottom bar |
 | Hero | `Hero` (`features/landing/Hero.tsx`) | The form in a card (`#contact`), court photo (`public/home/hero.webp`, `hero-phone.webp`), CTA, find a court, venue names from the live feed |
 | Four steps on a court | `HowItWorks` | How a venue gets online, drawn on a court that fills in with the name typed in the form |
+| This is your venue | `BookingPreview` | The booking page and the payment screen, drawn in the name, city and number of courts typed in the form (`previewData.ts`), three facts, the demo venue |
 | The short version | `ShortVersion` | A two-column card: the cost in one line and a link to Pricing, beside what you get as ticked chips |
-| The player's side | `PlayerSide` | 4 drawn dark phone screens (`PlayerScreens.tsx`, the pay screen with a GCash QR), open play card |
 | Your side | `AdminTour` | Tabbed tour of the seven admin pages with real screenshots (`public/admin-tour/`, made in court-booking-system), callouts of shipped features only; under them `AdminDemo`, the silent demo video (click to play, self-hosted) |
-| Your venue, your way | `Highlights` | Four headline items (your look, own `<slug>.plotline.fit` address, payment accounts, every sport) and three "players also get" chips, beside a drawn booking-page frame (`Illustrations.tsx`) |
 | What it costs | `Costs` | One Pricing section: two tiles, never billed, worked example as a stacked bar, "Where the money goes" timeline, flat vs percentage table (`features/landing/pricing.ts`), CTA |
 | At a glance | `AtAGlance` | Right after Pricing: four key figures, then the offer as a fact sheet in three groups |
 | Venues | `VenuesSection` | Reads `public_venues` (`features/venues/`); swipeable slider (`components/Slider.tsx`), two rows when 4+ venues; the demo card when the feed is empty. |
@@ -84,6 +83,6 @@ Cloudflare Workers with static assets, on `plotline.fit` and `www.plotline.fit` 
 
 ## Before launch
 
-- Deploy (above), then check the Messenger preview of `og.jpg`, send a test review and approve it in the console, and replace the drawn player-side screens once staging shows the ₱10 fee.
+- Deploy (above), then check the Messenger preview of `og.jpg`, and send a test review and approve it in the console.
 - `bookCallUrl` stays empty (`src/config/site.ts`). The venue list is live: a venue appears once a platform admin approves it in the console (court-booking-system).
 - Match features and pricing to what ships.

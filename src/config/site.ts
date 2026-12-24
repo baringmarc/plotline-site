@@ -139,88 +139,6 @@ export const venuesLive = {
   demo: "Or try our demo venue, Claudex Courts",
 };
 
-/** The drawn phone screens, in the app's dark theme. */
-export type ScreenMock = "pick" | "pay" | "confirmed" | "link";
-
-/** The player's booking flow, step by step. All four screens are drawn. */
-export const playerSide = {
-  label: "The player’s side",
-  title: "Send a booking in a minute, with no app to install",
-  lead: "From your link to their booking.",
-  stepLabel: (n: number, total: number) => `Step ${n} of ${total}`,
-  steps: [
-    {
-      title: "Pick a free slot",
-      body: "Every court and hour, with your peak and off-peak prices. Tap an hour, tap more to make it longer.",
-      mock: "pick",
-      alt: "The booking grid on a phone: three pickleball courts by the hour, open and booked slots, Pickleball 2 picked for 5 PM to 7 PM, the total and a Continue button.",
-    },
-    {
-      title: "Pay you directly",
-      body: `Court price plus the ${fee} fee, into your GCash, Maya or bank, by QR code or transfer.`,
-      mock: "pay",
-      alt: "The payment screen: court price plus the booking fee, a choice of GCash, Maya, bank or QR code, the venue’s GCash QR code, and an upload button.",
-    },
-    {
-      title: "You confirm it",
-      body: "A payment proof waits for your OK. You approve it, and the booking is confirmed.",
-      mock: "confirmed",
-      alt: "The confirmed booking with its reference and total.",
-    },
-    {
-      title: "Their booking, one link",
-      body: "A private link to their booking. If they sign in, it’s in My bookings too.",
-      mock: "link",
-      alt: "A private link to the booking, with a Copy link button.",
-    },
-  ] as { title: string; body: string; mock: ScreenMock; alt: string }[],
-  /** The sample booking the drawn screens show; it continues the one picked in step 1. */
-  sample: {
-    court: "Pickleball 2",
-    when: "Wed, Oct 28 · 5 PM–7 PM",
-    day: "Wed, Oct 28",
-    hoursLabel: "5 to 7 PM",
-    hours: 2,
-    courtPrice: 1000,
-    reference: "CB-7K2QDM",
-    link: "claudex-courts.plotline.fit/booking/…",
-  },
-  mocks: {
-    findTitle: "Claudex Courts",
-    findSub: "Booking by Plotline",
-    days: ["Thu", "Fri", "Sat"],
-    findCourts: ["Pickleball 1", "Pickleball 2", "Pickleball 3"],
-    findHours: ["4 PM", "5 PM", "6 PM", "7 PM", "8 PM"],
-    open: "Open",
-    booked: "Booked",
-    picked: "Yours",
-    hoursPicked: "2 hours",
-    continue: "Continue",
-    payTitle: "Pay the venue",
-    paySub: "Pickleball 2 · 5 to 7 PM",
-    qrTitle: "Pay with GCash",
-    qrNote: "Scan to pay the venue",
-    court: (hours: number) => `Court, ${hours} hours`,
-    fee: "Booking fee",
-    total: "Total",
-    methods: ["GCash", "Maya", "Bank", "QR code"],
-    payButton: "Upload payment proof",
-    confirmed: "Confirmed",
-    reference: "Reference",
-    confirmedTitle: "Booking",
-    linkTitle: "Save this link",
-    linkBody: "It opens this booking without an account.",
-    copy: "Copy link",
-  },
-};
-
-/** A one-line strip under the player's steps. Open play is a marked session on the grid; players don't sign up in the app. */
-export const openPlay = {
-  title: "Open play, on the same grid",
-  text: "Post a session on any courts and hours. Nobody can book over it, and it is never billed.",
-  chips: ["Your title and details", "Up to 3 links"],
-};
-
 /** One screenshot of the app's admin, made in court-booking-system (T21.1) and copied to public/admin-tour/. */
 export type AdminShot = {
   src: string;
@@ -403,43 +321,6 @@ export const adminDemo = {
   },
   fallback: "Your browser can’t play this video.",
 };
-
-/** Platform features that make a venue's page its own. No colour presets yet: they are being redone (SPEC §3.1). */
-export const highlightsHead = {
-  label: "Your venue, your way",
-  title: "A booking page that looks like yours",
-  lead: "Your name and your payment details, on a page players open without an app or an account.",
-};
-
-export const highlights = [
-  {
-    icon: "🎨",
-    title: "Your look",
-    body: "Banner, court photos, amenities, house rules, social links and a Google Maps pin.",
-  },
-  {
-    icon: "🌐",
-    title: "Your own address",
-    body: "yourvenue.plotline.fit, ready for your Facebook page and group chats.",
-  },
-  {
-    icon: "📲",
-    title: "Your payment accounts",
-    body: "Up to 10 GCash, Maya or bank accounts, each with its own QR code.",
-  },
-  {
-    icon: "🏸",
-    title: "Every sport on one page",
-    body: "Badminton, pickleball, basketball and tennis, grouped by sport in your order.",
-  },
-];
-
-export const highlightsAlsoLabel = "Players also get";
-export const highlightsAlso = [
-  "Guest booking, no account",
-  "Booking emails in your venue’s name",
-  "My bookings when they sign in",
-];
 
 export const costs = {
   label: "What it costs",
@@ -753,4 +634,93 @@ export const closing = {
   bodyNamed:
     "Step 1 is already started. Finish it here and we’ll get in touch to build the real page.",
   message: "Message us on Messenger",
+};
+
+/** "This is your venue": the booking page and the payment screen as court-booking-system draws them, with sample hours. */
+export const bookingPreview = {
+  title: (name: string) => `This is ${name || "your venue"} on Plotline`,
+  lead: "Your photos, your courts and every free hour on one page. Players open it from Messenger or Facebook, pick a time and pay you.",
+  /** What the drawing shows, for screen readers. */
+  alt: (name: string, courts: number, court: number, total: string) =>
+    `A drawing of a booking page for ${name}: court photos, the city, opening hours and amenities, then the free hours by day and by hour, for ${courts} ${courts === 1 ? "court" : "courts"}. Pickleball ${court} is picked from 6 to 8 PM for ${total}, which includes a ${fee} booking fee. Beside it, the payment screen on a phone: ${total} due, a timer, and a choice of GCash with a QR code, Maya or bank transfer.`,
+  gridLabel: "Free hours by court, a sample",
+  sample: { name: "Your venue", city: "Your city or town", rate: 400, hours: 2 },
+  photos: [
+    { src: "/home/hero-phone.webp", width: 800, height: 1200 },
+    { src: "/demo/court-2.webp", width: 480, height: 671 },
+    { src: "/demo/court-1.webp", width: 480, height: 822 },
+    { src: "/demo/court-3.webp", width: 480, height: 742 },
+  ],
+  page: {
+    book: "Book",
+    logIn: "Log in",
+    openNow: "Open now until 8 PM",
+    amenities: [
+      { icon: "parking", label: "Parking" },
+      { icon: "lights", label: "Night lights" },
+      { icon: "shower", label: "Showers" },
+      { icon: "wifi", label: "Wi-Fi" },
+    ] as { icon: "parking" | "lights" | "shower" | "wifi"; label: string }[],
+    bookCourt: "Book a court",
+    sports: (courts: number) => [
+      {
+        name: "Pickleball",
+        detail: `${courts} ${courts === 1 ? "court" : "courts"}, from ${peso(400)}`,
+        next: "Next free today: 4 PM",
+      },
+      { name: "Badminton", detail: `2 courts, from ${peso(350)}`, next: "Next free today: 5 PM" },
+    ],
+    days: [
+      { day: "TUE", date: 12 },
+      { day: "WED", date: 13 },
+      { day: "THU", date: 14 },
+      { day: "FRI", date: 15 },
+      { day: "SAT", date: 16 },
+      { day: "SUN", date: 17 },
+      { day: "MON", date: 18 },
+      { day: "TUE", date: 19 },
+    ],
+    slots: (n: number) => `${n} ${n === 1 ? "slot" : "slots"}`,
+    full: "Full",
+    court: (n: number) => `Pickleball ${n}`,
+    hours: [
+      { from: "4 PM", to: "– 5 PM" },
+      { from: "5 PM", to: "– 6 PM" },
+      { from: "6 PM", to: "– 7 PM" },
+      { from: "7 PM", to: "– 8 PM" },
+    ],
+    booked: "Booked",
+    pickedDay: "Tue, Jan 12",
+    pickedHours: "2 hours",
+    pickedTime: "6 PM–8 PM",
+    continue: "Continue",
+  },
+  includesFee: `includes ${fee} booking fee`,
+  pay: {
+    title: "Your booking",
+    states: ["Reserved", "Payment sent", "Confirmed"],
+    held: "Your courts are held",
+    within: "Pay within",
+    timer: "59:49",
+    due: "Amount due",
+    choose: "Choose how you’ll pay",
+    accounts: ["GCash", "Maya", "Bank transfer"],
+    qrNote: "Press and hold the QR to save it to Photos",
+    submit: "Submit proof of payment",
+  },
+  facts: [
+    {
+      title: "No app, no account needed",
+      body: "They book as a guest or sign in, and keep a link to their booking.",
+    },
+    {
+      title: "The money goes to you",
+      body: "Into your own GCash, Maya or bank. Plotline never holds it.",
+    },
+    {
+      title: "Held, then released",
+      body: "If nobody pays in time, the slot goes back on sale by itself.",
+    },
+  ],
+  demo: "Book at our demo venue",
 };

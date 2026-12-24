@@ -3,11 +3,10 @@ import {
   AtAGlance,
   Costs,
   Faq,
-  Highlights,
-  PlayerSide,
   ShortVersion,
 } from '../features/landing/sections'
 import { HomeBar } from '../components/HomeBar'
+import { BookingPreview } from '../features/landing/BookingPreview'
 import { ClosingBand } from '../features/landing/ClosingBand'
 import { Hero } from '../features/landing/Hero'
 import { HowItWorks } from '../features/landing/HowItWorks'
@@ -21,10 +20,9 @@ export function LandingPage() {
     <VenueDraftProvider>
       <Hero />
       <HowItWorks />
+      <BookingPreview />
       <ShortVersion />
-      <PlayerSide />
       <AdminTour />
-      <Highlights />
       <Costs />
       <AtAGlance />
       <VenuesSection />

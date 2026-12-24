@@ -11,14 +11,10 @@ import {
   faqGroups,
   faqHead,
   hero,
-  highlights,
-  highlightsAlso,
   messageLink,
   moneyFlow,
   navLinks,
-  openPlay,
   peso,
-  playerSide,
   pricing,
   provider,
   shortVersion,
@@ -30,10 +26,9 @@ import {
   Costs,
   Faq,
   AdminTour,
-  Highlights,
-  PlayerSide,
   ShortVersion,
 } from './sections'
+import { BookingPreview } from './BookingPreview'
 import { ClosingBand } from './ClosingBand'
 import { Hero } from './Hero'
 import { HowItWorks } from './HowItWorks'
@@ -101,14 +96,25 @@ function HowItWorksUntouched() {
   )
 }
 
+/**
+ * The drawn booking page with nothing typed yet (T11.4, in place of `PlayerSide` and `Highlights`; its own tests:
+ * BookingPreview.test.tsx).
+ */
+function BookingPreviewUntouched() {
+  return (
+    <VenueDraftProvider>
+      <BookingPreview />
+    </VenueDraftProvider>
+  )
+}
+
 /** Every section that needs no data (Venues and the reviews have their own states), and the hero with an empty feed. */
 const STATIC_SECTIONS = [
   ['Hero', HeroNoVenues],
   ['HowItWorks', HowItWorksUntouched],
+  ['BookingPreview', BookingPreviewUntouched],
   ['ShortVersion', ShortVersion],
-  ['PlayerSide', PlayerSide],
   ['AdminTour', AdminTour],
-  ['Highlights', Highlights],
   ['Costs', Costs],
   ['AtAGlance', AtAGlance],
   ['Faq', Faq],
@@ -116,8 +122,8 @@ const STATIC_SECTIONS = [
 ] as const
 
 /**
- * Every peso amount in the section's copy, e.g. ["₱0", "₱10"]. Decorative parts (the phone mockup's
- * sample court rates) are aria-hidden and left out: they're court prices, not ours.
+ * Every peso amount in the section's copy, e.g. ["₱0", "₱10"]. Decorative parts (the drawn
+ * booking page's sample court rates) are aria-hidden and left out: they're court prices, not ours.
  */
 function amounts(container: HTMLElement): string[] {
   const copy = container.cloneNode(true) as HTMLElement
@@ -145,6 +151,10 @@ describe('the hero moved out of sections.tsx (T11.1)', () => {
 
   it('nor Steps: HowItWorks.tsx replaces it (T11.3)', () => {
     expect(sectionsModule).not.toHaveProperty('Steps')
+  })
+
+  it('nor PlayerSide and Highlights: BookingPreview.tsx replaces them (T11.4)', () => {
+    for (const name of ['PlayerSide', 'Highlights']) expect(sectionsModule, name).not.toHaveProperty(name)
   })
 })
 
@@ -321,90 +331,6 @@ describe('Pricing section (T2.2)', () => {
     expect(links).toHaveLength(1)
     expect(links[0]).toHaveAttribute('href', contactAnchor)
     expect(links[0].textContent).toContain(costs.cta)
-  })
-})
-
-describe('PlayerSide (T2.4)', () => {
-  it('shows four numbered steps with their captions (find and pick merged, 2026-11-02)', () => {
-    const { getByRole, getByText, queryByText } = render(<PlayerSide />)
-    const steps = within(getByRole('list', { name: playerSide.label })).getAllByRole('listitem')
-    expect(playerSide.steps).toHaveLength(4)
-    expect(steps).toHaveLength(4)
-    expect(playerSide.steps[0].title).toBe('Pick a free slot')
-    playerSide.steps.forEach((s, i) => {
-      expect(within(steps[i]).getByText(playerSide.stepLabel(i + 1, 4))).toBeInTheDocument()
-      expect(within(steps[i]).getByRole('heading', { name: s.title })).toBeInTheDocument()
-      expect(within(steps[i]).getByText(s.body)).toBeInTheDocument()
-    })
-    expect(getByText('Step 4 of 4')).toBeInTheDocument()
-    expect(queryByText(/Step \d of 5/)).toBeNull()
-  })
-
-  it('draws all four screens (pick, pay, confirmed, link) and uses no screenshots; the only image is the pay screen’s QR', () => {
-    expect(playerSide.steps.map((s) => s.mock)).toEqual(['pick', 'pay', 'confirmed', 'link'])
-    for (const s of playerSide.steps) expect(s).not.toHaveProperty('image')
-    const { container, getByRole } = render(<PlayerSide />)
-    expect(container.innerHTML).not.toMatch(/\/screens\//)
-    const imgs = [...container.querySelectorAll('img')]
-    expect(imgs).toHaveLength(1)
-    expect(imgs[0]).toHaveAttribute('src', '/demo/qr.svg')
-    expect(imgs[0]).toHaveAttribute('alt', '')
-    const steps = within(getByRole('list', { name: playerSide.label })).getAllByRole('listitem')
-    expect(steps[1]).toContainElement(imgs[0])
-  })
-
-  it('shows each drawn screen in the app’s dark theme, hidden from screen readers, one per step', () => {
-    const { getByRole } = render(<PlayerSide />)
-    const steps = within(getByRole('list', { name: playerSide.label })).getAllByRole('listitem')
-    for (const step of steps) expect(step.querySelector('.mock')).toBeNull()
-    for (const step of steps) {
-      const screens = step.querySelectorAll('.frame .scr')
-      expect(screens).toHaveLength(1)
-      expect(screens[0].closest('[aria-hidden="true"]')).not.toBeNull()
-      expect(screens[0].textContent?.trim()).not.toBe('')
-    }
-  })
-
-  it('keeps a text alternative for each of the four drawn screens, in its step', () => {
-    const { getByRole } = render(<PlayerSide />)
-    const steps = within(getByRole('list', { name: playerSide.label })).getAllByRole('listitem')
-    playerSide.steps.forEach((s, i) => {
-      expect(s.alt.trim()).not.toBe('')
-      expect(within(steps[i]).getByText(s.alt)).toBeInTheDocument()
-    })
-  })
-
-  it('sits on the normal page background, not a dark or tinted band', () => {
-    const { container } = render(<PlayerSide />)
-    const section = container.querySelector('section#players') as HTMLElement
-    expect(section).not.toBeNull()
-    expect(section.classList.contains('dark')).toBe(false)
-    expect(section.classList.contains('white')).toBe(false)
-  })
-
-  it('draws the payment with the court price plus the fee', () => {
-    const { container } = render(<PlayerSide />)
-    const total = peso(playerSide.sample.courtPrice + pricing.bookingFee)
-    const pay = [...container.querySelectorAll('.scr')].find((m) => m.textContent?.includes(playerSide.mocks.payTitle))
-    expect(pay).toBeDefined()
-    expect(pay?.textContent).toContain(total)
-  })
-
-  it('shows open play as one card: its title, a short text and its chips (artifact design)', () => {
-    const { title, text, chips } = openPlay
-    expect(openPlay).not.toHaveProperty('points')
-    expect(title).toMatch(/open play/i)
-    expect(words(text)).toBeLessThanOrEqual(18)
-    expect(chips.length).toBeGreaterThan(0)
-    const { container } = render(<PlayerSide />)
-    const cards = container.querySelectorAll('.openplay-strip')
-    expect(cards).toHaveLength(1)
-    const card = cards[0] as HTMLElement
-    expect(within(card).getByText(title)).toBeInTheDocument()
-    expect(within(card).getByText(text)).toBeInTheDocument()
-    const chipEls = [...card.querySelectorAll('.chips > span')].map((c) => c.textContent)
-    expect(chipEls).toEqual(chips)
-    expect(container.querySelectorAll('.chips')).toHaveLength(1)
   })
 })
 
@@ -636,9 +562,14 @@ function words(text: string | null | undefined): number {
   return (text ?? '').trim().split(/\s+/).filter(Boolean).length
 }
 
-/** The section's body copy: the words of all its `<p>` elements (T2.1 acceptance, 2026-11-02). */
+/**
+ * The section's body copy: the words of all its `<p>` elements (T2.1 acceptance, 2026-11-02), a drawing's own words and
+ * its text for screen readers aside (T11.4).
+ */
 function bodyWords(container: HTMLElement): number {
-  return [...container.querySelectorAll('p')].reduce((n, p) => n + words(p.textContent), 0)
+  return [...container.querySelectorAll('p')]
+    .filter((p) => !p.closest('[aria-hidden="true"], .sr-only'))
+    .reduce((n, p) => n + words(p.textContent), 0)
 }
 
 const MAX_BODY_WORDS = 90
@@ -713,19 +644,6 @@ describe('ShortVersion (T2.1)', () => {
   })
 })
 
-describe('Highlights (T2.1)', () => {
-  it('shows exactly 4 headline cards and 3 "also" chips', () => {
-    expect(highlights).toHaveLength(4)
-    expect(highlightsAlso).toHaveLength(3)
-    const { getByRole, getByText } = render(<Highlights />)
-    for (const h of highlights) {
-      expect(getByRole('heading', { name: h.title })).toBeInTheDocument()
-      expect(getByText(h.body)).toBeInTheDocument()
-    }
-    for (const chip of highlightsAlso) expect(getByText(chip)).toBeInTheDocument()
-  })
-})
-
 describe('Faq groups (T2.1)', () => {
   it('has three groups, Players, Money and Your setup, of 5, 3 and 5 questions (13 unique)', () => {
     expect(faqGroups.map((g) => g.id)).toEqual(['players', 'money', 'setup'])
@@ -771,7 +689,12 @@ describe('Faq groups (T2.1)', () => {
   })
 })
 
-/** Every shipped feature claim (SPEC §3.1 "Feature claims", rows 4 and 4b): T2.1 may move them, never drop them. */
+/**
+ * Every shipped feature the page names (SPEC §3.1 "Feature claims"). A task may move one, and only drop it with the
+ * section SPEC takes away: "Your venue, your way" went with T11.4 (§6, 2026-12-24), and with it the banner, the social
+ * links and the booking emails, which the approved mock doesn't name. "Up to 10 payment accounts" comes back in the
+ * admin tour's Settings (T11.6, from the mock).
+ */
 const FEATURE_CLAIMS: [string, RegExp][] = [
   ['peak and off-peak rates', /peak and off-peak/i],
   ['hours and blackouts', /blackout/i],
@@ -781,18 +704,14 @@ const FEATURE_CLAIMS: [string, RegExp][] = [
   ['payment proofs', /payment proofs?/i],
   ['move a booking', /move a (confirmed )?booking/i],
   ['the today view', /today/i],
-  ['a banner', /banner/i],
   ['court photos', /photos/i],
-  ['amenities', /amenities/i],
-  ['social links', /social/i],
+  ['amenities, drawn on the booking page', /Parking/],
   ['a Google Maps pin', /maps/i],
   ['house rules', /house rules/i],
-  ['every sport in one venue', /every sport/i],
+  ['every sport in one venue', /any mix of sports/i],
   ['the venue’s own address', /plotline\.fit|own (web )?address/i],
   ['payment accounts with QR codes', /QR/],
-  ['up to 10 payment accounts', /up to 10\b/i],
   ['guest booking', /guest/i],
-  ['player emails', /\bemails?\b/i],
   ['My bookings', /My bookings/],
   ['no limit on courts', /no limit/i],
   ['open play', /open play/i],
@@ -825,11 +744,12 @@ describe('a different booking fee, across the page (T2.1)', () => {
       return { pricing, peso: (n: number) => `${pricing.currency}${n.toLocaleString('en-PH')}` }
     })
     const swapped = await import('./sections')
-    // The hero, the four steps (T11.3), the Venues section (T3.1) with an empty feed and the closing band (T11.2), from
+    // The hero, the four steps (T11.3), the drawn booking page (T11.4), the Venues section (T3.1) with an empty feed and the closing band (T11.2), from
     // the same fresh module registry as the swapped pricing.
     const { Hero: SwappedHero } = await import('./Hero')
     const { ClosingBand: SwappedClosing } = await import('./ClosingBand')
     const { HowItWorks: SwappedSteps } = await import('./HowItWorks')
+    const { BookingPreview: SwappedPreview } = await import('./BookingPreview')
     const { VenueDraftProvider: SwappedDraft } = await import('./VenueDraftProvider')
     const { MemoryRouter: SwappedRouter } = await import('react-router-dom')
     const { VenuesSection: SwappedVenues } = await import('../venues/VenuesSection')
@@ -843,14 +763,13 @@ describe('a different booking fee, across the page (T2.1)', () => {
             <SwappedDraft>
               <SwappedHero />
               <SwappedSteps />
+              <SwappedPreview />
               <SwappedClosing />
             </SwappedDraft>
           </SwappedRouter>
         </rq.QueryClientProvider>
         <swapped.ShortVersion />
-        <swapped.PlayerSide />
         <swapped.AdminTour />
-        <swapped.Highlights />
         <swapped.Costs />
         <swapped.AtAGlance />
         <rq.QueryClientProvider client={venuesClient}>
@@ -866,7 +785,7 @@ describe('a different booking fee, across the page (T2.1)', () => {
   })
 })
 
-// ---- T2.3 "Your side" and "Your venue" (layout details with the drawings mocked: sections.layout.test.tsx) ----
+// ---- T2.3 The drawings ----------------------------------------------------------------------------
 
 /** True if the element is hidden from assistive tech, or sits in an image with a text alternative. */
 function hiddenOrLabelled(el: Element): boolean {
@@ -875,32 +794,13 @@ function hiddenOrLabelled(el: Element): boolean {
   return Boolean(img && (img.getAttribute('aria-label')?.trim() || img.getAttribute('aria-labelledby')?.trim()))
 }
 
-describe('drawings in Your side and Your venue (T2.3)', () => {
-  it('Highlights draws the venue frame with four numbered pins inside its .venue-split, hidden or labelled', () => {
-    const { container } = render(<Highlights />)
-    const pins = [...container.querySelectorAll('.venue-split .pin')]
-    expect(pins.map((c) => c.textContent?.trim()).sort()).toEqual(['1', '2', '3', '4'])
-    for (const c of pins) expect(hiddenOrLabelled(c)).toBe(true)
-    expect(container.querySelector('.callout')).toBeNull()
-  })
-
+describe('drawings (T2.3)', () => {
   it.each([
     ['AdminTour', AdminTour],
-    ['Highlights', Highlights],
+    ['BookingPreview', BookingPreviewUntouched],
   ])('%s: every inline SVG is aria-hidden or labelled', (_, Section) => {
     const { container } = render(<Section />)
     for (const svg of container.querySelectorAll('svg')) expect(hiddenOrLabelled(svg)).toBe(true)
-  })
-
-  it('Highlights uses only the demo venue’s photos and QR (/demo/), decorative (alt="") and hidden', () => {
-    const { container } = render(<Highlights />)
-    const imgs = [...container.querySelectorAll('img')]
-    expect(imgs.length).toBeGreaterThan(0)
-    for (const img of imgs) {
-      expect(img.getAttribute('src')).toMatch(/^\/demo\//)
-      expect(img).toHaveAttribute('alt', '')
-      expect(hiddenOrLabelled(img)).toBe(true)
-    }
   })
 })
 
@@ -1068,7 +968,7 @@ describe('Faq tabs (T2.5)', () => {
 
 describe('section heads (artifact design)', () => {
   // The redesigned sections (Milestone 11) have a head of their own, from the mock.
-  it.each(STATIC_SECTIONS.filter(([name]) => !['Hero', 'HowItWorks', 'ClosingBand', 'ShortVersion'].includes(name)))(
+  it.each(STATIC_SECTIONS.filter(([name]) => !['Hero', 'HowItWorks', 'BookingPreview', 'ClosingBand', 'ShortVersion'].includes(name)))(
     '%s: its head is a plain left-aligned .shead, with no accent bar and no "left" modifier',
     (_, Section) => {
       const { container } = render(<Section />)

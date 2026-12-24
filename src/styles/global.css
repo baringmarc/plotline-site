@@ -30,11 +30,7 @@
   --on-band: var(--cream);
   --on-band-soft: var(--sand);
   --nav-bg: rgba(245, 239, 230, 0.92);
-  --app-frame: #221a16;
-  --app-screen: #2f2521;
-  --app-cell: #4a3b33;
   --app-dark-panel: #45372f;
-  --app-dark-line: #5a4a40;
   --ok: #4c6b3c;
   --ok-soft: var(--sage-soft);
   --err: #a3361f;
@@ -273,72 +269,10 @@ section.white .vcard.skeleton { height: 90px; border-color: transparent; backgro
 .starpick button { background: none; border: 0; font-size: 30px; cursor: pointer; color: var(--line); padding: 0 2px; }
 .starpick button.on { color: var(--highlight); }
 
-/* chips: short ticked labels in a row (the short version, "also in your admin", open play) */
+/* chips: short ticked labels in a row (the short version) */
 .chips { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; padding: 0; margin: 0; }
 .chips span { display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 999px; background: var(--ok-soft); font-size: 15px; font-weight: 500; }
 .chips span::before { content: '✓'; color: var(--ok); font-weight: 700; flex: none; }
-/* a small label above a row of chips */
-.also h3 { font-family: var(--sans); font-size: 14px; font-weight: 700; color: var(--text-soft); margin: 28px 0 12px; }
-
-/* the player's side: four phone screens with captions. A swipeable row on phones, four columns on wide screens. */
-.walk {
-  list-style: none; margin: 0; padding: 0 0 8px;
-  /* position: relative makes the row the containing block of the absolutely placed .sr-only captions, so its overflow clips them instead of widening the page */
-  position: relative;
-  display: grid; grid-auto-flow: column; grid-auto-columns: 230px; gap: 18px;
-  overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: thin;
-}
-/* min-width: 0 stops the drawn link's one-line URL from widening its column */
-.walk:focus-visible { outline: 3px solid var(--highlight); outline-offset: 2px; }
-.walk > li { scroll-snap-align: start; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
-@media (min-width: 1000px) { .walk { grid-auto-flow: row; grid-template-columns: repeat(4, 1fr); grid-auto-columns: auto; overflow: visible; } }
-.walk h3 { margin: 0; font-size: 19px; line-height: 1.2; }
-.walk p { margin: 0; color: var(--text-soft); font-size: 15px; }
-.frame { background: var(--app-frame); border-radius: 26px; padding: 7px; margin-bottom: 12px; aspect-ratio: 390 / 844; box-shadow: var(--shadow); }
-.openplay-strip { margin-top: 24px; background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 18px 20px; display: grid; gap: 12px; align-items: center; }
-.openplay-strip b { display: block; font: 600 18px var(--serif); }
-.openplay-strip span { color: var(--text-soft); font-size: 15.5px; }
-@media (min-width: 760px) { .openplay-strip { grid-template-columns: 1fr auto; } }
-
-/* drawn screens (PlayerScreens.tsx): the app's dark theme, in both page themes, phone-shaped */
-.scr { height: 100%; background: var(--app-screen); color: var(--cream); border-radius: 20px; overflow: hidden; display: flex; flex-direction: column; font-size: 10.5px; line-height: 1.4; }
-.scr-head { background: var(--app-dark-panel); padding: 22px 12px 10px; font: 700 14px var(--serif); }
-.scr-head small { display: block; font: 500 9.5px var(--sans); color: var(--sand); margin-top: 2px; }
-.scr-days { display: flex; gap: 5px; padding: 10px 10px 2px; }
-.scr-days span { flex: 1; text-align: center; padding: 5px 0; border-radius: 8px; background: var(--app-dark-panel); font-weight: 700; font-size: 10px; }
-.scr-days .on { background: var(--rose); color: var(--brown); }
-.scr-grid { display: grid; grid-template-columns: 34px repeat(3, 1fr); gap: 4px; padding: 10px; flex: 1; align-content: start; }
-.scr-grid b { font-size: 8.5px; text-align: center; color: var(--sand); }
-.scr-grid i { font-style: normal; color: var(--sand); align-self: center; font-size: 9.5px; }
-.scr-cell { display: block; height: 24px; border-radius: 6px; }
-.scr-cell.free { background: rgba(183, 196, 168, 0.2); box-shadow: inset 0 0 0 1px rgba(183, 196, 168, 0.55); }
-.scr-cell.taken { background: var(--app-cell); }
-.scr-cell.picked { background: var(--rose); }
-.scr-key { display: flex; gap: 12px; padding: 0 10px 8px; color: var(--sand); font-size: 9.5px; }
-.scr-key span { display: flex; align-items: center; gap: 5px; }
-.scr-key .scr-cell { width: 12px; height: 12px; border-radius: 4px; }
-.scr-body { padding: 12px; display: flex; flex-direction: column; gap: 8px; flex: 1; }
-.scr-row { display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid var(--app-cell); }
-.scr-row.tot { font-weight: 700; border: 0; }
-.scr-chips { display: flex; flex-wrap: wrap; gap: 6px; }
-.scr-chips span { background: rgba(183, 196, 168, 0.2); border-radius: 999px; padding: 4px 10px; }
-.scr-pay { display: flex; align-items: center; gap: 10px; background: var(--app-dark-panel); border-radius: 10px; padding: 8px; }
-.scr-pay img { width: 52px; height: 52px; border-radius: 6px; background: #fff; padding: 3px; flex: none; display: block; }
-.scr-pay span { display: block; color: var(--sand); font-size: 9.5px; }
-.scr-pay b { display: block; font-size: 10.5px; }
-.scr-sum { padding: 10px; display: grid; gap: 8px; margin-top: auto; }
-.scr-sum > div:first-child:not(.scr-btn) { display: flex; justify-content: space-between; align-items: baseline; }
-.scr-sum b { font: 700 16px var(--serif); color: var(--rose); }
-.scr-btn { background: var(--sage); color: var(--brown); text-align: center; font-weight: 700; padding: 10px; border-radius: 12px; font-size: 11px; }
-.scr-badge { align-self: center; background: rgba(183, 196, 168, 0.2); color: var(--sage); font-weight: 700; padding: 7px 16px; border-radius: 999px; margin: 6px 0 8px; }
-.scr-url { background: var(--app-dark-panel); border-radius: 10px; padding: 10px; word-break: break-all; font-size: 12px; }
-
-/* "Your venue": a booking page in a browser frame with numbered pins, beside a numbered list.
-   "Your side" (after it): a tabbed tour of the admin pages, with real screenshots from public/admin-tour/. */
-.venue-split { display: grid; gap: 40px; align-items: center; }
-@media (min-width: 760px) {
-  .venue-split { grid-template-columns: 1.1fr 1fr; gap: 64px; }
-}
 .admin-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 24px; }
 .admin-tabs button { border: 1.5px solid var(--line); background: var(--bg); color: var(--text); font: 700 15px var(--sans); border-radius: 999px; padding: 9px 16px; cursor: pointer; }
 .admin-tabs button[aria-selected='true'] { background: var(--text); color: var(--bg); border-color: var(--text); }
@@ -363,34 +297,9 @@ section.white .vcard.skeleton { height: 90px; border-color: transparent; backgro
 .admin-demo p { margin: 0 0 16px; color: var(--text-soft); font-size: 15px; }
 .admin-demo video { display: block; width: 100%; max-width: 100%; height: auto; aspect-ratio: 16 / 9; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow); }
 
-/* the venue page in a browser frame, with the venue's own photos */
-.browser { background: var(--surface); border-radius: 18px; border: 1px solid var(--line); box-shadow: var(--shadow); overflow: hidden; max-width: 560px; width: 100%; justify-self: center; position: relative; color: var(--text); }
+/* a browser window's top bar, over the tour's screenshots */
 .browser-bar { background: var(--panel); padding: 10px 14px; display: flex; gap: 6px; align-items: center; position: relative; }
 .browser-bar i { width: 9px; height: 9px; border-radius: 50%; background: var(--text-soft); opacity: 0.35; }
-.browser-url { margin-left: 10px; background: var(--surface); border-radius: 999px; padding: 4px 14px; font-size: 13px; color: var(--text-soft); flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.browser-banner { height: 120px; position: relative; }
-.browser-banner img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.browser-banner strong { position: absolute; inset: auto 0 0 0; padding: 36px 18px 12px; font: 700 24px var(--serif); color: #fff; background: linear-gradient(transparent, rgba(34, 26, 22, 0.7)); }
-.browser-body { padding: 16px 18px 20px; display: grid; gap: 14px; }
-.browser-photos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-.browser-photos img { width: 100%; height: auto; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 10px; display: block; border: 1px solid var(--line); }
-.browser-pay { display: flex; gap: 14px; align-items: center; background: var(--bg); border-radius: 14px; padding: 12px; position: relative; }
-.browser-pay img { width: 62px; height: 62px; flex: none; border-radius: 8px; background: #fff; padding: 4px; display: block; outline: 1px solid var(--line); }
-.browser-pay b { display: block; font-size: 15px; }
-.browser-pay span { font-size: 13px; color: var(--text-soft); }
-.browser-meta { display: flex; flex-wrap: wrap; gap: 8px; font-size: 13px; color: var(--text-soft); position: relative; padding-right: 36px; }
-.browser-meta span { background: var(--panel); padding: 4px 10px; border-radius: 999px; }
-.browser .pin { position: absolute; width: 26px; height: 26px; border-radius: 50%; background: var(--highlight); color: var(--on-highlight); font: 700 13px var(--sans); display: grid; place-items: center; box-shadow: 0 0 0 4px rgba(122, 63, 44, 0.22); }
-.browser .browser-banner .pin { left: 14px; top: 14px; }
-.browser .browser-bar .pin { right: 12px; top: 7px; }
-.browser .browser-pay .pin { right: 10px; top: 10px; }
-.browser .browser-meta .pin { right: 0; top: 0; }
-
-.venue-list { list-style: none; margin: 0 0 4px; padding: 0; display: grid; gap: 14px; counter-reset: venue; }
-.venue-list li { counter-increment: venue; display: flex; gap: 14px; align-items: flex-start; }
-.venue-list li::before { content: counter(venue); width: 26px; height: 26px; border-radius: 50%; background: var(--highlight); color: var(--on-highlight); font: 700 13px var(--sans); display: grid; place-items: center; flex: none; margin-top: 2px; }
-.venue-list h3 { margin: 0; font: 700 17px var(--sans); }
-.venue-list p { margin: 0; color: var(--text-soft); font-size: 15.5px; }
 
 /* what it costs: the two numbers, the worked example, where the money goes and a flat vs percentage table */
 .tiles { display: grid; gap: 16px; margin-bottom: 20px; }

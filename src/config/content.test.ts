@@ -157,6 +157,83 @@ describe('site content', () => {
     for (const key of ['steps', 'stepsHead']) expect(content, key).not.toHaveProperty(key)
   })
 
+  it('has the drawn booking page\'s words, in place of the player\'s side and "Your venue, your way" (T11.4)', () => {
+    const { bookingPreview } = content
+    expect(bookingPreview).toMatchObject({
+      lead: 'Your photos, your courts and every free hour on one page. Players open it from Messenger or Facebook, pick a time and pay you.',
+      sample: { name: 'Your venue', city: 'Your city or town', rate: 400, hours: 2 },
+      includesFee: 'includes ₱10 booking fee',
+      demo: 'Book at our demo venue',
+    })
+    expect(['your venue', 'Sample Pickle Park'].map((name) => bookingPreview.title(name))).toEqual([
+      'This is your venue on Plotline',
+      'This is Sample Pickle Park on Plotline',
+    ])
+    expect(bookingPreview.facts.map((f) => f.title)).toEqual([
+      'No app, no account needed',
+      'The money goes to you',
+      'Held, then released',
+    ])
+    expect(bookingPreview.gridLabel.trim()).not.toBe('')
+    for (const key of ['playerSide', 'openPlay', 'highlights', 'highlightsHead', 'highlightsAlso', 'highlightsAlsoLabel']) {
+      expect(content, key).not.toHaveProperty(key)
+    }
+    expect(source).not.toMatch(/\bScreenMock\b/)
+  })
+
+  it('writes the drawn page and pay screen in court-booking-system\'s own words (T11.4)', () => {
+    // its Layout, BookPage, SlotGrid, stripWindow, SelectionBar, BookingSummary, PaymentAccountList and ProofForm
+    const { page, pay } = content.bookingPreview
+    expect(page).toMatchObject({
+      book: 'Book',
+      logIn: 'Log in',
+      bookCourt: 'Book a court',
+      booked: 'Booked',
+      full: 'Full',
+      continue: 'Continue',
+    })
+    expect(page.openNow).toMatch(/^Open now until \d{1,2} PM$/)
+    expect([0, 1, 12].map((n) => (n ? page.slots(n) : page.full))).toEqual(['Full', '1 slot', '12 slots'])
+    expect([1, 4].map((n) => page.court(n))).toEqual(['Pickleball 1', 'Pickleball 4'])
+    expect(page.days).toHaveLength(8)
+    expect(pay).toMatchObject({
+      title: 'Your booking',
+      held: 'Your courts are held',
+      within: 'Pay within',
+      due: 'Amount due',
+      choose: 'Choose how you’ll pay',
+      qrNote: 'Press and hold the QR to save it to Photos',
+      submit: 'Submit proof of payment',
+    })
+    // the time left on the hold, as the app counts it: "59:07", "0:05"
+    expect(pay.timer).toMatch(/^\d{1,2}:[0-5]\d$/)
+  })
+
+  it('claims in the three facts only what ships: guest booking, the venue\'s own accounts, a hold that ends (T11.4)', () => {
+    const [app, money, held] = content.bookingPreview.facts.map((f) => f.body)
+    expect(app).toMatch(/\bguest\b/i)
+    expect(app).toMatch(/\bsign in\b/i)
+    expect(app).toMatch(/\blink to their booking\b/i)
+    for (const account of ['GCash', 'Maya', 'bank']) expect(money).toContain(account)
+    expect(money).toMatch(/Plotline never holds/i)
+    expect(held).toMatch(/\bback on sale\b/i)
+  })
+
+  it('claims nothing in the drawn booking page that hasn\'t shipped or isn\'t offered (SPEC §3.1) (T11.4)', () => {
+    // read in site.ts itself, so the words inside its functions (the title, the text alternative) count too
+    const from = source.indexOf('export const bookingPreview')
+    expect(from).toBeGreaterThanOrEqual(0)
+    const next = source.indexOf('\nexport ', from + 1)
+    const words = source.slice(from, next < 0 ? undefined : next)
+    expect(words).toContain('Submit proof of payment')
+    // "Feature claims": not until court-booking-system ships them
+    expect(words).not.toMatch(
+      /waitlist|skill level|all levels|remind|\blogo|pay at the venue|pay when they arrive|walk-?in|join open play|staff account/i,
+    )
+    // "Pricing claims": never
+    expect(words).not.toMatch(/PayMongo|\btrial\b|sign(ing)?[ -]?up|weekly|per month|monthly|subscription|credit card/i)
+  })
+
   it('has the domain venues get their address on (T11.3)', () => {
     expect(site.domain).toBe('plotline.fit')
   })

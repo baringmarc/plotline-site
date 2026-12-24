@@ -11,20 +11,12 @@ import {
   costs,
   faqGroups,
   faqHead,
-  highlights,
-  highlightsAlso,
-  highlightsAlsoLabel,
-  highlightsHead,
   messageLink,
   moneyFlow,
-  openPlay,
   peso,
-  playerSide,
   pricing,
   shortVersion,
 } from '../../config/site'
-import { VenueFrame } from './Illustrations'
-import { PlayerScreen } from './PlayerScreens'
 import { feeComparison, workedExample } from './pricing'
 
 export function ShortVersion() {
@@ -64,57 +56,6 @@ function withHighlight(text: string, words: string) {
       <em>{words}</em>
       {text.slice(at + words.length)}
     </>
-  )
-}
-
-export function PlayerSide() {
-  const total = playerSide.steps.length
-  return (
-    <section id="players">
-      <div className="in">
-        <SectionHead label={playerSide.label} title={playerSide.title} lead={playerSide.lead} />
-        {/* one swipeable row on phones, four columns on wide screens */}
-        {/* tabIndex: the row scrolls sideways on phones, so keyboard users must be able to focus it (axe scrollable-region-focusable) */}
-        <ol className="walk" aria-label={playerSide.label} tabIndex={0}>
-          {playerSide.steps.map((s, i) => (
-            <li key={s.title}>
-              <div className="frame">
-                <PlayerScreen mock={s.mock} />
-                <span className="sr-only">{s.alt}</span>
-              </div>
-              <span className="eyebrow">{playerSide.stepLabel(i + 1, total)}</span>
-              <h3>{s.title}</h3>
-              <p>{s.body}</p>
-            </li>
-          ))}
-        </ol>
-        <div className="openplay-strip">
-          <div>
-            <b>{openPlay.title}</b>
-            <span>{openPlay.text}</span>
-          </div>
-          <div className="chips">
-            {openPlay.chips.map((c) => (
-              <span key={c}>{c}</span>
-            ))}
-          </div>
-        </div>
-      </div>
-    </section>
-  )
-}
-
-/** A labelled row of short items under a card grid. */
-function ChipList({ label, items }: { label: string; items: string[] }) {
-  return (
-    <div className="also">
-      <h3>{label}</h3>
-      <div className="chips">
-        {items.map((i) => (
-          <span key={i}>{i}</span>
-        ))}
-      </div>
-    </div>
   )
 }
 
@@ -262,32 +203,6 @@ export function AdminTour() {
           </div>
         ))}
         <AdminDemo />
-      </div>
-    </section>
-  )
-}
-
-export function Highlights() {
-  return (
-    <section id="venue">
-      <div className="in">
-        <SectionHead label={highlightsHead.label} title={highlightsHead.title} lead={highlightsHead.lead} />
-        <div className="venue-split">
-          <VenueFrame />
-          <div>
-            <ol className="venue-list">
-              {highlights.map((h, i) => (
-                <li key={h.title}>
-                  <Reveal delay={i * 80}>
-                    <h3>{h.title}</h3>
-                    <p>{h.body}</p>
-                  </Reveal>
-                </li>
-              ))}
-            </ol>
-            <ChipList label={highlightsAlsoLabel} items={highlightsAlso} />
-          </div>
-        </div>
       </div>
     </section>
   )

@@ -49,10 +49,9 @@ describe('LandingPage section order (T2.2)', () => {
   it('keeps every other section in its place, ending with the closing band (id="final")', () => {
     expect(sectionIds()).toEqual([
       'start',
-      'short-version',
       'players',
+      'short-version',
       'features',
-      'venue',
       'pricing',
       'at-a-glance',
       'venues',
@@ -98,6 +97,44 @@ describe('LandingPage, the four steps on a court (T11.3)', () => {
     expect(text()[1]).toContain('Sample Pickle Park')
     expect(text()[3]).toContain('sample-pickle-park.plotline.fit')
     expect(section.querySelector('.hp-court')).toHaveClass('hp-court-live')
+  })
+})
+
+describe('LandingPage, the venue’s page drawn (T11.4)', () => {
+  /** The page and the drawn booking page's section. */
+  function preview() {
+    const page = renderPage()
+    const section = page.querySelector<HTMLElement>('section#players')
+    if (!section) throw new Error('no section#players')
+    return { page, section }
+  }
+
+  it('comes straight after the four steps, once, in place of the player’s side and "Your venue, your way"', () => {
+    const { page, section } = preview()
+    expect(page.querySelector('section#start')?.nextElementSibling).toBe(section)
+    expect(within(section).getByRole('heading', { level: 2, name: 'This is your venue on Plotline' })).toBeVisible()
+    expect(page.querySelectorAll('[id="players"]')).toHaveLength(1)
+    expect(page.querySelector('[id="venue"]')).toBeNull()
+    for (const old of ['Send a booking in a minute, with no app to install', 'A booking page that looks like yours']) {
+      expect(within(page).queryByText(old), old).toBeNull()
+    }
+  })
+
+  it.each([
+    ['the hero', '.hp-hero'],
+    ['the closing band', '#final'],
+  ])('fills in with what’s typed in %s’s form', (_, place) => {
+    const { page, section } = preview()
+    const form = within(page.querySelector<HTMLElement>(place)!)
+    const fill = (label: string, value: string) => fireEvent.input(form.getByLabelText(label), { target: { value } })
+    fill(contact.fields.venueName, 'Sample Pickle Park')
+    fill(contact.fields.location, 'Pasig')
+    fill(contact.fields.courts, '2')
+    expect(within(section).getByRole('heading', { level: 2, name: 'This is Sample Pickle Park on Plotline' })).toBeVisible()
+    expect(section.querySelector('.hp-window')).toHaveTextContent('sample-pickle-park.plotline.fit')
+    expect(section.querySelector('.hp-window')).toHaveTextContent('Pasig')
+    expect(section.querySelector('.hp-phone')).toHaveTextContent('Sample Pickle Park')
+    expect(section.querySelectorAll('.hp-grid-court')).toHaveLength(2)
   })
 })
 
