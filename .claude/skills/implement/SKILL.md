@@ -83,6 +83,7 @@ Update the docs **before** the reviewer sees the task, so stale docs never reach
 
 - TASKS.md: the task's `Notes:` line (test files, by-eye checks, disputes so far); in the Handoff, **State** (one line), **Next task**, the **Current milestone** line and **Blockers / notes**. Leave the task `[~]`; step 9 ticks it.
 - SPEC.md: the banner and goals if the task changed them, §6 rows for every choice made, and the sections whose behavior changed.
+- When a page, menu entry or section is added or removed, update every list of them: SPEC §3, README's page structure and the sitemap.
 - Grep README, SPEC and TASKS for the terms the task removed or renamed, and fix the leftovers. Write acceptance greps so they pass with the leftovers kept on purpose (for example the kept PLACEHOLDER marker on `bookCallUrl`).
 - Edit TASKS.md and SPEC.md with the Edit tool, not a Python or shell script: the guard reads a script's text and refuses it when it only mentions a locked test or a harness file.
 - Doc-only edits (`*.md`, `.claude/`) don't change the gate's fingerprint, so step 6 needn't re-run for them; any code edit does need it.
