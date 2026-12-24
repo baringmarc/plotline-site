@@ -4,9 +4,11 @@
 // Contract (the plan's names, `./fonts`): `CARD_FONT_URL`; `loadCardFonts(): Promise<void>` adds one
 // `link[data-card-fonts]` to the head and resolves on its `load`, on its `error` (the link is taken out, so the next
 // card tries again) or after `CARD_FONT_WAIT` (4000 ms); it never rejects. Only drawing a card calls it.
+/// <reference types="node" />
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import html from '../../../index.html?raw'
-import css from '../../styles/global.css?raw'
 
 /** A fresh copy of the module each time, so nothing "already loaded" carries over between tests. */
 async function freshFonts(): Promise<typeof import('./fonts')> {
@@ -128,9 +130,12 @@ describe('the card fonts load only for a card (T10.7a)', () => {
     expect(callers).toEqual(['/src/features/stack/shareCards/drawCard.ts'])
   })
 
-  it('index.html and global.css name none of them (the page itself never asks for them)', () => {
+  it('index.html and the stylesheets name none of them (the page itself never asks for them)', () => {
     expect(html).not.toMatch(FACES)
-    expect(css).not.toMatch(FACES)
+    // stack.css holds Paddle Stack's rules since T11.9; read from the disk, since Vitest blanks an import of home.css
+    for (const name of ['global.css', 'home.css', 'stack.css']) {
+      expect(readFileSync(resolve(process.cwd(), 'src/styles', name), 'utf8'), name).not.toMatch(FACES)
+    }
   })
 
   it('loadStackFonts, which the page calls when it opens, doesn’t bring them', async () => {

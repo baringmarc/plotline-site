@@ -10,6 +10,13 @@ export const router = createBrowserRouter([
       { index: true, element: <LandingPage /> },
       { path: 'terms', element: <TermsPage /> },
       { path: 'privacy', element: <PrivacyPage /> },
+      // Lazy, as the review form is the only thing on it.
+      {
+        path: 'review',
+        lazy: () => import('./ReviewPage').then((m) => ({ Component: m.ReviewPage })),
+        hydrateFallbackElement: <RouteLoading />,
+        errorElement: <RouteError />,
+      },
       // Lazy, so the landing page's first load doesn't carry the stack.
       {
         path: 'paddle-stack',

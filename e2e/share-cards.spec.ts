@@ -8,7 +8,7 @@ import { checkPage, setTheme, stubNetwork, watch } from './helpers.ts'
 import { themes } from './matrix.ts'
 
 const NAMES = ['Ana', 'Ben', 'Carla', 'Dante', 'Ella', 'Felix', 'Gia', 'Hugo', 'Ines', 'Jun'].join('\n')
-const PHOTO = fileURLToPath(new URL('../public/demo/court-1.jpg', import.meta.url))
+const PHOTO = fileURLToPath(new URL('../public/demo/court-1.webp', import.meta.url))
 const dialogCards = '.sc-studio > .sb-sheet-head, .sc-preview, .sc-panel'
 
 async function scoredBoard(page: Page, theme: (typeof themes)[number], names = NAMES) {

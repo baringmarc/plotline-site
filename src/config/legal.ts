@@ -1,5 +1,5 @@
-// The Terms and the Privacy notice. They follow court-booking-system's SAAS-PLAN §1 and §5 and the "At a glance"
-// sheet; anything still to be decided is marked PLACEHOLDER (SPEC §7).
+// The Terms and the Privacy notice. They follow court-booking-system's SAAS-PLAN §1 and §5; anything still to be
+// decided is marked PLACEHOLDER (SPEC §7).
 import { peso, pricing } from './pricing'
 
 export type LegalSection = { title: string; paragraphs?: string[]; list?: string[] }
@@ -94,7 +94,7 @@ export const privacy = (supportEmail: string): LegalPage => ({
     {
       title: 'What we collect',
       list: [
-        'Contact form: your first and last name, email, mobile number, venue name, city or town, number of courts, and, if you add them, your Facebook page and your message. We also keep the time you agreed to be contacted.',
+        'Contact form: your first and last name, email, mobile number, venue name, city or town, number of courts and, if you add it, your Facebook page. We also keep the time you agreed to be contacted.',
         'Review form: your name, your venue if you add it, your review, whether you are a player or an owner, your star rating, and the time you agreed to have it shown.',
         'Both forms use Cloudflare Turnstile to check that a person is sending them. Cloudflare processes technical details of your browser and connection for that check.',
       ],

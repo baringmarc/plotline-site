@@ -1,24 +1,31 @@
 import { Link } from 'react-router-dom'
-import { site, stackLink } from '../config/site'
+import { footer, reviews, site, stackLink } from '../config/site'
 
+/** The same on every page. */
 export function Footer() {
   return (
-    <footer className="foot">
-      <div className="in">
-        <span>
-          © {new Date().getFullYear()} {site.name} · {site.slogan}
-        </span>
-        <span>
+    <footer className="hp-foot hp-dark">
+      <div className="hp-foot-in">
+        <div className="hp-foot-brand">
+          <img src="/logo.svg" alt="" width={34} height={34} />
+          <p>
+            <b>{site.name}</b>
+            {site.slogan}
+          </p>
+        </div>
+        <nav aria-label={footer.label}>
+          <a href="/#faq">{footer.faq}</a>
           <Link to={stackLink.href}>{stackLink.label}</Link>
-          <Link to="/terms">Terms</Link>
-          <Link to="/privacy">Privacy</Link>
+          <Link to={reviews.link.href}>{reviews.link.label}</Link>
+          <Link to="/terms">{footer.terms}</Link>
+          <Link to="/privacy">{footer.privacy}</Link>
           {site.facebookUrl && (
             <a href={site.facebookUrl} target="_blank" rel="noreferrer">
-              Facebook
+              {footer.facebook}
             </a>
           )}
-          <a href={`mailto:${site.supportEmail}`}>Email us</a>
-        </span>
+          <a href={`mailto:${site.supportEmail}`}>{footer.email}</a>
+        </nav>
       </div>
     </footer>
   )

@@ -2,10 +2,10 @@
 // T5.6 Make the stack findable: the site is a single-page app, so the Worker rewrites index.html's head for
 // `/paddle-stack` (its own title, description, canonical and Open Graph tags, and OG image) and leaves `/` alone.
 // Plan names: `paddleStackMeta` in src/config/pageMeta.ts ({ path, title, description, url, image, imageAlt })
-// and `withPageMeta(html, meta)` exported by src/worker.ts.
+// and `withPageMeta(html, meta)` exported by src/worker.ts. T11.7 adds `/review` with `reviewMeta`.
 import { describe, expect, it, vi } from 'vitest'
 import indexHtml from '../index.html?raw'
-import { paddleStackMeta } from './config/pageMeta'
+import { paddleStackMeta, reviewMeta } from './config/pageMeta'
 import worker, { withPageMeta } from './worker'
 
 type Meta = typeof paddleStackMeta
@@ -150,8 +150,31 @@ describe('worker: /paddle-stack gets its own head (T5.6)', () => {
   })
 })
 
+describe('worker: /review gets its own head (T11.7)', () => {
+  it.each(['https://plotline.fit/review', 'https://plotline.fit/review/', 'https://plotline.fit/review?ref=fb'])(
+    'rewrites the HTML reply for GET %s',
+    async (url) => {
+      const { env, fetch } = makeEnv()
+      const res = await worker.fetch(new Request(url), env)
+      expect(fetch).toHaveBeenCalledTimes(1)
+      expect(res.status).toBe(200)
+      const html = await res.text()
+      expect(titles(html)).toEqual(['Write a review | Plotline'])
+      expect(metaContents(html, 'description')).toEqual([reviewMeta.description])
+      expect(metaContents(html, 'og:title')).toEqual(['Write a review | Plotline'])
+      expect(metaContents(html, 'og:description')).toEqual([reviewMeta.description])
+      expect(metaContents(html, 'og:url')).toEqual(['https://plotline.fit/review'])
+      expect(metaContents(html, 'og:image')).toEqual(['https://plotline.fit/og.jpg'])
+      expect(metaContents(html, 'og:image:alt')).toEqual(metaContents(indexHtml, 'og:image:alt'))
+      expect(canonicals(head(html))).toEqual(['https://plotline.fit/review'])
+      expect(metaContents(html, 'robots')).toEqual([])
+      expect(html).toBe(withPageMeta(indexHtml, reviewMeta))
+    },
+  )
+})
+
 describe('worker: everything else is left untouched (T5.6)', () => {
-  it.each(['https://plotline.fit/', 'https://plotline.fit/terms', 'https://plotline.fit/privacy?ref=fb', 'https://plotline.fit/paddle-stacks', 'https://plotline.fit/paddle-stack/extra'])(
+  it.each(['https://plotline.fit/', 'https://plotline.fit/terms', 'https://plotline.fit/privacy?ref=fb', 'https://plotline.fit/paddle-stacks', 'https://plotline.fit/paddle-stack/extra', 'https://plotline.fit/reviews', 'https://plotline.fit/review/extra'])(
     'returns the assets reply for %s unchanged',
     async (url) => {
       const { env, assetResponse } = makeEnv()

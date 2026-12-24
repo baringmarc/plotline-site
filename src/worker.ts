@@ -4,7 +4,7 @@
  * production and `wrangler dev`, and Safari and iOS won't play a video without 206 replies, so the
  * Worker cuts the range itself (T4.2, RESEARCH "Demo video").
  */
-import { liveStackMeta, paddleStackMeta, type PageMeta } from './config/pageMeta'
+import { liveStackMeta, paddleStackMeta, reviewMeta, type PageMeta } from './config/pageMeta'
 
 type Env = { ASSETS: { fetch(request: Request): Promise<Response> } }
 
@@ -89,7 +89,7 @@ export function withPageMeta(html: string, meta: PageMeta): string {
 }
 
 /** Pages with their own head: the path, with or without a trailing slash. */
-const pageMetas: PageMeta[] = [paddleStackMeta]
+const pageMetas: PageMeta[] = [paddleStackMeta, reviewMeta]
 
 /** `/paddle-stack/live/<code>`: one segment after the prefix (a trailing slash already trimmed). */
 const isLiveStackPath = (path: string) => path.startsWith(liveStackMeta.prefix) && /^[^/]+$/.test(path.slice(liveStackMeta.prefix.length))

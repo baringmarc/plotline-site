@@ -38,6 +38,13 @@ describe('Turnstile', () => {
     expect(onToken).toHaveBeenLastCalledWith('')
   })
 
+  it('can be kept light, for a card that is light in both themes (T11.2)', async () => {
+    const { api, calls } = stubApi()
+    render(<Turnstile siteKey="key-1" theme="light" onToken={vi.fn()} resetSignal={0} onLoadError={vi.fn()} />)
+    await waitFor(() => expect(api.render).toHaveBeenCalled())
+    expect(calls.options).toMatchObject({ sitekey: 'key-1', theme: 'light', size: 'flexible' })
+  })
+
   it('resets for a fresh token when asked, and removes the widget on unmount', async () => {
     const { api } = stubApi()
     const onToken = vi.fn()

@@ -1,0 +1,537 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Final homepage, the court is the page</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400..700&amp;family=Fraunces:opsz,wght@9..144,500..800&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+.g a{color:#7A3F2C;text-underline-offset:3px}.g a:hover{color:#3B2F2A}
+.g ::selection{background:#E8C4B8;color:#3B2F2A}
+.g{container-type:inline-size;container-name:pg}
+.g input:focus-visible,.g button:focus-visible,.g a:focus-visible,.g summary:focus-visible{outline:3px solid #4C6B3C;outline-offset:2px}
+.g .dark input:focus-visible,.g .dark button:focus-visible,.g .dark a:focus-visible{outline-color:#E8C4B8}
+.g .in{max-width:1280px;margin:0 auto;padding:76px 48px;box-sizing:border-box}
+.g .h2{font-family:Fraunces,Georgia,serif;font-weight:700;font-size:60px;line-height:1;letter-spacing:-0.02em;margin:0;text-wrap:balance;overflow-wrap:break-word}
+.g .fr{font-family:Fraunces,Georgia,serif;font-weight:700}
+.g .nav a{color:#F5EFE6;text-decoration:none}.g .nav a:hover{color:#E8C4B8}
+.g .btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;box-sizing:border-box;min-height:52px;padding:0 26px;border-radius:30px;border:1.5px solid transparent;font:700 17px 'DM Sans',system-ui,sans-serif;text-decoration:none;cursor:pointer;text-align:center}
+.g .btn.sm{min-height:44px;padding:0 20px;font-size:15px}
+.g .btn.sage{background:#B7C4A8;color:#3B2F2A}.g .btn.sage:hover{background:#9FAE8F;color:#3B2F2A}
+.g .btn.brown{background:#3B2F2A;color:#F5EFE6}.g .btn.brown:hover{background:#5A4A42;color:#F5EFE6}
+.g .btn.line{border-color:#F5EFE6;color:#F5EFE6;background:transparent}.g .btn.line:hover{background:rgba(245,239,230,.14);color:#F5EFE6}
+.g .fld{width:100%;box-sizing:border-box;height:48px;border:1.5px solid #8C7B70;border-radius:12px;background:#fff;padding:0 14px;font:500 16px 'DM Sans',system-ui,sans-serif;color:#3B2F2A}
+.g .fld::placeholder{color:#75655A}
+.g .big{width:100%;box-sizing:border-box;border:0;border-bottom:3px solid #3B2F2A;border-radius:0;background:transparent;height:50px;padding:2px 0 8px;font:700 32px/1.15 Fraunces,Georgia,serif;letter-spacing:-0.01em;color:#3B2F2A}
+.g .big::placeholder{color:#8C7A6E;opacity:1}
+.g .lb{font-size:14px;font-weight:700;display:flex;flex-direction:column;gap:6px;color:#3B2F2A}
+.g .num{width:44px;height:44px;border-radius:50%;background:#3B2F2A;color:#F5EFE6;display:flex;align-items:center;justify-content:center;font:700 21px Fraunces,Georgia,serif;flex:none}
+.g .cut{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.g .ball{transition:left .9s linear,top .9s cubic-bezier(.3,-.9,.7,1)}
+.g .scr{overflow-x:auto}
+.g details summary{list-style:none;cursor:pointer}.g details summary::-webkit-details-marker{display:none}
+.g details[open] .chev{transform:rotate(180deg)}
+.g .bar{display:none}
+.g .only-s{display:none !important}
+@media (prefers-reduced-motion:reduce){.g .ball{transition:none}}
+@container pg (max-width:1120px){
+  .g .stage{padding-right:0 !important}
+  .g .proof{max-width:300px !important}
+  .g .courtin{padding-top:172px !important}
+  .g .nav{display:none !important}
+  .g .only-s{display:flex !important}
+  .g .shade{background:linear-gradient(90deg,rgba(33,26,22,.76) 0%,rgba(33,26,22,.7) 58%,rgba(33,26,22,.1) 100%),linear-gradient(180deg,rgba(33,26,22,.6) 0%,rgba(33,26,22,0) 40%) !important}
+  .g .tabs{flex-direction:row !important;overflow-x:auto;border:0 !important}
+  .g .tabs>button{flex:none;width:auto !important}
+  .g .facts3{grid-template-columns:repeat(3,minmax(0,1fr)) !important;align-items:start !important}
+  .g .facts3>.btn{justify-self:start}
+  .g .brd{min-width:1000px}
+  .g .phone{position:static !important;margin:28px auto 0 !important}
+  .g .tour{grid-template-columns:minmax(0,1fr) !important}
+  .g .money{grid-template-columns:minmax(0,1fr) !important}
+  .g .faq{grid-template-columns:minmax(0,1fr) !important}
+  .g .close{grid-template-columns:minmax(0,1fr) !important}
+  .g .venues{grid-template-columns:repeat(2,minmax(0,1fr)) !important}
+  .g .venues>*{grid-column:auto !important;grid-row:auto !important}
+  .g .venues>.leo{grid-column:1 / -1 !important;min-height:380px !important}
+}
+@container pg (max-width:820px){
+  .g .in{padding:72px 20px}
+  .g .h2{font-size:42px}
+  .g .proof{max-width:none !important}
+  .g .h1{font-size:82px !important}
+  .g .nav,.g .hide-s{display:none !important}
+  .g .only-s{display:flex !important}
+  .g .head{padding:18px 20px !important}
+  .g .hero{padding:26px 20px 0 !important}
+  .g .herosec{padding-bottom:0 !important}
+  .g .card{position:relative !important;right:auto !important;bottom:auto !important;width:auto !important;margin:36px 0 -72px !important;padding:24px 20px !important}
+  .g .courtin{padding-top:128px !important}
+  .g .court{grid-template-columns:minmax(0,1fr) !important;grid-template-rows:none !important}
+  .g .court>div{grid-column:auto !important;grid-row:auto !important;border-right:0 !important;padding:26px 22px !important}
+  .g .court>.s1,.g .court>.s3{border-bottom:3px solid #F5EFE6 !important}
+  .g .court>.kitchen{padding:0 !important;height:78px !important}
+  .g .netv{left:-14px !important;right:-14px !important;top:56px !important;bottom:auto !important;width:auto !important;height:8px !important}
+  .g .post1{left:-20px !important;top:52px !important}
+  .g .post2{left:auto !important;right:-20px !important;bottom:auto !important;top:52px !important}
+  .g .arc{display:none !important}
+  .g .klab1{top:12px !important;left:22px !important;max-width:none !important}
+  .g .klab2{display:none}
+  .g .kbr{display:none}
+  .g .mos{grid-template-columns:2fr 1fr !important;grid-template-rows:86px 86px !important}
+  .g .mos>.x{display:none !important}
+  .g .mos>.last{grid-column:auto !important}
+  .g .pghead{padding:10px 16px !important}
+  .g .shade{background:linear-gradient(180deg,rgba(33,26,22,.8) 0%,rgba(33,26,22,.68) 52%,rgba(33,26,22,.35) 100%) !important}
+  .g .rates{display:grid !important;grid-template-columns:repeat(4,minmax(0,1fr))}
+  .g .rates>button{padding:0 !important}
+  .g .sums{font-size:42px !important}
+  .g .rl{flex-basis:76px !important;font-size:13px !important}
+  .g .pgbody{padding:16px 16px 22px !important}
+  .g .wide{display:none !important}
+  .g .tiles{grid-template-columns:repeat(4,minmax(0,1fr)) !important}
+  .g .facts3{grid-template-columns:minmax(0,1fr) !important}
+  .g .brd{min-width:1080px}
+  .g .facts3>.btn{justify-self:stretch}
+  .g .boardbox{padding:18px 14px !important;border-radius:20px !important}
+  .g .under{grid-template-columns:minmax(0,1fr) !important}
+  .g .chats{display:flex !important;overflow-x:auto}
+  .g .chats>*{flex:0 0 230px}
+  .g .venues{grid-template-columns:minmax(0,1fr) !important}
+  .g .zero{font-size:136px !important}.g .ten{font-size:88px !important}
+  .g .facts4{grid-template-columns:repeat(2,minmax(0,1fr)) !important}
+  .g .closebox{padding:44px 20px !important}
+  .g .closesec{padding:20px !important}
+  .g .bar{display:flex;position:sticky;bottom:0;z-index:5}
+}
+</style>
+</helmet>
+<div class="g" style="font-family:'DM Sans',system-ui,sans-serif;color:#3B2F2A;font-weight:450;background:#F5EFE6">
+
+<sc-if value="{{ showTop }}" hint-placeholder-val="{{ true }}">
+<section class="herosec dark" style="position:relative;background:#2b231f;color:#F5EFE6;padding-bottom:150px">
+  <img src="/_blob/b23cdda544bc47a27c94b6629eda4148" alt="A covered pickleball court in the late afternoon, sage court and terracotta apron under a timber roof" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 72%;display:block">
+  <div class="shade" style="position:absolute;inset:0;background:linear-gradient(90deg,rgba(33,26,22,.74) 0%,rgba(33,26,22,.66) 44%,rgba(33,26,22,0) 80%),linear-gradient(180deg,rgba(33,26,22,.78) 0%,rgba(33,26,22,.3) 34%,rgba(33,26,22,0) 62%)"></div>
+  <header class="head" style="position:relative;max-width:1280px;margin:0 auto;padding:22px 48px;display:flex;align-items:center;gap:28px;box-sizing:border-box">
+    <div style="display:flex;align-items:center;gap:10px;margin-right:auto"><svg width="34" height="34" viewBox="0 0 36 36" aria-hidden="true" style="flex:none"><rect width="36" height="36" rx="9" fill="#E8C4B8"/><polyline points="7,26 14,17 22,21 29,10" fill="none" stroke="#3B2F2A" stroke-width="2.4" stroke-linejoin="round"/><circle cx="7" cy="26" r="3" fill="#fff" stroke="#3B2F2A" stroke-width="1.6"/><circle cx="14" cy="17" r="3" fill="#fff" stroke="#3B2F2A" stroke-width="1.6"/><circle cx="22" cy="21" r="3.4" fill="#B7C4A8" stroke="#3B2F2A" stroke-width="1.6"/><circle cx="29" cy="10" r="3" fill="#fff" stroke="#3B2F2A" stroke-width="1.6"/></svg><span class="fr" style="font-size:24px;color:#F5EFE6">plotline</span></div>
+    <nav class="nav" aria-label="Main" style="display:flex;gap:26px;font-size:15px;font-weight:600"><a href="#g-court">How it works</a><a href="#g-page">For players</a><a href="#g-venues">Venues</a><a href="#g-money">Pricing</a><a href="#g-venues">Paddle Stack</a></nav>
+    <div class="hide-s" style="display:flex;gap:10px"><a class="btn sm line" href="#g-page">Try the demo</a><a class="btn sm sage" href="#g-start">Get your venue online</a></div>
+    <button class="only-s" type="button" aria-label="Open menu" style="width:44px;height:44px;border-radius:22px;border:1.5px solid #F5EFE6;background:rgba(33,26,22,.4);align-items:center;justify-content:center;padding:0"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#F5EFE6" stroke-width="2" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+  </header>
+  <div class="hero" style="position:relative;max-width:1280px;margin:0 auto;padding:60px 48px 0;box-sizing:border-box">
+    <div style="display:flex;flex-direction:column;gap:26px;max-width:700px">
+      <h1 class="h1 fr" style="font-size:156px;line-height:.86;letter-spacing:-0.035em;margin:0;color:#F5EFE6">Fill your hours.</h1>
+      <p style="margin:0;font-size:21px;line-height:1.5;max-width:34ch">Your own booking page, so players stop asking and start booking. Free for your venue, and we set it up with you.</p>
+      <div style="display:flex;gap:12px 24px;flex-wrap:wrap;align-items:center">
+        <a class="btn sage" href="#g-start">Get your venue online</a>
+        <a href="#g-venues" style="display:inline-flex;align-items:center;gap:8px;min-height:52px;color:#F5EFE6;font-weight:700;font-size:16px">Here to play? Find a court</a>
+      </div>
+      <p class="proof" style="margin:14px 0 0;font-size:15px;line-height:1.5;max-width:46ch">On Plotline now: <b style="white-space:nowrap">Leonard’s Pickleball</b>, <b style="white-space:nowrap">PRJ Pickle Court</b> and <b style="white-space:nowrap">Three S Paddle Court</b>.</p>
+    </div>
+    <div id="g-start" class="card" style="position:absolute;right:48px;bottom:-290px;width:416px;background:#FFFCF7;border-radius:22px;padding:28px;box-sizing:border-box;box-shadow:0 30px 60px rgba(33,26,22,.35);color:#3B2F2A"><sc-if value="{{ notSent }}" hint-placeholder-val="{{ true }}"><form onSubmit="{{ next }}" style="display:flex;flex-direction:column;gap:16px;margin:0">
+        <div style="display:flex;justify-content:space-between;align-items:baseline;gap:12px"><b class="fr" style="font-size:24px;line-height:1.1;text-wrap:balance">{{ formTitle }}</b><span style="font-size:14px;color:#5A4A42;white-space:nowrap">{{ stepNote }}</span></div>
+        <sc-if value="{{ stepOne }}" hint-placeholder-val="{{ true }}">
+          <label class="lb">Your venue’s name<input class="big" style="{{ bigStyle }}" value="{{ name }}" onInput="{{ setName }}" maxlength="80" placeholder="Type it here" autocomplete="organization"></label>
+          <div style="display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:12px"><label class="lb">City or town<input class="fld" value="{{ city }}" onInput="{{ setCity }}" placeholder="e.g. Mandaue"></label><label class="lb">Courts<input class="fld" value="{{ courtsIn }}" onInput="{{ setCourts }}" inputmode="numeric" placeholder="e.g. 4"></label></div>
+        </sc-if>
+        <sc-if value="{{ stepTwo }}" hint-placeholder-val="{{ false }}">
+          <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px"><label class="lb">First name<input class="fld" value="{{ first }}" onInput="{{ setFirst }}" autocomplete="given-name"></label><label class="lb">Last name<input class="fld" value="{{ last }}" onInput="{{ setLast }}" autocomplete="family-name"></label></div>
+          <label class="lb">Mobile number<input class="fld" value="{{ phone }}" onInput="{{ setPhone }}" type="tel" placeholder="0917 123 4567"></label>
+          <label class="lb">Email<input class="fld" value="{{ email }}" onInput="{{ setEmail }}" type="email"></label>
+          <label class="lb">Facebook page (optional)<input class="fld" value="{{ fb }}" onInput="{{ setFb }}" placeholder="facebook.com/yourvenue"></label>
+          <label style="display:flex;gap:10px;align-items:flex-start;font-size:15px;line-height:1.45"><input type="checkbox" checked="{{ ok }}" onChange="{{ setOk }}" style="width:22px;height:22px;margin:0;flex:none;accent-color:#4C6B3C"><span>You may contact me about Plotline. I’ve read the <a href="#g-money">privacy notice</a>.</span></label>
+        </sc-if>
+        <div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap"><sc-if value="{{ stepOne }}" hint-placeholder-val="{{ true }}"><button class="btn sm brown" type="submit" style="min-height:48px;padding:0 26px;font-size:16px">Continue</button><span style="font-size:15px;color:#5A4A42">or <a href="#g-start" style="font-weight:700">message us</a></span></sc-if><sc-if value="{{ stepTwo }}" hint-placeholder-val="{{ false }}"><button class="btn sm brown" type="submit" style="min-height:48px;padding:0 30px;font-size:16px">Send</button><button type="button" onClick="{{ back }}" style="min-height:48px;padding:0 6px;border:0;background:transparent;color:#7A3F2C;font:700 15px 'DM Sans',system-ui,sans-serif;text-decoration:underline;text-underline-offset:3px;cursor:pointer">Back</button></sc-if></div>
+        <sc-if value="{{ stepOne }}" hint-placeholder-val="{{ true }}"><p style="margin:0;font-size:14px;line-height:1.45;color:#5A4A42">Nothing to pay and no account. This page fills in as you type.</p></sc-if>
+      </form></sc-if><sc-if value="{{ sent }}" hint-placeholder-val="{{ false }}"><div role="status" style="display:flex;flex-direction:column;gap:14px;align-items:flex-start"><span aria-hidden="true" style="width:52px;height:52px;border-radius:50%;background:#B7C4A8;display:flex;align-items:center;justify-content:center"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#3B2F2A" stroke-width="2.4"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><b class="fr" style="font-size:28px;line-height:1.1">Thanks, we’ll be in touch</b><span style="font-size:16px;line-height:1.5;color:#5A4A42">We got your message and will contact you soon to set up a call.</span><button type="button" onClick="{{ again }}" style="min-height:44px;padding:0;border:0;background:transparent;color:#7A3F2C;font:700 15px 'DM Sans',system-ui,sans-serif;text-decoration:underline;text-underline-offset:3px;cursor:pointer">See step 1 again</button></div></sc-if></div>
+  </div>
+</section>
+
+<section id="g-court" class="dark" style="background:#7A3F2C;color:#F5EFE6">
+  <div class="in courtin" style="padding-top:96px;display:flex;flex-direction:column;gap:40px">
+    <div style="display:flex;flex-direction:column;gap:18px;max-width:800px">
+      <h2 class="h2" style="max-width:640px">From “available pa po?” to booked online, in four steps</h2>
+      <p style="margin:0;font-size:19px;line-height:1.5;text-wrap:balance">You give us three answers. We do the rest of the setup with you, then stay a message away.</p>
+    </div>
+    <div class="court" style="background:#B7C4A8;border:4px solid #F5EFE6;display:grid;grid-template-columns:minmax(0,2.14fr) minmax(0,2fr) minmax(0,2.14fr);grid-template-rows:auto auto;color:#3B2F2A;box-shadow:0 24px 50px rgba(33,26,22,.3)">
+      <div class="s1" style="grid-column:1;grid-row:1;border-right:3px solid #F5EFE6;border-bottom:3px solid #F5EFE6;padding:30px;display:flex;flex-direction:column;gap:14px">
+        <div style="display:flex;align-items:center;gap:12px"><span class="num">1</span><b class="fr" style="font-size:27px;line-height:1.05">You tell us about your courts</b></div>
+        <p style="margin:0;font-size:16px;line-height:1.5;color:#3f342f">Name, city and how many courts. Or skip the form and message us.</p>
+        <div style="background:#FFFCF7;border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:2px"><span style="font-size:13px;font-weight:700;color:#5A4A42">Venue name</span><span class="cut" style="font-size:17px;font-weight:600">{{ shownName }}<span aria-hidden="true" style="display:inline-block;width:2px;height:18px;background:#3B2F2A;margin-left:2px;vertical-align:-3px"></span></span><span class="cut" style="font-size:14px;color:#5A4A42">{{ placeLine }}</span></div>
+      </div>
+      <div class="s2" style="grid-column:1;grid-row:2;border-right:3px solid #F5EFE6;padding:30px;display:flex;flex-direction:column;gap:14px">
+        <div style="display:flex;align-items:center;gap:12px"><span class="num">2</span><b class="fr" style="font-size:27px;line-height:1.05">We build your page</b></div>
+        <p style="margin:0;font-size:16px;line-height:1.5;color:#3f342f">Courts, prices, photos and payment QR codes, entered for you.</p>
+        <div style="background:#F5EFE6;border-radius:12px;overflow:hidden">
+          <div class="cut" style="background:#3B2F2A;color:#F5EFE6;padding:7px 12px;font-size:13px">{{ slug }}.plotline.fit</div>
+          <div style="padding:10px 12px 14px;display:flex;flex-direction:column;gap:8px">
+            <div style="display:grid;grid-template-columns:2fr 1fr 1fr;gap:3px;border-radius:8px;overflow:hidden;height:64px"><img src="/_blob/b23cdda544bc47a27c94b6629eda4148" alt="" style="width:100%;height:64px;object-fit:cover;object-position:60% 70%"><img src="/_blob/d9861dff859c237deacec81a70041556" alt="" style="width:100%;height:64px;object-fit:cover"><img src="/_blob/d7702d5ebee3e88d1db350994c6328eb" alt="" style="width:100%;height:64px;object-fit:cover"></div>
+            <b class="fr cut" style="font-size:20px;line-height:1.15">{{ shownName }}</b>
+            <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;font-size:12px;font-weight:700;text-align:center"><span style="border:1px solid #4C6B3C;background:#F0F1E9;border-radius:6px;padding:5px 0">₱400</span><span style="border:1px solid #E6D9C6;background:#EEEAE4;border-radius:6px;padding:5px 0;font-weight:500;color:#5A4A42">Booked</span><span style="border:1px solid #4C6B3C;background:#F0F1E9;border-radius:6px;padding:5px 0">₱400</span><span style="border:1px solid #4C6B3C;background:#F0F1E9;border-radius:6px;padding:5px 0">₱400</span></div>
+          </div>
+        </div>
+      </div>
+      <div class="kitchen" style="grid-column:2;grid-row:1 / span 2;border-right:3px solid #F5EFE6;position:relative">
+        <div class="netv" aria-hidden="true" style="position:absolute;left:calc(50% - 4px);top:-22px;bottom:-22px;width:8px;background:#3B2F2A"></div>
+        <span class="post1" aria-hidden="true" style="position:absolute;left:calc(50% - 8px);top:-30px;width:16px;height:16px;border-radius:50%;background:#3B2F2A"></span>
+        <span class="post2" aria-hidden="true" style="position:absolute;left:calc(50% - 8px);bottom:-30px;width:16px;height:16px;border-radius:50%;background:#3B2F2A"></span>
+        <svg class="arc" aria-hidden="true" viewBox="0 0 100 100" preserveAspectRatio="none" style="position:absolute;inset:0;width:100%;height:100%"><path d="M10 82 Q 42 8 88 18" fill="none" stroke="#F5EFE6" stroke-width="3" stroke-linecap="round" stroke-dasharray="1 11" vector-effect="non-scaling-stroke"/></svg>
+        <span class="arc ball" aria-hidden="true" style="{{ ballStyle }}"><svg width="34" height="34" viewBox="0 0 34 34" style="display:block"><circle cx="17" cy="17" r="16" fill="#FFFCF7" stroke="#3B2F2A" stroke-width="1.5"/><g fill="#3B2F2A"><circle cx="17" cy="17" r="2.2"/><circle cx="17" cy="8.5" r="2"/><circle cx="17" cy="25.5" r="2"/><circle cx="9.6" cy="12.8" r="2"/><circle cx="24.4" cy="12.8" r="2"/><circle cx="9.6" cy="21.2" r="2"/><circle cx="24.4" cy="21.2" r="2"/></g></svg></span>
+        <span class="klab1 fr" style="position:absolute;top:26px;left:22px;font-size:22px;line-height:1.15;max-width:7ch">Set up <br class="kbr">with you</span>
+        <span class="klab2 fr" style="position:absolute;bottom:26px;right:22px;font-size:22px;line-height:1.15;max-width:7ch;text-align:right">Then you’re live</span>
+      </div>
+      <div class="s3" style="grid-column:3;grid-row:1;border-bottom:3px solid #F5EFE6;padding:30px;display:flex;flex-direction:column;gap:14px">
+        <div style="display:flex;align-items:center;gap:12px"><span class="num">3</span><b class="fr" style="font-size:27px;line-height:1.05">You check it</b></div>
+        <p style="margin:0;font-size:16px;line-height:1.5;color:#3f342f">The link stays private. Look it over before anyone has it.</p>
+        <ul style="list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px;font-size:16px;font-weight:600">
+          <li style="display:flex;gap:9px;align-items:center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#3B2F2A" stroke-width="2.4" aria-hidden="true" style="flex:none"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Courts, sports and rates</li>
+          <li style="display:flex;gap:9px;align-items:center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#3B2F2A" stroke-width="2.4" aria-hidden="true" style="flex:none"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Your GCash, Maya or bank QR</li>
+          <li style="display:flex;gap:9px;align-items:center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#3B2F2A" stroke-width="2.4" aria-hidden="true" style="flex:none"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Photos, house rules, Maps pin</li>
+        </ul>
+      </div>
+      <div class="s4" style="grid-column:3;grid-row:2;padding:30px;display:flex;flex-direction:column;gap:14px">
+        <div style="display:flex;align-items:center;gap:12px"><span class="num">4</span><b class="fr" style="font-size:27px;line-height:1.05">We launch together</b></div>
+        <p style="margin:0;font-size:16px;line-height:1.5;color:#3f342f">Post your link on Facebook and in your group chats, and show the QR code at the counter. We train your staff.</p>
+        <div style="background:#FFFCF7;border-radius:12px;padding:12px;display:flex;gap:14px;align-items:center"><img src="/_blob/138cc6eefca7173e1c5dd52bbf7bb2a6" alt="A booking page QR code" style="width:92px;height:92px;flex:none"><div style="display:flex;flex-direction:column;gap:4px;min-width:0"><b style="font-size:15px;overflow-wrap:anywhere">{{ slug }}<wbr>.plotline.fit</b><span style="font-size:14px;line-height:1.4;color:#5A4A42">Opens in any phone browser. No app.</span></div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="g-page" style="background:#F5EFE6">
+  <div class="in" style="display:flex;flex-direction:column;gap:40px">
+    <div style="display:flex;flex-wrap:wrap;gap:20px 40px;align-items:end;justify-content:space-between">
+      <h2 class="h2" style="max-width:14ch">This is {{ inlineName }} on Plotline</h2>
+      <p style="margin:0;font-size:19px;line-height:1.5;color:#5A4A42;max-width:36ch">Your photos, your courts and every free hour on one page. Players open it from Messenger or Facebook, pick a time and pay you.</p>
+    </div>
+    <div class="stage" style="position:relative;padding-right:292px">
+      <div style="background:#F5EFE6;border:1px solid #D8C8B2;border-radius:20px;overflow:hidden;box-shadow:0 30px 70px rgba(59,47,42,.2)">
+        <div style="background:#3B2F2A;padding:12px 16px;display:flex;align-items:center;gap:14px"><span aria-hidden="true" style="display:flex;gap:6px"><span style="width:10px;height:10px;border-radius:50%;background:#7A3F2C"></span><span style="width:10px;height:10px;border-radius:50%;background:#E6D9C6"></span><span style="width:10px;height:10px;border-radius:50%;background:#B7C4A8"></span></span><span class="cut" style="flex:1;background:#2A2522;color:#F5EFE6;border-radius:8px;padding:7px 12px;font-size:14px">{{ slug }}.plotline.fit</span></div>
+        <div class="pghead" style="background:#FFFCF7;border-bottom:1px solid #E6D9C6;padding:10px 28px;display:flex;align-items:center;gap:14px"><b class="fr cut" style="font-size:18px">{{ shownName }}</b><span style="font-size:15px;color:#5A4A42;margin-right:auto">Book</span><span style="background:#4C6B3C;color:#FFFCF7;border-radius:30px;padding:8px 16px;font-size:14px;font-weight:700;white-space:nowrap">Log in</span></div>
+        <div class="pgbody" style="padding:22px 28px 26px;display:flex;flex-direction:column;gap:18px">
+          <div class="mos" style="display:grid;grid-template-columns:2fr 1fr 1fr;grid-template-rows:104px 104px;gap:7px;border-radius:18px;overflow:hidden">
+            <img src="/_blob/b23cdda544bc47a27c94b6629eda4148" alt="" style="width:100%;height:100%;object-fit:cover;object-position:60% 70%;grid-row:span 2">
+            <img src="/_blob/d9861dff859c237deacec81a70041556" alt="" style="width:100%;height:100%;object-fit:cover;min-height:0">
+            <img class="x" src="/_blob/7e18436ec57386552e94850afdb2cb70" alt="" style="width:100%;height:100%;object-fit:cover;min-height:0">
+            <img class="last" src="/_blob/d7702d5ebee3e88d1db350994c6328eb" alt="" style="width:100%;height:100%;object-fit:cover;min-height:0;grid-column:span 2">
+          </div>
+          <div style="display:flex;flex-direction:column;gap:8px">
+            <b class="fr" style="font-size:38px;line-height:1.08;overflow-wrap:anywhere">{{ shownName }}</b>
+            <div style="display:flex;flex-wrap:wrap;gap:6px 24px;font-size:15px;align-items:center"><span style="display:flex;gap:8px;align-items:center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#4C6B3C" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M20 10c0 5-8 12-8 12s-8-7-8-12a8 8 0 0 1 16 0z"/><circle cx="12" cy="10" r="3"/></svg><span style="text-decoration:underline;text-decoration-color:#4C6B3C;text-underline-offset:3px">{{ shownCity }}</span></span><span style="display:flex;gap:9px;align-items:center"><span aria-hidden="true" style="width:9px;height:9px;border-radius:50%;background:#4C6B3C"></span>Open now until 10 PM</span></div>
+            <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:6px"><span style="display:inline-flex;align-items:center;gap:8px;border:1px solid #E6D9C6;background:#FFFCF7;border-radius:30px;padding:4px 13px 4px 4px;font-size:14px"><span aria-hidden="true" style="width:28px;height:28px;border-radius:50%;background:#E5EBDD;display:flex;align-items:center;justify-content:center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#4C6B3C" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 17V7h4a3 3 0 0 1 0 6H9"/></svg></span>Parking</span><span style="display:inline-flex;align-items:center;gap:8px;border:1px solid #E6D9C6;background:#FFFCF7;border-radius:30px;padding:4px 13px 4px 4px;font-size:14px"><span aria-hidden="true" style="width:28px;height:28px;border-radius:50%;background:#E5EBDD;display:flex;align-items:center;justify-content:center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#4C6B3C" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M9 18h6M10 22h4M15 14c.2-1 .7-1.7 1.5-2.5A5.5 5.5 0 1 0 7.500 11.500c.8.8 1.300 1.500 1.500 2.500"/></svg></span>Night lights</span><span style="display:inline-flex;align-items:center;gap:8px;border:1px solid #E6D9C6;background:#FFFCF7;border-radius:30px;padding:4px 13px 4px 4px;font-size:14px"><span aria-hidden="true" style="width:28px;height:28px;border-radius:50%;background:#E5EBDD;display:flex;align-items:center;justify-content:center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#4C6B3C" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M4 20V7a4 4 0 0 1 8 0M8 11a4 4 0 0 1 8 0M10 15v.01M14 15v.01M12 18v.01M16 18v.01"/></svg></span>Showers</span><span style="display:inline-flex;align-items:center;gap:8px;border:1px solid #E6D9C6;background:#FFFCF7;border-radius:30px;padding:4px 13px 4px 4px;font-size:14px"><span aria-hidden="true" style="width:28px;height:28px;border-radius:50%;background:#E5EBDD;display:flex;align-items:center;justify-content:center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#4C6B3C" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M12 20h.01M2 8.800a15 15 0 0 1 20 0M5 12.900a10 10 0 0 1 14 0M8.500 16.400a5 5 0 0 1 7 0"/></svg></span>Wi-Fi</span></div>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:12px">
+            <b class="fr" style="font-size:23px">Book a court</b>
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(190px,100%),1fr));gap:10px">
+              <div style="border:3px solid #4C6B3C;border-radius:16px;background:#FFFCF7;padding:9px 14px;font-size:14px;line-height:1.4"><b style="font-size:16px;display:block">Pickleball</b>{{ courtsLine }}, from ₱400<b style="display:block;color:#4C6B3C">Next free today: 4 PM</b></div>
+              <div class="wide" style="border:1px solid #8C7B70;border-radius:16px;background:#FFFCF7;padding:11px 16px;font-size:14px;line-height:1.4"><b style="font-size:16px;display:block">Badminton</b>2 courts, from ₱350<b style="display:block;color:#4C6B3C">Next free today: 5 PM</b></div>
+            </div>
+            <div class="tiles" style="display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:7px"><sc-for list="{{ days }}" as="d" hint-placeholder-count="8"><div class="{{ d.cls }}" style="{{ d.style }}"><span style="font-size:12px;letter-spacing:.08em">{{ d.wd }}</span><b style="font-size:20px;line-height:1.1">{{ d.n }}</b><span style="font-size:12px;white-space:nowrap">{{ d.slots }}</span></div></sc-for></div>
+            <div class="scr" data-scroll tabindex="0" role="region" aria-label="Free hours by court" style="border:1px solid #E6D9C6;border-radius:8px;background:#FFFCF7">
+              <div style="{{ gridStyle }}">
+                <span style="background:#FAF5EC"></span>
+                <sc-for list="{{ gridCourts }}" as="c" hint-placeholder-count="3"><span style="text-align:center;padding:9px 2px 5px;font-size:13px;line-height:1.35"><b style="display:block" class="cut">{{ c.name }}</b><span style="color:#5A4A42;font-size:12px">{{ c.slots }}</span></span></sc-for>
+                <sc-for list="{{ gridCells }}" as="x" hint-placeholder-count="16"><span style="{{ x.style }}"><b style="font-size:{{ x.size }}">{{ x.a }}</b><span style="font-size:13px;color:#5A4A42">{{ x.b }}</span></span></sc-for>
+              </div>
+            </div>
+            <div style="border:1px solid #8C7B70;border-radius:20px;background:#FFFCF7;box-shadow:0 14px 40px rgba(20,18,16,.2);padding:11px 12px 11px 20px;display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin-top:-34px;position:relative">
+              <span style="font-size:15px"><b>Tue, Jan 12</b> <span style="color:#5A4A42;font-size:14px">2 hours</span></span><span class="wide" style="background:#E5EBDD;border-radius:30px;padding:7px 14px;font-size:14px"><b>{{ pickedCourt }}</b> 6–8 PM</span><span style="margin-left:auto;font-size:14px;line-height:1.25;text-align:right"><b style="font-size:17px;display:block">₱810</b><span style="color:#5A4A42;font-size:13px">includes ₱10 booking fee</span></span><span style="background:#4C6B3C;color:#FFFCF7;border-radius:30px;padding:12px 22px;font-size:15px;font-weight:700">Continue</span>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="phone" style="position:absolute;right:0;bottom:-36px;width:318px;box-sizing:border-box;background:#1F1916;border-radius:44px;padding:9px;box-shadow:0 34px 70px rgba(33,26,22,.42)">
+        <div style="background:#F5EFE6;border-radius:35px;padding:22px 14px 18px;display:flex;flex-direction:column;gap:12px;font-size:14px">
+          <div style="display:flex;flex-direction:column;gap:5px;padding:0 4px"><b class="fr" style="font-size:25px">Your booking</b><span style="font-size:13px;color:#5A4A42"><b style="color:#3B2F2A;text-decoration:underline;text-underline-offset:4px">Reserved</b>  →  Payment sent  →  Confirmed</span></div>
+          <div style="background:#FFFCF7;border:1px solid #E6D9C6;border-radius:18px;overflow:hidden">
+            <div style="background:#F6E4DD;padding:11px 14px;border-bottom:1px solid #E6D9C6"><b class="fr" style="font-size:18px">Your courts are held</b></div>
+            <div style="padding:12px;display:flex;flex-direction:column;gap:11px">
+              <span style="align-self:flex-start;border:1px solid #8C7B70;border-radius:30px;padding:6px 13px;font-weight:700">Pay within <span style="color:#4C6B3C">59:49</span></span>
+              <div style="border:1px solid #8C7B70;border-radius:14px;background:#F6F1EA;padding:8px 8px 8px 14px;display:flex;justify-content:space-between;align-items:center"><span style="display:flex;flex-direction:column"><span style="font-size:13px;color:#5A4A42">Amount due</span><b style="font-size:21px;line-height:1.2">₱810.00</b></span><span aria-hidden="true" style="width:42px;height:42px;border:1px solid #8C7B70;border-radius:21px;background:#FFFCF7;display:flex;align-items:center;justify-content:center;box-sizing:border-box"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#3B2F2A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M4 16c-1 0-2-1-2-2V4c0-1 1-2 2-2h10c1 0 2 1 2 2"/></svg></span></div>
+              <b style="font-size:14px">Choose how you’ll pay</b>
+              <div style="border:1px solid #8C7B70;border-radius:16px;overflow:hidden">
+                <div style="background:#EDF0E7;padding:10px 12px 12px;display:flex;flex-direction:column;gap:9px">
+                  <div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><span style="display:flex;flex-direction:column;min-width:0"><b>GCash</b><span class="cut" style="font-size:13px;color:#5A4A42">{{ shownName }}</span></span><span aria-hidden="true" style="width:22px;height:22px;border-radius:50%;border:7px solid #4C6B3C;background:#fff;box-sizing:border-box;flex:none"></span></div>
+                  <div style="align-self:center;background:#fff;border:1px solid #E6D9C6;border-radius:14px;padding:9px"><img src="/_blob/138cc6eefca7173e1c5dd52bbf7bb2a6" alt="The venue’s GCash QR code" style="width:124px;height:124px;display:block"></div>
+                  <span style="font-size:13px;color:#5A4A42;text-align:center">Press and hold the QR to save it to Photos</span>
+                </div>
+                <div style="border-top:1px solid #E6D9C6;padding:11px 12px;display:flex;justify-content:space-between;align-items:center"><b>Maya</b><span aria-hidden="true" style="width:22px;height:22px;border-radius:50%;border:1.5px solid #75655A;background:#fff;box-sizing:border-box;flex:none"></span></div>
+                <div style="border-top:1px solid #E6D9C6;padding:11px 12px;display:flex;justify-content:space-between;align-items:center"><b>Bank transfer</b><span aria-hidden="true" style="width:22px;height:22px;border-radius:50%;border:1.5px solid #75655A;background:#fff;box-sizing:border-box;flex:none"></span></div>
+              </div>
+              <span style="background:#4C6B3C;color:#FFFCF7;border-radius:30px;min-height:46px;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:15px">Submit proof of payment</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="facts3" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) auto;gap:28px 40px;align-items:center;margin-top:36px;font-size:16px;line-height:1.5">
+      <div><b style="display:block;font-size:18px">No app, no account needed</b><span style="color:#5A4A42">They book as a guest or sign in, and keep a link to their booking.</span></div>
+      <div><b style="display:block;font-size:18px">The money goes to you</b><span style="color:#5A4A42">Into your own GCash, Maya or bank. Plotline never holds it.</span></div>
+      <div><b style="display:block;font-size:18px">Held, then released</b><span style="color:#5A4A42">If nobody pays in time, the slot goes back on sale by itself.</span></div>
+      <a class="btn brown" href="#g-page">Book at our demo venue</a>
+    </div>
+  </div>
+</section>
+
+</sc-if>
+<sc-if value="{{ showRest }}" hint-placeholder-val="{{ true }}">
+<section id="g-day" class="dark" style="background:#3B2F2A;color:#F5EFE6">
+  <div class="in" style="display:flex;flex-direction:column;gap:44px">
+    <div style="display:flex;flex-wrap:wrap;gap:20px 48px;align-items:end;justify-content:space-between">
+      <h2 class="h2" style="max-width:14ch">The same Tuesday, run two ways</h2>
+      <p style="margin:0;font-size:19px;line-height:1.5;color:#E6D9C6;max-width:38ch">Same courts, same players. Switch between a day in the group chat and a day on Plotline.</p>
+    </div>
+    <div class="boardbox" style="background:#2A2220;border-radius:26px;padding:26px 24px 24px;box-shadow:0 30px 60px rgba(0,0,0,.3);display:flex;flex-direction:column;gap:18px">
+      <div style="display:flex;flex-wrap:wrap;gap:16px;align-items:center;justify-content:space-between">
+        <div style="display:flex;flex-direction:column;gap:3px;min-width:0"><b class="fr" style="font-size:25px;overflow-wrap:anywhere">{{ shownName }}, Tuesday</b><span style="font-size:14px;color:#D9CCBB">{{ boardNote }}</span></div>
+        <div role="group" aria-label="Show the day" style="display:flex;background:#4A3D37;border-radius:30px;padding:4px;gap:4px"><button type="button" aria-pressed="{{ isBefore }}" onClick="{{ showBefore }}" style="{{ beforeStyle }}">Before</button><button type="button" aria-pressed="{{ isWith }}" onClick="{{ showWith }}" style="{{ withStyle }}">With Plotline</button></div>
+      </div>
+      <div class="scr" data-scroll ref="{{ boardRef }}" tabindex="0" role="region" aria-label="The day’s bookings by court">
+        <div class="brd" style="display:flex;flex-direction:column;gap:8px">
+          <div style="display:flex;gap:12px;font-size:13px;color:#D9CCBB;font-weight:600"><span class="rl" style="flex:0 0 128px;position:sticky;left:0;z-index:1;background:#2A2220"></span><div style="flex:1;min-width:0;display:grid;grid-template-columns:repeat(8,minmax(0,1fr))"><span>6 AM</span><span>8 AM</span><span>10 AM</span><span>12 PM</span><span>2 PM</span><span>4 PM</span><span>6 PM</span><span>8 PM</span></div></div>
+          <sc-for list="{{ courts }}" as="c" hint-placeholder-count="4">
+            <div style="display:flex;gap:12px;align-items:stretch">
+              <b class="rl" style="flex:0 0 128px;font-size:15px;line-height:1.25;display:flex;align-items:center;position:sticky;left:0;z-index:1;background:#2A2220">{{ c.name }}</b>
+              <div style="flex:1;min-width:0;display:grid;grid-template-columns:repeat(16,minmax(0,1fr));grid-template-rows:56px;gap:0 3px;border-radius:10px;background-color:#3A2F2B">
+                <sc-for list="{{ c.blocks }}" as="b" hint-placeholder-count="4"><div style="{{ b.style }}"><b class="cut">{{ b.label }}</b><span class="cut" style="font-size:12px">{{ b.note }}</span></div></sc-for>
+              </div>
+            </div>
+          </sc-for>
+        </div>
+      </div>
+      <sc-if value="{{ isWith }}" hint-placeholder-val="{{ true }}">
+        <div style="display:flex;flex-direction:column;gap:18px">
+          <div style="display:flex;flex-wrap:wrap;gap:10px 26px;align-items:center;font-size:14px"><span style="display:flex;align-items:center;gap:8px"><span aria-hidden="true" style="width:14px;height:14px;border-radius:4px;background:#B7C4A8"></span>Paid</span><span style="display:flex;align-items:center;gap:8px"><span aria-hidden="true" style="width:14px;height:14px;border-radius:4px;background:#E8C4B8"></span>Proof to review</span><span style="display:flex;align-items:center;gap:8px"><span aria-hidden="true" style="width:14px;height:14px;border-radius:4px;background:#7A3F2C;border:1.5px solid #E8C4B8;box-sizing:border-box"></span>Open play</span><span style="display:flex;align-items:center;gap:8px"><span aria-hidden="true" style="width:14px;height:14px;border-radius:4px;background:repeating-linear-gradient(135deg,#5A4A42 0 3px,#7A6A61 3px 6px)"></span>Closed</span></div>
+          <div class="under" style="display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:16px;align-items:stretch">
+            <div style="background:#FFFCF7;color:#3B2F2A;border-radius:18px;overflow:hidden">
+              <div style="background:#F6E4DD;padding:12px 18px;display:flex;align-items:center;gap:10px"><b class="fr" style="font-size:19px">Needs attention</b><span style="border:1.5px solid #3B2F2A;border-radius:20px;padding:0 9px;font-size:14px;font-weight:700">3</span></div>
+              <div style="padding:14px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr));gap:10px"><sc-for list="{{ proofs }}" as="p" hint-placeholder-count="3"><div style="border:1px solid #E6D9C6;border-radius:16px;padding:10px 12px;display:flex;justify-content:space-between;align-items:center;gap:10px"><span style="font-size:14px;line-height:1.45;min-width:0"><b style="display:block">Proof to review</b><span style="color:#5A4A42">{{ p.who }}<br>{{ p.when }}</span></span><span style="border:1px solid #8C7B70;border-radius:30px;padding:9px 13px;font-size:14px;font-weight:700">Review</span></div></sc-for><span style="align-self:center;padding:0 6px;font-size:14px;line-height:1.45;color:#5A4A42">Away from the desk? We email you when payments are waiting.</span></div>
+            </div>
+            <div style="background:#B7C4A8;color:#3B2F2A;border-radius:18px;padding:16px;display:flex;gap:16px;align-items:center">
+              <div style="width:132px;flex:none;background:#F5EFE6;border-radius:8px;padding:11px 10px;box-sizing:border-box;box-shadow:0 10px 22px rgba(33,26,22,.22);transform:rotate(-2deg);display:flex;flex-direction:column;gap:5px"><b class="fr" style="font-size:14px;line-height:1.1;overflow-wrap:anywhere">Open slots today</b><sc-for list="{{ freeLines }}" as="f" hint-placeholder-count="4"><span style="font-size:10px;line-height:1.3"><b style="display:block">{{ f.name }}</b>{{ f.text }}</span></sc-for></div>
+              <div style="display:flex;flex-direction:column;gap:6px"><b class="fr" style="font-size:21px;line-height:1.12">Post what’s still open</b><span style="font-size:15px;line-height:1.45">Plotline draws today’s free hours as a picture, with a caption, ready for your Facebook page.</span></div>
+            </div>
+          </div>
+        </div>
+      </sc-if>
+      <sc-if value="{{ isBefore }}" hint-placeholder-val="{{ false }}">
+        <div style="display:flex;flex-direction:column;gap:14px">
+          <div style="display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;font-size:15px"><b style="font-size:16px">Messages</b><span style="background:#7A3F2C;color:#F5EFE6;border-radius:20px;padding:4px 12px;font-size:14px;font-weight:700">14 unanswered</span><span style="color:#D9CCBB">Who paid? Who’s coming at 6? It’s all in here somewhere.</span></div>
+          <div class="chats" data-scroll style="display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;padding-bottom:4px"><sc-for list="{{ chats }}" as="m" hint-placeholder-count="5"><div style="background:#FFFCF7;color:#3B2F2A;border-radius:18px 18px 18px 4px;padding:13px 15px;display:flex;flex-direction:column;justify-content:space-between;gap:8px"><span style="font-size:15px;line-height:1.4">{{ m.text }}</span><span style="font-size:13px;color:#5A4A42">{{ m.who }} · {{ m.time }}</span></div></sc-for></div>
+        </div>
+      </sc-if>
+    </div>
+
+    <div class="tour" style="display:grid;grid-template-columns:minmax(0,360px) minmax(0,1fr);gap:48px;align-items:start;padding-top:24px">
+      <div style="display:flex;flex-direction:column;gap:22px;min-width:0">
+        <h3 class="fr" style="margin:0;font-size:34px;line-height:1.08;text-wrap:balance">Your admin, at the counter or on your phone</h3>
+        <div class="tabs" data-scroll role="group" aria-label="Admin pages" style="display:flex;flex-direction:column;border-top:1px solid #5A4A42"><sc-for list="{{ tabs }}" as="t" hint-placeholder-count="7"><button type="button" aria-pressed="{{ t.on }}" onClick="{{ t.pick }}" style="{{ t.style }}">{{ t.label }}</button></sc-for></div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:22px;min-width:0">
+        <div style="position:relative;padding-right:{{ shotPad }}">
+          <img src="{{ tab.src }}" alt="{{ tab.alt }}" style="width:100%;height:auto;display:block;border-radius:16px;aspect-ratio:1280 / 800;box-shadow:0 30px 60px rgba(0,0,0,.4)">
+          <sc-if value="{{ tab.phone }}" hint-placeholder-val="{{ true }}"><img src="{{ tab.phone }}" alt="{{ tab.phoneAlt }}" style="position:absolute;right:0;bottom:-26px;width:23%;height:auto;border-radius:22px;border:6px solid #1F1916;box-sizing:border-box;box-shadow:0 24px 48px rgba(0,0,0,.45)"></sc-if>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:16px 20px;align-items:center;justify-content:space-between;padding-top:12px;position:relative;z-index:1"><p style="margin:0;font-size:18px;line-height:1.5;flex:1 1 380px;max-width:44ch"><b>{{ tab.title }}</b> {{ tab.body }}</p><a class="btn sm" href="#g-day" style="background:#F5EFE6;color:#3B2F2A"><svg width="16" height="16" viewBox="0 0 24 24" fill="#3B2F2A" aria-hidden="true"><path d="M7 4l13 8-13 8z"/></svg>Watch the admin in 70 seconds</a></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="g-venues" style="background:#F5EFE6">
+  <div class="in" style="display:flex;flex-direction:column;gap:40px">
+    <div style="display:flex;flex-wrap:wrap;gap:20px 48px;align-items:end;justify-content:space-between">
+      <h2 class="h2" style="max-width:12ch">Players already book here</h2>
+      <p style="margin:0;font-size:19px;line-height:1.5;color:#5A4A42;max-width:38ch">Courts that take bookings on Plotline. Open one to book the way your players would.</p>
+    </div>
+    <div class="venues" style="display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:20px">
+      <a class="leo" href="#g-venues" style="grid-column:span 7;grid-row:span 2;text-decoration:none;color:#F5EFE6;position:relative;border-radius:24px;overflow:hidden;min-height:360px;display:flex;align-items:flex-end;background:#3B2F2A">
+        <img src="/_blob/e08775c06239bfb551f89fcf76eb859f" alt="The covered blue courts at Leonard’s Pickleball" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover">
+        <span style="position:relative;margin:18px;background:#3B2F2A;border-radius:16px;padding:18px 22px;display:flex;gap:14px 24px;align-items:center;justify-content:space-between;flex:1;flex-wrap:wrap"><span style="display:flex;flex-direction:column;gap:2px"><b class="fr" style="font-size:28px;line-height:1.1">Leonard’s Pickleball</b><span style="font-size:15px;color:#E6D9C6">Cebu</span></span><span class="btn sm sage">Book a court</span></span>
+      </a>
+      <a href="#g-venues" style="grid-column:span 5;text-decoration:none;color:#3B2F2A;background:#FFFCF7;border:1px solid #E6D9C6;border-radius:24px;padding:22px;display:flex;gap:20px;align-items:center;box-sizing:border-box"><img src="/_blob/b5a0bc0ed1f33c7d1a07d735ae7cede9" alt="" style="width:124px;height:124px;object-fit:contain;background:#fff;border-radius:16px;flex:none"><span style="display:flex;flex-direction:column;gap:5px"><b class="fr" style="font-size:24px;line-height:1.12">PRJ Pickle Court Sports Center</b><span style="font-size:15px;color:#5A4A42">Consolacion</span><b style="font-size:15px;color:#4C6B3C">Book a court</b></span></a>
+      <a href="#g-venues" style="grid-column:span 5;text-decoration:none;color:#3B2F2A;background:#FFFCF7;border:1px solid #E6D9C6;border-radius:24px;padding:22px;display:flex;gap:20px;align-items:center;box-sizing:border-box"><img src="/_blob/5b8e4e27e36ed4d06252a2b84c1985ee" alt="" style="width:124px;height:124px;object-fit:contain;background:#fff;border-radius:16px;flex:none"><span style="display:flex;flex-direction:column;gap:5px"><b class="fr" style="font-size:24px;line-height:1.12">Three S Paddle Court</b><span style="font-size:15px;color:#5A4A42">Lapu-Lapu City</span><b style="font-size:15px;color:#4C6B3C">Book a court</b></span></a>
+      <div style="grid-column:span 7;background:#E8C4B8;border-radius:24px;padding:28px;display:flex;flex-wrap:wrap;gap:18px 32px;align-items:center;justify-content:space-between;box-sizing:border-box"><span style="display:flex;flex-direction:column;gap:6px;max-width:38ch"><b class="fr" style="font-size:26px;line-height:1.12">Book a slot at Claudex Courts, our demo venue</b><span style="font-size:16px;line-height:1.5">See what your players will see, from picking a court to the GCash QR.</span></span><a class="btn sm brown" href="#g-venues">Open the demo</a></div>
+      <a href="#g-start" style="grid-column:span 5;text-decoration:none;color:#7A3F2C;border:2.5px dashed #7A3F2C;border-radius:24px;padding:24px 28px;display:flex;flex-direction:column;justify-content:center;gap:6px;box-sizing:border-box;min-width:0"><b class="fr" style="font-size:26px;line-height:1.12;overflow-wrap:anywhere">{{ nextName }}, next</b><span style="font-weight:700;font-size:16px;text-decoration:underline;text-underline-offset:3px">Start step 1</span></a>
+    </div>
+    <p style="margin:0;border-top:1px solid #D8C8B2;padding-top:24px;font-size:17px;line-height:1.5;color:#5A4A42">Running open play? <a href="#g-venues" style="font-weight:700">Paddle Stack rotates your courts and keeps the score.</a> Free, no sign-up.</p>
+  </div>
+</section>
+
+<section id="g-money" style="background:#B7C4A8">
+  <div class="in" style="display:flex;flex-direction:column;gap:48px">
+    <div class="money" style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:56px;align-items:center">
+      <div style="display:flex;flex-direction:column;gap:24px">
+        <h2 style="margin:0;font:inherit;display:flex;flex-direction:column;gap:24px">
+          <span style="display:flex;align-items:last baseline;gap:8px 20px;flex-wrap:wrap"><span class="zero fr" style="font-size:184px;line-height:.8;letter-spacing:0">₱0</span><span style="font-size:20px;font-weight:700;max-width:13ch;line-height:1.25">for your venue, setup and every month</span></span>
+          <span style="display:flex;align-items:last baseline;gap:8px 20px;flex-wrap:wrap"><span class="ten fr" style="font-size:112px;line-height:.85;letter-spacing:0;color:#7A3F2C">₱10</span><span style="font-size:20px;font-weight:700;max-width:18ch;line-height:1.25">per confirmed online booking, added by the player</span></span>
+        </h2>
+        <p style="margin:0;font-size:18px;line-height:1.55;max-width:46ch;color:#3f342f">That fee is all we earn. Your court price stays yours, whatever the length of the booking.</p>
+      </div>
+      <div class="dark" style="background:#3B2F2A;color:#F5EFE6;border-radius:24px;padding:32px;display:flex;flex-direction:column;gap:20px;box-shadow:0 24px 50px rgba(33,26,22,.25)">
+        <b class="fr" style="font-size:26px">Try your own rate</b>
+        <div style="display:flex;flex-direction:column;gap:8px"><span style="font-size:14px;font-weight:700;color:#E6D9C6">Your hourly rate</span><div class="rates" style="display:flex;gap:8px;flex-wrap:wrap"><sc-for list="{{ rates }}" as="r" hint-placeholder-count="4"><button type="button" aria-pressed="{{ r.on }}" onClick="{{ r.pick }}" style="{{ r.style }}">₱{{ r.v }}</button></sc-for></div></div>
+        <div style="display:flex;flex-direction:column;gap:8px"><span style="font-size:14px;font-weight:700;color:#E6D9C6">Hours booked</span><div style="display:flex;gap:8px;flex-wrap:wrap"><sc-for list="{{ hrs }}" as="h" hint-placeholder-count="3"><button type="button" aria-pressed="{{ h.on }}" onClick="{{ h.pick }}" style="{{ h.style }}">{{ h.v }} h</button></sc-for></div></div>
+        <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;border-top:1px solid #5A4A42;padding-top:20px"><div style="display:flex;flex-direction:column;gap:4px"><span style="font-size:14px;color:#E6D9C6">The player pays you</span><span class="fr sums" style="font-size:50px;line-height:1;white-space:nowrap">₱{{ pays }}</span></div><div style="display:flex;flex-direction:column;gap:4px"><span style="font-size:14px;color:#E6D9C6">You keep</span><span class="fr sums" style="font-size:50px;line-height:1;color:#B7C4A8;white-space:nowrap">₱{{ keep }}</span></div></div>
+        <span style="font-size:14px;line-height:1.45;color:#E6D9C6">The ₱10 goes on your monthly invoice. No bookings, nothing to pay.</span>
+      </div>
+    </div>
+    <dl class="facts4" style="margin:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:28px 36px;border-top:3px solid #F5EFE6;padding-top:28px;font-size:16px;line-height:1.5">
+      <div><dt style="font-weight:700;font-size:18px">Never billed</dt><dd style="margin:4px 0 0;color:#3f342f">Open play, blocked times, and bookings you cancel. The player gets the fee back.</dd></div>
+      <div><dt style="font-weight:700;font-size:18px">Paid straight to you</dt><dd style="margin:4px 0 0;color:#3f342f">Your GCash, Maya or bank, with a proof you approve.</dd></div>
+      <div><dt style="font-weight:700;font-size:18px">One invoice a month</dt><dd style="margin:4px 0 0;color:#3f342f">With every booking listed. Any number of courts, nothing extra.</dd></div>
+      <div><dt style="font-weight:700;font-size:18px">Leave any time</dt><dd style="margin:4px 0 0;color:#3f342f">Your admin and CSV export stay open for 30 days. <a href="#g-money" style="color:#3B2F2A;font-weight:700">Read the Terms</a></dd></div>
+    </dl>
+  </div>
+</section>
+
+<section id="g-faq" style="background:#F5EFE6">
+  <div class="in faq" style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:40px 64px;align-items:start">
+    <div style="display:flex;flex-direction:column;gap:20px"><h2 class="h2">What owners ask us</h2><p style="margin:0;font-size:18px;line-height:1.5;color:#5A4A42">Something else? <a href="#g-start" style="font-weight:700">Message us</a></p></div>
+    <div style="display:flex;flex-direction:column;gap:20px;min-width:0">
+      <div role="group" aria-label="Question topics" style="display:flex;gap:8px;flex-wrap:wrap"><sc-for list="{{ faqTabs }}" as="t" hint-placeholder-count="3"><button type="button" aria-pressed="{{ t.on }}" onClick="{{ t.pick }}" style="{{ t.style }}">{{ t.label }}</button></sc-for></div>
+      <div style="border-top:1.5px solid #3B2F2A"><sc-for list="{{ faqs }}" as="q" hint-placeholder-count="5"><details style="border-bottom:1px solid #CDBFA9"><summary style="display:flex;justify-content:space-between;align-items:center;gap:20px;min-height:58px;padding:10px 0;box-sizing:border-box;font-size:19px;font-weight:700">{{ q.q }}<svg class="chev" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#7A3F2C" stroke-width="2.2" aria-hidden="true" style="flex:none"><path d="M6 9l6 6 6-6"/></svg></summary><p style="margin:0;padding:0 40px 20px 0;font-size:17px;line-height:1.55;color:#5A4A42;max-width:60ch">{{ q.a }}</p></details></sc-for></div>
+    </div>
+  </div>
+</section>
+
+<section class="closesec dark" style="background:#7A3F2C;color:#F5EFE6;padding:28px">
+  <div class="closebox" style="max-width:1280px;margin:0 auto;border:4px solid #F5EFE6;padding:40px 52px;box-sizing:border-box">
+    <div class="close" style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,416px);gap:44px 64px;align-items:center">
+      <div style="display:flex;flex-direction:column;gap:24px;align-items:flex-start;min-width:0"><h2 class="h2" style="max-width:13ch;overflow-wrap:anywhere">{{ closeLine }}</h2><p style="margin:0;font-size:19px;line-height:1.5;max-width:36ch">{{ closeBody }}</p><a class="btn line" href="#g-start">Message us on Messenger</a></div>
+      <div style="background:#FFFCF7;color:#3B2F2A;border-radius:22px;padding:28px 24px;box-sizing:border-box;box-shadow:0 24px 50px rgba(33,26,22,.3);min-width:0"><sc-if value="{{ notSent }}" hint-placeholder-val="{{ true }}"><form onSubmit="{{ next }}" style="display:flex;flex-direction:column;gap:16px;margin:0">
+        <div style="display:flex;justify-content:space-between;align-items:baseline;gap:12px"><b class="fr" style="font-size:24px;line-height:1.1;text-wrap:balance">{{ formTitle }}</b><span style="font-size:14px;color:#5A4A42;white-space:nowrap">{{ stepNote }}</span></div>
+        <sc-if value="{{ stepOne }}" hint-placeholder-val="{{ true }}">
+          <label class="lb">Your venue’s name<input class="big" style="{{ bigStyle }}" value="{{ name }}" onInput="{{ setName }}" maxlength="80" placeholder="Type it here" autocomplete="organization"></label>
+          <div style="display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:12px"><label class="lb">City or town<input class="fld" value="{{ city }}" onInput="{{ setCity }}" placeholder="e.g. Mandaue"></label><label class="lb">Courts<input class="fld" value="{{ courtsIn }}" onInput="{{ setCourts }}" inputmode="numeric" placeholder="e.g. 4"></label></div>
+        </sc-if>
+        <sc-if value="{{ stepTwo }}" hint-placeholder-val="{{ false }}">
+          <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px"><label class="lb">First name<input class="fld" value="{{ first }}" onInput="{{ setFirst }}" autocomplete="given-name"></label><label class="lb">Last name<input class="fld" value="{{ last }}" onInput="{{ setLast }}" autocomplete="family-name"></label></div>
+          <label class="lb">Mobile number<input class="fld" value="{{ phone }}" onInput="{{ setPhone }}" type="tel" placeholder="0917 123 4567"></label>
+          <label class="lb">Email<input class="fld" value="{{ email }}" onInput="{{ setEmail }}" type="email"></label>
+          <label class="lb">Facebook page (optional)<input class="fld" value="{{ fb }}" onInput="{{ setFb }}" placeholder="facebook.com/yourvenue"></label>
+          <label style="display:flex;gap:10px;align-items:flex-start;font-size:15px;line-height:1.45"><input type="checkbox" checked="{{ ok }}" onChange="{{ setOk }}" style="width:22px;height:22px;margin:0;flex:none;accent-color:#4C6B3C"><span>You may contact me about Plotline. I’ve read the <a href="#g-money">privacy notice</a>.</span></label>
+        </sc-if>
+        <div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap"><sc-if value="{{ stepOne }}" hint-placeholder-val="{{ true }}"><button class="btn sm brown" type="submit" style="min-height:48px;padding:0 26px;font-size:16px">Continue</button><span style="font-size:15px;color:#5A4A42">or <a href="#g-start" style="font-weight:700">message us</a></span></sc-if><sc-if value="{{ stepTwo }}" hint-placeholder-val="{{ false }}"><button class="btn sm brown" type="submit" style="min-height:48px;padding:0 30px;font-size:16px">Send</button><button type="button" onClick="{{ back }}" style="min-height:48px;padding:0 6px;border:0;background:transparent;color:#7A3F2C;font:700 15px 'DM Sans',system-ui,sans-serif;text-decoration:underline;text-underline-offset:3px;cursor:pointer">Back</button></sc-if></div>
+        <sc-if value="{{ stepOne }}" hint-placeholder-val="{{ true }}"><p style="margin:0;font-size:14px;line-height:1.45;color:#5A4A42">Nothing to pay and no account. This page fills in as you type.</p></sc-if>
+      </form></sc-if><sc-if value="{{ sent }}" hint-placeholder-val="{{ false }}"><div role="status" style="display:flex;flex-direction:column;gap:14px;align-items:flex-start"><span aria-hidden="true" style="width:52px;height:52px;border-radius:50%;background:#B7C4A8;display:flex;align-items:center;justify-content:center"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#3B2F2A" stroke-width="2.4"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><b class="fr" style="font-size:28px;line-height:1.1">Thanks, we’ll be in touch</b><span style="font-size:16px;line-height:1.5;color:#5A4A42">We got your message and will contact you soon to set up a call.</span><button type="button" onClick="{{ again }}" style="min-height:44px;padding:0;border:0;background:transparent;color:#7A3F2C;font:700 15px 'DM Sans',system-ui,sans-serif;text-decoration:underline;text-underline-offset:3px;cursor:pointer">See step 1 again</button></div></sc-if></div>
+    </div>
+  </div>
+</section>
+
+<footer class="dark" style="background:#3B2F2A;color:#E6D9C6">
+  <div class="in" style="padding-top:28px;padding-bottom:28px;display:flex;flex-wrap:wrap;gap:16px 32px;align-items:center;justify-content:space-between;font-size:15px"><span style="display:flex;align-items:center;gap:10px"><svg width="34" height="34" viewBox="0 0 36 36" aria-hidden="true" style="flex:none"><rect width="36" height="36" rx="9" fill="#E8C4B8"/><polyline points="7,26 14,17 22,21 29,10" fill="none" stroke="#3B2F2A" stroke-width="2.4" stroke-linejoin="round"/><circle cx="7" cy="26" r="3" fill="#fff" stroke="#3B2F2A" stroke-width="1.6"/><circle cx="14" cy="17" r="3" fill="#fff" stroke="#3B2F2A" stroke-width="1.6"/><circle cx="22" cy="21" r="3.4" fill="#B7C4A8" stroke="#3B2F2A" stroke-width="1.6"/><circle cx="29" cy="10" r="3" fill="#fff" stroke="#3B2F2A" stroke-width="1.6"/></svg><span><b class="fr" style="font-size:18px;color:#F5EFE6">plotline</b><br>Plot your day. Fill your hours.</span></span><nav class="foot" aria-label="Footer" style="display:flex;flex-wrap:wrap;gap:10px 22px"><a href="#g-faq" style="color:#F5EFE6">FAQ</a><a href="#g-venues" style="color:#F5EFE6">Paddle Stack</a><a href="#g-venues" style="color:#F5EFE6">Write a review</a><a href="#g-money" style="color:#F5EFE6">Terms</a><a href="#g-money" style="color:#F5EFE6">Privacy</a><a href="#g-venues" style="color:#F5EFE6">Facebook</a></nav></div>
+</footer>
+</sc-if>
+<div class="bar dark" style="background:#3B2F2A;border-top:1px solid #5A4A42;padding:10px 12px;gap:8px"><a class="btn sm sage" href="#g-start" style="flex:1.5;padding:0 10px;min-height:48px">Get your venue online</a><a class="btn sm line" href="#g-start" style="flex:1;padding:0 10px;min-height:48px">Message us</a></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"startName": {"editor": "text", "default": "", "section": "Try it"}, "startCity": {"editor": "text", "default": "", "section": "Try it"}, "startCourts": {"editor": "text", "default": "", "section": "Try it"}, "startMode": {"editor": null, "default": "with"}, "part": {"editor": null, "default": "all"}, "$preview": {"width": 1440, "height": 8000}}'>
+class Component extends DCLogic {
+constructor(p){ super(p); this.state = { name: p.startName ?? '', city: p.startCity ?? '', courts: p.startCourts ?? '', first: '', last: '', phone: '', email: '', fb: '', ok: false, step: 1, mode: p.startMode ?? 'with', rate: 400, hours: 2, tab: 0, faq: 0 }; this.scrolled = false; }
+renderVals() {
+const s = this.state;
+const n = s.name.trim();
+const slug = n.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f’']/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'yourvenue';
+const set = (k) => (e) => this.setState({ [k]: e.target.value });
+const count = Math.min(50, Math.max(0, parseInt(s.courts, 10) || 0));
+const plural = (c) => c + (c === 1 ? ' court' : ' courts');
+const pill = 'min-height:44px;padding:0 18px;border-radius:30px;font:700 15px DM Sans,system-ui,sans-serif;cursor:pointer;';
+const on = pill + 'border:1.5px solid #B7C4A8;background:#B7C4A8;color:#3B2F2A';
+const off = pill + 'border:1.5px solid #9A897D;background:transparent;color:#F5EFE6';
+const seg = 'min-height:44px;padding:0 20px;border:0;border-radius:30px;font:700 15px DM Sans,system-ui,sans-serif;cursor:pointer;';
+const segOn = seg + 'background:#F5EFE6;color:#3B2F2A', segOff = seg + 'background:transparent;color:#F5EFE6';
+
+const k = { paid: 'background:#B7C4A8;color:#3B2F2A', proof: 'background:#E8C4B8;color:#3B2F2A', open: 'background:#7A3F2C;color:#F5EFE6;border:1.5px solid #E8C4B8', closed: 'background:repeating-linear-gradient(135deg,#5A4A42 0 6px,#66564D 6px 12px);color:#F5EFE6', maybe: 'background:transparent;color:#F0D3C9;border:1.5px dashed #E8C4B8', clash: 'background:#7A3F2C;color:#F5EFE6;border:2px dashed #F5EFE6' };
+const withDay = [
+  ['Pickleball 1', [[6,2,'Ana R.','Paid','paid'],[9,1,'Ben','Paid','paid'],[11,2,'Kim & Lara','Paid','paid'],[16,2,'Mika S.','Proof to review','proof'],[18,3,'Open play','All levels','open']]],
+  ['Pickleball 2', [[7,2,'Jules P.','Paid','paid'],[10,2,'Carlo D.','Paid','paid'],[14,1,'Mae','Paid','paid'],[15,2,'Rina V.','Paid','paid'],[18,2,'Diego C.','Proof to review','proof'],[20,2,'Paolo G.','Paid','paid']]],
+  ['Badminton 1', [[6,1,'Lea','Paid','paid'],[8,2,'Team Smash','Paid','paid'],[13,1,'Repairs','Closed','closed'],[17,3,'Bea L.','Paid','paid'],[20,2,'Joy A.','Proof to review','proof']]],
+  ['Basketball', [[8,2,'Coach Ian','Paid','paid'],[14,2,'Barkada 5','Paid','paid'],[17,5,'League night','Paid','paid']]]
+];
+const beforeDay = [
+  ['Pickleball 1', [[6,2,'Ana','Said yes in chat','maybe'],[11,2,'Kim & Lara','Deposit?','maybe'],[16,2,'Mika','Sent GCash?','maybe'],[18,3,'Open play','Posted in the group','maybe']]],
+  ['Pickleball 2', [[7,2,'Jules','The usual?','maybe'],[10,2,'Carlo','In the notebook','maybe'],[15,2,'Rina','Paid cash?','maybe'],[18,2,'Diego + Paolo','Both told yes','clash']]],
+  ['Badminton 1', [[8,2,'Team Smash','No reply yet','maybe'],[17,3,'Bea','Asked to move','maybe']]],
+  ['Basketball', [[8,2,'Coach Ian','In the notebook','maybe'],[17,5,'League night','Will call back','maybe']]]
+];
+const isWith = s.mode === 'with';
+const courts = (isWith ? withDay : beforeDay).map(([name, b]) => ({ name, blocks: b.map(([st, len, label, note, type]) => ({ label, note, style: 'grid-column:' + (st - 5) + ' / span ' + len + ';grid-row:1;border-radius:9px;padding:6px ' + (len === 1 ? 5 : 10) + 'px;display:flex;flex-direction:column;justify-content:center;gap:2px;font-size:' + (len === 1 ? 13 : 14) + 'px;line-height:1.2;min-width:0;box-sizing:border-box;' + k[type] })) }));
+const hr = (h) => [((h + 11) % 12) + 1, h < 12 || h === 24 ? 'AM' : 'PM'];
+const range = (a, b) => { const [x, p] = hr(a), [y, q] = hr(b); return p === q ? x + '–' + y + ' ' + q : x + ' ' + p + '–' + y + ' ' + q; };
+const freeLines = withDay.map(([name, b]) => { const out = []; let at = 6; b.forEach(([st, len]) => { if (st > at) out.push(range(at, st)); at = st + len; }); if (at < 22) out.push(range(at, 22)); return { name, text: out.join(', ') }; });
+
+const shown = count ? Math.min(4, count) : 3;
+const bg = { free: 'border:1px solid #4C6B3C;background:#F0F1E9', booked: 'border:1px solid #E6D9C6;background:#EEEAE4;color:#5A4A42', picked: 'border:1px solid #4C6B3C;background:#B7C4A8' };
+const pick = shown > 1 ? 1 : 0;
+const rows = [['4 PM','– 5 PM',['free','booked','free','booked']],['5 PM','– 6 PM',['booked','free','free','free']],['6 PM','– 7 PM',['booked','free','booked','free']],['7 PM','– 8 PM',['free','free','booked','booked']]];
+const gridCells = [], free = Array(shown).fill(0);
+rows.forEach(([a, b, cells], r) => {
+  gridCells.push({ a, b, size: '15px', style: 'background:#FAF5EC;padding:4px 10px 4px 4px;display:flex;flex-direction:column;justify-content:center;align-items:flex-end;line-height:1.25;white-space:nowrap;min-height:46px;box-sizing:border-box' });
+  for (let c = 0; c < shown; c++) { const picked = c === pick && (r === 2 || r === 3); const st = picked ? 'picked' : cells[c]; if (st !== 'booked') free[c]++; gridCells.push({ a: st === 'booked' ? 'Booked' : '₱400', b: '', size: '14px', style: 'border-radius:8px;display:flex;align-items:center;justify-content:center;min-height:46px;box-sizing:border-box;' + bg[st] }); }
+});
+const all = count || 3, today = Math.round(free.reduce((a, b) => a + b, 0) * all / shown), slots = (v) => v ? Math.round(v * all / 3) + ' slots' : 'Full';
+
+const T = [
+  ['Dashboard', '/_blob/52b8038e61ebe1db82d61e4b186f73cb', 'The admin dashboard: payment proofs to review and which courts are free now', 'Today at a glance.', 'Proofs to review, which courts are free now and who plays next.', '/_blob/6b099597f9e1f08ef8c2d0d2c60dd937', 'The dashboard on a phone'],
+  ['Bookings', '/_blob/8cdebf7080da98e41304133f635ded57', 'The bookings list with a player’s GCash proof open for review', 'Payment proofs in a tap.', 'Check the receipt, then approve it or reject it with a reason. Move a booking and the player sees why.', '/_blob/bed0f5223d434f1d12e424df40f52950', 'A payment proof under review on a phone'],
+  ['Schedule', '/_blob/eb81bee829be00bb35f49a50246a8eb8', 'Opening hours for each day of the week', 'Hours, closures and rates.', 'Set each day’s hours, block a court, and charge peak rates for the busy hours.'],
+  ['Open Play', '/_blob/1513846d28daf4420441a7e0942740f8', 'The open play page with upcoming sessions', 'Open play on the same grid.', 'Post a session on any courts. Nobody can book over it, and it’s never billed.'],
+  ['Courts', '/_blob/f80052bff43835e52250a0cffaff7acc', 'The courts page: courts grouped by sport, each with its rate', 'Every court, by sport.', 'Add as many as you have, each with its photos and its own rate.'],
+  ['Reports', '/_blob/c8eca424069b23cf025b3185da30146a', 'The fee statement for this month', 'Money, in the open.', 'Each day’s earnings, and Plotline’s fees as they add up.'],
+  ['Settings', '/_blob/128be4c712315d00ba060937ea99353e', 'Venue settings, from the venue profile to policies', 'Your venue, your rules.', 'Your profile, up to 10 payment accounts, booking rules and house rules.']
+];
+const t = T[s.tab];
+
+const F = [
+  ['Players', [['Do my players need an app?', 'No. Your page opens in any phone browser, straight from a Messenger or Facebook link. Players can book as a guest or sign in.'],['Can players see their booking later?', 'Yes. Each booking has a private link that opens without an account, and signed-in players find it under My bookings.'],['What if a player books and doesn’t pay?', 'The slot is held for a set time. If no payment or proof arrives, it goes back on sale by itself, and nothing is billed.'],['What if a player cancels?', 'Until they pay, they can cancel online and nothing is billed. Then they ask you to move or cancel it.'],['Can I cancel or move a booking?', 'Yes. Move it to another court or time in the same sport; the player sees your reason. If you cancel it, the player gets the fee back and you aren’t billed.']]],
+  ['Money', [['How do I pay Plotline?', 'One invoice a month for the fees your venue collected, with every booking listed. Pay by GCash or bank transfer.'],['Do I need a payment processor?', 'No. Players pay you directly into your GCash, Maya or bank (by QR code or transfer) and send a proof, and you approve it.'],['Does open play cost anything?', 'No. It shows on your grid so nobody books over it, and it is never billed.']]],
+  ['Your setup', [['Is there a limit on courts?', 'No. Add every court you have, in any mix of sports. Nothing extra per court.'],['Can I manage more than one facility?', 'Yes. Each branch is its own venue with its own booking page, and each is billed separately.'],['Can I change rates and hours later?', 'Any time from your admin pages. Your booking page updates right away.'],['Can my staff log in too?', 'Yes. We set up the logins for you and your team when we set up your venue.'],['Can I block off a court for maintenance?', 'Yes. Block any court, or all of them, for the hours you choose. Players can’t book those times, and blocked times are never billed.']]]
+];
+const day = (wd, d, slots, i) => ({ wd, n: d, slots, cls: i > 3 ? 'wide' : '', style: 'display:flex;flex-direction:column;align-items:center;gap:2px;border-radius:14px;padding:7px 2px;' + (i === 0 ? 'background:#4C6B3C;color:#FFFCF7;border:1px solid #4C6B3C' : 'background:#FFFCF7;border:1px solid #8C7B70') });
+return {
+showTop: this.props.part !== 'rest', showRest: this.props.part !== 'top',
+name: s.name, bigStyle: 'font-size:' + (n.length <= 14 ? 32 : n.length <= 20 ? 26 : n.length <= 28 ? 20 : 18) + 'px', city: s.city, courtsIn: s.courts, first: s.first, last: s.last, phone: s.phone, email: s.email, fb: s.fb, ok: s.ok,
+setName: set('name'), setCity: set('city'), setCourts: set('courts'), setFirst: set('first'), setLast: set('last'), setPhone: set('phone'), setEmail: set('email'), setFb: set('fb'), setOk: (e) => this.setState({ ok: e.target.checked }),
+slug, shownName: n || 'Your venue', inlineName: n || 'your venue', nextName: n || 'Your courts',
+shownCity: s.city.trim() || 'Your city or town',
+placeLine: (s.city.trim() || 'City or town') + ' · ' + (count ? plural(count) : 'number of courts'),
+courtsLine: count ? plural(count) : '3 courts',
+stepOne: s.step === 1, stepTwo: s.step === 2, sent: s.step === 3, notSent: s.step !== 3,
+stepNote: 'Step ' + s.step + ' of 2',
+formTitle: s.step === 2 ? 'Where do we reach you?' : 'Put your name on it',
+back: () => this.setState({ step: 1 }),
+next: (e) => { e.preventDefault(); this.setState({ step: s.step + 1 }); },
+again: () => this.setState({ step: 1 }),
+ballStyle: 'position:absolute;width:34px;height:34px;margin:-17px 0 0 -17px;' + (n ? 'left:86%;top:17.5%' : 'left:11%;top:79%'),
+closeLine: n ? 'Put ' + n + ' online' : 'Ready to stop answering “available pa po?”',
+closeBody: n ? 'Step 1 is already started. Finish it here and we’ll get in touch to build the real page.' : 'Free for your venue. Tell us about your courts and we’ll set you up.',
+days: [['TUE','12',today + ' slots'],['WED','13',slots(22)],['THU','14',slots(25)],['FRI','15',slots(14)],['SAT','16','Full'],['SUN','17',slots(6)],['MON','18',slots(26)],['TUE','19',slots(27)]].map((d, i) => day(d[0], d[1], d[2], i)),
+gridStyle: 'display:grid;grid-template-columns:76px repeat(' + shown + ',minmax(84px,1fr));gap:4px;padding-right:4px;padding-bottom:36px',
+gridCourts: Array.from({ length: shown }, (_, i) => ({ name: 'Pickleball ' + (i + 1), slots: free[i] + ' slots' })),
+gridCells, pickedCourt: 'Pickleball ' + (pick + 1),
+isWith, isBefore: !isWith, withStyle: isWith ? segOn : segOff, beforeStyle: isWith ? segOff : segOn,
+showWith: () => this.setState({ mode: 'with' }), showBefore: () => this.setState({ mode: 'before' }),
+boardNote: isWith ? 'A sample day. Every hour is booked, open or closed.' : 'A sample day. The same players, and nobody is sure.',
+boardRef: (el) => { if (el && !this.scrolled) { this.scrolled = true; requestAnimationFrame(() => { el.scrollLeft = (el.scrollWidth - 88) * 11 / 16; }); } },
+courts, freeLines,
+proofs: [{ who: 'Mika S. · Pickleball 1', when: '4 PM · ₱810 · GCash' }, { who: 'Diego C. · Pickleball 2', when: '6 PM · ₱810 · Maya' }, { who: 'Joy A. · Badminton 1', when: '8 PM · ₱710 · GCash' }],
+chats: [{ text: 'Available pa po Court 2 mamayang 6?', who: 'Diego', time: '4:12 PM' }, { text: 'Pwede pa reserve bukas 6 to 8 AM?', who: 'Ana', time: '4:20 PM' }, { text: 'Magkano po per hour sa badminton?', who: 'Lea', time: '4:31 PM' }, { text: 'Sent na po GCash, pa-check po', who: 'Mika', time: '4:47 PM' }, { text: 'Court 2 at 6 po ha, papunta na kami', who: 'Paolo', time: '5:02 PM' }],
+tabs: T.map((x, i) => ({ label: x[0], on: i === s.tab, pick: () => this.setState({ tab: i }), style: 'width:100%;min-height:50px;padding:0 16px;border:0;border-bottom:1px solid #5A4A42;border-radius:0;text-align:left;cursor:pointer;font:700 17px DM Sans,system-ui,sans-serif;white-space:nowrap;' + (i === s.tab ? 'background:#B7C4A8;color:#3B2F2A' : 'background:transparent;color:#F5EFE6') })),
+tab: { src: t[1], alt: t[2], title: t[3], body: t[4], phone: t[5] || '', phoneAlt: t[6] || '' }, shotPad: t[5] ? '9%' : '0px',
+rates: [200, 300, 400, 600].map((v) => ({ v, on: v === s.rate, style: v === s.rate ? on : off, pick: () => this.setState({ rate: v }) })),
+hrs: [1, 2, 3].map((v) => ({ v, on: v === s.hours, style: v === s.hours ? on : off, pick: () => this.setState({ hours: v }) })),
+pays: (s.rate * s.hours + 10).toLocaleString('en-PH'), keep: (s.rate * s.hours).toLocaleString('en-PH'),
+faqTabs: F.map((x, i) => ({ label: x[0], on: i === s.faq, pick: () => this.setState({ faq: i }), style: pill + (i === s.faq ? 'border:1.5px solid #3B2F2A;background:#3B2F2A;color:#F5EFE6' : 'border:1.5px solid #8C7B70;background:transparent;color:#3B2F2A') })),
+faqs: F[s.faq][1].map(([q, a]) => ({ q, a }))
+};
+}
+}
+</script>
+</body>
+</html>

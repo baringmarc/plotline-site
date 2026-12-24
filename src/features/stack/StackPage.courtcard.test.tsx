@@ -11,8 +11,8 @@
 //   score input has an associated, visible `<label>` (not `.sr-only`) whose text holds that team's names
 //   ("Ana & Carla"); the input's accessible name stays `${board.scoreFor} ${team}`, team A first;
 // - on the player view the "vs" text (`board.vs`) is in an element with class `stack-vs`, between the two teams; the
-//   lines are drawn by CSS in `src/styles/global.css` (`.stack-vs` as a flex or grid row with `::before`/`::after` or
-//   child lines), not by dash characters in the DOM. Since T10.3a the board's court card is drawn as a court, a button
+//   lines are drawn by CSS in `src/styles/stack.css` (in global.css until T11.9): `.stack-vs` as a flex or grid row with
+//   `::before`/`::after` or child lines, not by dash characters in the DOM. Since T10.3a the board's court card is drawn as a court, a button
 //   per side, so it has the two teams but no "vs" row to check; since T10.5 the TV's court is drawn too, and its teams
 //   are one sentence for screen readers, "Ana & Carla vs Ben & Dino" (`tv.vs`).
 import { render, screen, within } from '@testing-library/react'
@@ -20,7 +20,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { paddleStack } from '../../config/site'
-import css from '../../styles/global.css?raw'
+import css from '../../styles/stack.css?raw'
 import { createSession, fillCourts } from './engine'
 import { StackPage } from './StackPage'
 import { saveStack } from './storage'
@@ -210,7 +210,7 @@ describe('T8.2 (2): the two teams on the court cards', () => {
   })
 })
 
-describe('T8.2 (2): global.css draws the vs lines', () => {
+describe('T8.2 (2): stack.css draws the vs lines', () => {
   /** Every `selector { body }` rule, with media queries opened up, split into one entry per selector. */
   const rules = [...css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^{}]*)\}/g)].flatMap((m) =>
     m[1]

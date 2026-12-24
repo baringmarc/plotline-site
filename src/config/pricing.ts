@@ -5,7 +5,7 @@ export const pricing = {
   currency: '₱',
   /** Per confirmed online booking, paid by the player at checkout. */
   bookingFee: 10,
-  /** Never billed, to the venue or the player. The first one is named in the short version. */
+  /** Never billed, to the venue or the player. */
   notBilled: ['Open play sessions', 'Blocked-off times', 'Bookings you cancel (the player gets the fee back)'],
 }
 
