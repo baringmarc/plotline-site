@@ -461,7 +461,7 @@ describe('BookingPreview: what it replaces is gone (T11.4)', () => {
     }
   })
 
-  it('their styles in global.css (the admin tour keeps .browser-bar and .chips)', () => {
+  it('their styles in global.css (the short version keeps .chips; .browser-bar went with T11.6, AdminTour.test.tsx)', () => {
     const css = readFileSync(at('src/styles/global.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
     const left = [...css.matchAll(/\.([a-z][\w-]*)/gi)].map((m) => m[1])
     const old = /^(walk|frame|scr|scr-.+|openplay-strip|venue-split|venue-list|also|pin|browser|browser-(url|banner|body|photos|pay|meta))$/

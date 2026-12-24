@@ -148,14 +148,14 @@ export type AdminShot = {
   height: number;
 };
 
-/** One tab of the admin tour: an admin page, its screenshots and two or three callouts. */
+/** One tab of the admin tour: an admin page, one line about it and its screenshot. */
 export type AdminTourTab = {
   id: string;
   label: string;
   title: string;
-  shots: AdminShot[];
+  body: string;
+  shot: AdminShot;
   phone?: AdminShot;
-  callouts: string[];
 };
 
 const desktop = (file: string, alt: string): AdminShot => ({
@@ -172,142 +172,99 @@ const phone = (file: string, alt: string): AdminShot => ({
 });
 
 /**
- * The owner's side: a tour of the seven admin pages, in the app's sidebar order, with real screenshots
- * of the demo venue. Only features court-booking-system ships today (SPEC §3.1 "Feature claims").
+ * The owner's side: seven admin pages, in the app's sidebar order, with real screenshots of the demo venue.
+ * Only features court-booking-system ships today (SPEC §3.1 "Feature claims").
  */
 export const adminTourHead = {
-  label: "Your side",
-  title: "Run your courts from your phone",
-  lead: "Every venue gets its own admin, on the computer at the counter or on your phone. These are its seven pages, shown with our demo venue.",
+  title: "Your admin, at the counter or on your phone",
+  tabsLabel: "Admin pages",
 };
 
 export const adminTour: AdminTourTab[] = [
   {
     id: "dashboard",
     label: "Dashboard",
-    title: "Today at a glance",
-    shots: [
-      desktop(
-        "dashboard-desktop.png",
-        "The admin dashboard: payment proofs to review, today’s bookings and the next booking",
-      ),
-      desktop(
-        "earnings-desktop.png",
-        "Earnings for this month: money collected, booking fees and booked hours",
-      ),
-    ],
-    phone: phone("dashboard-phone.png", "The same dashboard on a phone screen"),
-    callouts: [
-      "Every court and hour today, who is playing, and their reference.",
-      "Earnings for today, this week or this month, with booked hours.",
-      "Export your bookings and payments as CSV.",
-    ],
+    title: "Today at a glance.",
+    body: "Proofs to review, which courts are free now and who plays next.",
+    shot: desktop(
+      "dashboard-desktop.png",
+      "The admin dashboard: payment proofs to review and which courts are free now",
+    ),
+    phone: phone("dashboard-phone.png", "The dashboard on a phone"),
   },
   {
     id: "bookings",
     label: "Bookings",
-    title: "Payment proofs in a tap",
-    shots: [
-      desktop(
-        "bookings-desktop.png",
-        "The bookings list with a player’s payment proof open for review",
-      ),
-    ],
+    title: "Payment proofs in a tap.",
+    body: "Check the receipt, then approve it or reject it with a reason. Move a booking and the player sees why.",
+    shot: desktop(
+      "bookings-desktop.png",
+      "The bookings list with a player’s GCash proof open for review",
+    ),
     phone: phone(
       "bookings-phone.png",
-      "A payment proof under review on a phone screen",
+      "A payment proof under review on a phone",
     ),
-    callouts: [
-      "Check payment proofs: approve, or reject with a reason. You get a warning if the amount is off.",
-      "Move a booking to another court or time in the same sport. The player sees your reason.",
-    ],
   },
   {
     id: "schedule",
     label: "Schedule",
-    title: "Hours, closures and rates",
-    shots: [
-      desktop(
-        "schedule-desktop.png",
-        "Opening hours for each day of the week, with a week-at-a-glance chart",
-      ),
-    ],
-    callouts: [
-      "Set your opening hours for each day of the week.",
-      "Block off one court or the whole venue: blackouts nobody can book over.",
-      "Set peak and off-peak rates for the busy hours.",
-    ],
+    title: "Hours, closures and rates.",
+    body: "Set each day’s hours, block a court, and charge peak rates for the busy hours.",
+    shot: desktop(
+      "schedule-desktop.png",
+      "Opening hours for each day of the week",
+    ),
   },
   {
     id: "open-play",
     label: "Open Play",
-    title: "Open play on the same grid",
-    shots: [
-      desktop(
-        "open-play-desktop.png",
-        "The open play page with upcoming sessions",
-      ),
-    ],
-    callouts: [
-      "Post a session on any courts and hours, with your title and details.",
-      "Nobody can book over it, and it is never billed.",
-    ],
+    title: "Open play on the same grid.",
+    body: "Post a session on any courts. Nobody can book over it, and it’s never billed.",
+    shot: desktop(
+      "open-play-desktop.png",
+      "The open play page with upcoming sessions",
+    ),
   },
   {
     id: "courts",
     label: "Courts",
-    title: "Every court, by sport",
-    shots: [
-      desktop(
-        "courts-desktop.png",
-        "The courts page: courts grouped by sport, each with its hourly rate",
-      ),
-    ],
-    callouts: [
-      "Add as many courts as you have, grouped by sport.",
-      "Give each court its photos and its own hourly rate.",
-    ],
+    title: "Every court, by sport.",
+    body: "Add as many as you have, each with its photos and its own rate.",
+    shot: desktop(
+      "courts-desktop.png",
+      "The courts page: courts grouped by sport, each with its rate",
+    ),
   },
   {
     id: "reports",
     label: "Reports",
-    title: "Plotline’s fees, in the open",
-    shots: [
-      desktop(
-        "reports-desktop.png",
-        "The fee statement: this month’s booking fees so far and the month’s totals",
-      ),
-    ],
-    callouts: [
-      "See this month’s booking fees as they add up.",
-      "Each month’s totals and your past invoices in one place.",
-    ],
+    title: "Money, in the open.",
+    body: "Each day’s earnings, and Plotline’s fees as they add up.",
+    shot: desktop("reports-desktop.png", "The fee statement for this month"),
   },
   {
     id: "settings",
     label: "Settings",
-    title: "Your venue, your rules",
-    shots: [
-      desktop(
-        "settings-desktop.png",
-        "Venue settings in five groups, from the venue profile to policies",
-      ),
-    ],
-    callouts: [
-      "Your venue’s name, location and contact details.",
-      "Payment accounts and the instructions players see.",
-      "Booking window, payment hold, proof rejections and your waiver.",
-    ],
+    title: "Your venue, your rules.",
+    body: "Your profile, up to 10 payment accounts, booking rules and house rules.",
+    shot: desktop(
+      "settings-desktop.png",
+      "Venue settings, from the venue profile to policies",
+    ),
   },
 ];
 
 /**
- * "Watch the demo" under the tour: the scripted, silent admin video made in court-booking-system (T21.2), self-hosted
- * in public/admin-tour/. Click to play only. The captions are burned into the picture, so the track is off by default.
+ * The scripted, silent admin video made in court-booking-system (T21.2), self-hosted in public/admin-tour/. It takes
+ * the screenshot's place when asked for. The captions are burned into the picture, so the track is off by default.
  */
 export const adminDemo = {
-  title: "Watch the demo",
-  caption: "The admin in 70 seconds. No sound: the captions are on screen.",
+  watch: "Watch the admin in 70 seconds",
+  back: "Back to the screenshots",
+  label: "The Plotline admin in 70 seconds",
+  title: "A quick look around the admin.",
+  caption: "70 seconds, no sound: the captions are on screen.",
   width: 1280,
   height: 720,
   poster: "/admin-tour/admin-demo-poster.jpg",

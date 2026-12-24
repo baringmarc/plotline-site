@@ -273,34 +273,6 @@ section.white .vcard.skeleton { height: 90px; border-color: transparent; backgro
 .chips { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; padding: 0; margin: 0; }
 .chips span { display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 999px; background: var(--ok-soft); font-size: 15px; font-weight: 500; }
 .chips span::before { content: '✓'; color: var(--ok); font-weight: 700; flex: none; }
-.admin-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 24px; }
-.admin-tabs button { border: 1.5px solid var(--line); background: var(--bg); color: var(--text); font: 700 15px var(--sans); border-radius: 999px; padding: 9px 16px; cursor: pointer; }
-.admin-tabs button[aria-selected='true'] { background: var(--text); color: var(--bg); border-color: var(--text); }
-.admin-tabs button:focus-visible { outline: 3px solid var(--highlight); outline-offset: 2px; }
-.admin-panel { display: grid; gap: 28px; align-items: start; }
-.admin-panel[hidden] { display: none; }
-@media (min-width: 900px) {
-  .admin-panel { grid-template-columns: 1fr 300px; gap: 48px; }
-}
-.admin-shots { display: grid; gap: 20px; min-width: 0; }
-.admin-frame { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow); overflow: hidden; }
-.admin-frame .browser-bar { padding: 8px 12px; }
-.admin-frame img, .admin-phone img { display: block; max-width: 100%; height: auto; }
-.admin-frame img { width: 100%; }
-.admin-text h3 { margin: 0 0 12px; font-size: 22px; line-height: 1.2; }
-.admin-text ul { margin: 0; padding-left: 20px; display: grid; gap: 10px; color: var(--text-soft); font-size: 16px; }
-.admin-phone { margin-top: 24px; max-width: 220px; border: 6px solid var(--text); border-radius: 26px; overflow: hidden; box-shadow: var(--shadow); background: var(--surface); }
-.admin-phone img { width: 100%; }
-/* "Watch the demo" (T4.2): the silent admin video under the tour, a fixed 16:9 box so nothing shifts. */
-.admin-demo { margin-top: 48px; max-width: 880px; }
-.admin-demo h3 { margin: 0 0 6px; font-size: 22px; line-height: 1.2; }
-.admin-demo p { margin: 0 0 16px; color: var(--text-soft); font-size: 15px; }
-.admin-demo video { display: block; width: 100%; max-width: 100%; height: auto; aspect-ratio: 16 / 9; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow); }
-
-/* a browser window's top bar, over the tour's screenshots */
-.browser-bar { background: var(--panel); padding: 10px 14px; display: flex; gap: 6px; align-items: center; position: relative; }
-.browser-bar i { width: 9px; height: 9px; border-radius: 50%; background: var(--text-soft); opacity: 0.35; }
-
 /* what it costs: the two numbers, the worked example, where the money goes and a flat vs percentage table */
 .tiles { display: grid; gap: 16px; margin-bottom: 20px; }
 @media (min-width: 760px) { .tiles { grid-template-columns: 1fr 1fr; } }

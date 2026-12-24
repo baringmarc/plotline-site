@@ -9,7 +9,7 @@ import { themes } from './matrix.ts'
 const LONG = ['Sentrong Pampalakasan at Pickleball ng Barangay San Antonio de Padua, Cagayan', 'W'.repeat(80), 'PRJ Pickle Court']
 
 /** The sections Milestone 11 has rebuilt so far. */
-const REDESIGNED = '.hp-hero, #start, #players, #features, #final'
+const REDESIGNED = '.hp-hero, #start, #players, #features, #tour, #final'
 
 /** Answers the venue feed with these names (after `stubNetwork`, so it wins). */
 async function feed(page: Page, names: string[]): Promise<void> {
@@ -127,6 +127,27 @@ for (const theme of themes) {
     await axe(page)
   })
 
+  test(`the admin tour and its video, ${theme}`, async ({ page }, testInfo) => {
+    await stubNetwork(page)
+    await setTheme(page, theme)
+    // the video itself has its own test below; here only its place on the page counts
+    await page.route('**/admin-demo.{webm,mp4}', (route) => route.abort())
+    await open(page)
+    const tour = page.locator('#tour')
+    const shot = (await tour.locator('.hp-shots img').first().boundingBox())!
+    await tour.getByRole('button', { name: 'Watch the admin in 70 seconds' }).click()
+    const video = (await tour.locator('video').boundingBox())!
+    // the same width as the screenshots' place, 16:9, and never wider than the page
+    expect(video.width / video.height).toBeCloseTo(16 / 9, 1)
+    expect(video.x).toBeCloseTo(shot.x, 0)
+    await checkPage(page, testInfo, { name: `landing-video-${theme}`, cards: '#tour .hp-tour-stage' })
+    await axe(page)
+    await tour.getByRole('tab', { name: 'Settings' }).click()
+    await expect(tour.locator('video')).toHaveCount(0)
+    await expect(tour.getByRole('tab', { name: 'Settings' })).toBeInViewport({ ratio: 1 })
+    await checkPage(page, testInfo, { name: `landing-settings-${theme}`, cards: '#tour .hp-tour-stage' })
+  })
+
   test(`landing page menu, ${theme}`, async ({ page }, testInfo) => {
     await stubNetwork(page)
     await setTheme(page, theme)
@@ -237,6 +258,23 @@ test('on a phone held sideways, the sticky header’s menu scrolls to its last e
   await last.scrollIntoViewIfNeeded()
   await expect(last).toBeInViewport({ ratio: 1 })
   expect(await page.evaluate(() => window.scrollY)).toBe(0)
+})
+
+test('the admin video loads nothing until it is asked for, then plays without sound', async ({ page, browserName }) => {
+  await stubNetwork(page)
+  const asked: string[] = []
+  page.on('request', (r) => {
+    if (/admin-demo\./.test(r.url())) asked.push(r.url())
+  })
+  await open(page)
+  await page.locator('#tour').scrollIntoViewIfNeeded()
+  await page.waitForTimeout(500)
+  expect(asked).toEqual([])
+  await page.getByRole('button', { name: 'Watch the admin in 70 seconds' }).click()
+  const video = page.locator('#tour video')
+  await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.readyState), { message: browserName }).toBeGreaterThanOrEqual(2)
+  expect(await video.evaluate((v: HTMLVideoElement) => v.muted)).toBe(true)
+  await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.currentTime)).toBeGreaterThan(0)
 })
 
 test('the landing page holds still while it loads', async ({ page }) => {

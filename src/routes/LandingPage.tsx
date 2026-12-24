@@ -1,11 +1,11 @@
 import {
-  AdminTour,
   AtAGlance,
   Costs,
   Faq,
   ShortVersion,
 } from '../features/landing/sections'
 import { HomeBar } from '../components/HomeBar'
+import { AdminTour } from '../features/landing/AdminTour'
 import { BookingPreview } from '../features/landing/BookingPreview'
 import { ClosingBand } from '../features/landing/ClosingBand'
 import { DayBoard } from '../features/landing/DayBoard'

@@ -1,10 +1,12 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, within } from '@testing-library/react'
+import { fireEvent, render, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState, type ReactNode } from 'react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
+  adminDemo,
+  adminTour,
   atAGlance,
   contactAnchor,
   costs,
@@ -25,9 +27,9 @@ import {
   AtAGlance,
   Costs,
   Faq,
-  AdminTour,
   ShortVersion,
 } from './sections'
+import { AdminTour } from './AdminTour'
 import { BookingPreview } from './BookingPreview'
 import { ClosingBand } from './ClosingBand'
 import { DayBoard } from './DayBoard'
@@ -166,6 +168,10 @@ describe('the hero moved out of sections.tsx (T11.1)', () => {
 
   it('nor PlayerSide and Highlights: BookingPreview.tsx replaces them (T11.4)', () => {
     for (const name of ['PlayerSide', 'Highlights']) expect(sectionsModule, name).not.toHaveProperty(name)
+  })
+
+  it('nor AdminTour, AdminDemo and nextTab: AdminTour.tsx and tabKeys.ts replace them (T11.6)', () => {
+    for (const name of ['AdminTour', 'AdminDemo', 'nextTab']) expect(sectionsModule, name).not.toHaveProperty(name)
   })
 })
 
@@ -575,11 +581,11 @@ function words(text: string | null | undefined): number {
 
 /**
  * The section's body copy: the words of all its `<p>` elements (T2.1 acceptance, 2026-11-02), a drawing's own words and
- * its text for screen readers aside (T11.4).
+ * its text for screen readers aside (T11.4), and the panels of the tabs not chosen (T11.6).
  */
 function bodyWords(container: HTMLElement): number {
   return [...container.querySelectorAll('p')]
-    .filter((p) => !p.closest('[aria-hidden="true"], .sr-only'))
+    .filter((p) => !p.closest('[aria-hidden="true"], .sr-only, [hidden]'))
     .reduce((n, p) => n + words(p.textContent), 0)
 }
 
@@ -598,6 +604,17 @@ describe('body copy word cap (T2.1)', () => {
       expect(bodyWords(container)).toBeLessThanOrEqual(MAX_BODY_WORDS)
     },
   )
+
+  it('the admin tour has at most 90 on every page of it, with the screenshots and with the video (T11.6)', async () => {
+    const user = userEvent.setup()
+    const { container, getByRole } = render(<AdminTour />)
+    for (const t of adminTour) {
+      await user.click(getByRole('tab', { name: t.label }))
+      expect(bodyWords(container), t.id).toBeLessThanOrEqual(MAX_BODY_WORDS)
+      await user.click(getByRole('button', { name: adminDemo.watch }))
+      expect(bodyWords(container), `${t.id}, the video`).toBeLessThanOrEqual(MAX_BODY_WORDS)
+    }
+  })
 
   it('each FAQ group has at most 120 words of answers', () => {
     expect(faqGroups).toHaveLength(3)
@@ -703,14 +720,14 @@ describe('Faq groups (T2.1)', () => {
 /**
  * Every shipped feature the page names (SPEC §3.1 "Feature claims"). A task may move one, and only drop it with the
  * section SPEC takes away: "Your venue, your way" went with T11.4 (§6, 2026-12-24), and with it the banner, the social
- * links and the booking emails, which the approved mock doesn't name. "Up to 10 payment accounts" comes back in the
- * admin tour's Settings (T11.6, from the mock).
+ * links and the booking emails, which the approved mock doesn't name. "Up to 10 payment accounts" is back in the admin
+ * tour's Settings (T11.6, from the mock), and "booked hours" went with the tour's Earnings shot and callouts.
  */
 const FEATURE_CLAIMS: [string, RegExp][] = [
   ['peak and off-peak rates', /peak and off-peak/i],
-  ['hours and blackouts', /blackout/i],
+  ['blocking off a court', /blackout|\bblock (off )?(a|one|any) court/i],
   ['earnings', /earnings/i],
-  ['booked hours', /booked hours/i],
+  ['up to 10 payment accounts', /up to 10 payment accounts/i],
   ['CSV export', /CSV/],
   ['payment proofs', /payment proofs?/i],
   ['move a booking', /move a (confirmed )?booking/i],
@@ -755,8 +772,10 @@ describe('a different booking fee, across the page (T2.1)', () => {
       return { pricing, peso: (n: number) => `${pricing.currency}${n.toLocaleString('en-PH')}` }
     })
     const swapped = await import('./sections')
-    // The hero, the four steps (T11.3), the drawn booking page (T11.4), the day board (T11.5), the Venues section (T3.1)
-    // with an empty feed and the closing band (T11.2), from the same fresh module registry as the swapped pricing.
+    // The hero, the four steps (T11.3), the drawn booking page (T11.4), the day board (T11.5), the admin tour (T11.6),
+    // the Venues section (T3.1) with an empty feed and the closing band (T11.2), from the same fresh module registry as
+    // the swapped pricing.
+    const { AdminTour: SwappedTour } = await import('./AdminTour')
     const { Hero: SwappedHero } = await import('./Hero')
     const { ClosingBand: SwappedClosing } = await import('./ClosingBand')
     const { HowItWorks: SwappedSteps } = await import('./HowItWorks')
@@ -782,7 +801,7 @@ describe('a different booking fee, across the page (T2.1)', () => {
           </SwappedRouter>
         </rq.QueryClientProvider>
         <swapped.ShortVersion />
-        <swapped.AdminTour />
+        <SwappedTour />
         <swapped.Costs />
         <swapped.AtAGlance />
         <rq.QueryClientProvider client={venuesClient}>
@@ -960,6 +979,19 @@ describe('Faq tabs (T2.5)', () => {
     expect(tabs[0]).toHaveFocus()
   })
 
+  it.each(['ArrowUp', 'ArrowDown'])('%s changes nothing and still scrolls the page: these tabs stand side by side (T11.6)', async (key) => {
+    const user = userEvent.setup()
+    const { container, getAllByRole } = render(<Faq />)
+    const tabs = getAllByRole('tab')
+    for (const i of [0, 1, 2]) {
+      await user.click(tabs[i])
+      // fireEvent says false for an event whose default, the scrolling, was prevented
+      expect(fireEvent.keyDown(tabs[i], { key }), faqGroups[i].label).toBe(true)
+      expectSelected(container, tabs, i)
+      expect(tabs[i]).toHaveFocus()
+    }
+  })
+
   it('makes all thirteen questions reachable: each one is shown once its group’s tab is selected', async () => {
     const user = userEvent.setup()
     const { getByRole, getByText } = render(<Faq />)
@@ -982,7 +1014,7 @@ describe('Faq tabs (T2.5)', () => {
 
 describe('section heads (artifact design)', () => {
   // The redesigned sections (Milestone 11) have a head of their own, from the mock.
-  it.each(STATIC_SECTIONS.filter(([name]) => !['Hero', 'HowItWorks', 'BookingPreview', 'DayBoard', 'ClosingBand', 'ShortVersion'].includes(name)))(
+  it.each(STATIC_SECTIONS.filter(([name]) => !['Hero', 'HowItWorks', 'BookingPreview', 'DayBoard', 'AdminTour', 'ClosingBand', 'ShortVersion'].includes(name)))(
     '%s: its head is a plain left-aligned .shead, with no accent bar and no "left" modifier',
     (_, Section) => {
       const { container } = render(<Section />)

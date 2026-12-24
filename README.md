@@ -29,7 +29,7 @@ The live demo it links to is the product's demo venue: `https://claudex-courts.p
 | This is your venue | `BookingPreview` | The booking page and the payment screen, drawn in the name, city and number of courts typed in the form (`previewData.ts`), three facts, the demo venue |
 | The short version | `ShortVersion` | A two-column card: the cost in one line and a link to Pricing, beside what you get as ticked chips |
 | The same Tuesday | `DayBoard` | One sample day by court, before and with Plotline (`sampleDay.ts` works out the proofs and the open slots; the day itself is in `site.ts`) |
-| Your side | `AdminTour` | Tabbed tour of the seven admin pages with real screenshots (`public/admin-tour/`, made in court-booking-system), callouts of shipped features only; under them `AdminDemo`, the silent demo video (click to play, self-hosted) |
+| Your admin | `AdminTour` (`features/landing/AdminTour.tsx`) | Seven tabs of real screenshots (`public/admin-tour/`, made in court-booking-system), one line of shipped features each; a button puts the silent demo video (self-hosted) in their place |
 | What it costs | `Costs` | One Pricing section: two tiles, never billed, worked example as a stacked bar, "Where the money goes" timeline, flat vs percentage table (`features/landing/pricing.ts`), CTA |
 | At a glance | `AtAGlance` | Right after Pricing: four key figures, then the offer as a fact sheet in three groups |
 | Venues | `VenuesSection` | Reads `public_venues` (`features/venues/`); swipeable slider (`components/Slider.tsx`), two rows when 4+ venues; the demo card when the feed is empty. |

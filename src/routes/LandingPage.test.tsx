@@ -3,7 +3,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
-import { adminTourHead, closing, contact, dayBoard, howItWorks } from '../config/site'
+import { adminDemo, adminTourHead, closing, contact, dayBoard, howItWorks } from '../config/site'
 import { LandingPage } from './LandingPage'
 
 // No network: the reviews read, the venue feed and the forms are mocked at their api modules.
@@ -148,7 +148,7 @@ describe('LandingPage, the same Tuesday run two ways (T11.5)', () => {
     return { page, section }
   }
 
-  it('is #features, once, right before the admin tour, which is #tour until T11.6 replaces it', () => {
+  it('is #features, once, right before the admin tour, #tour', () => {
     const { page, section } = board()
     expect(within(section).getByRole('heading', { level: 2, name: 'The same Tuesday, run two ways' })).toBeVisible()
     const tour = section.nextElementSibling as HTMLElement
@@ -166,6 +166,28 @@ describe('LandingPage, the same Tuesday run two ways (T11.5)', () => {
     const form = within(page.querySelector<HTMLElement>(place)!)
     fireEvent.input(form.getByLabelText(contact.fields.venueName), { target: { value: 'Sample Pickle Park' } })
     expect(within(section).getByRole('heading', { name: 'Sample Pickle Park, Tuesday' })).toBeVisible()
+  })
+})
+
+describe('LandingPage, the admin tour (T11.6)', () => {
+  it('is #tour, in the old one’s place, with none of its words left', () => {
+    const page = renderPage()
+    const tour = page.querySelector<HTMLElement>('section#tour')!
+    expect(page.querySelector('section#features')?.nextElementSibling).toBe(tour)
+    expect(tour.nextElementSibling).toBe(page.querySelector('section#pricing'))
+    const title = 'Your admin, at the counter or on your phone'
+    expect(within(tour).getByRole('heading', { level: 2, name: title })).toBeVisible()
+    for (const old of ['Your side', 'Run your courts from your phone', 'Watch the demo']) {
+      expect(within(page).queryByText(old), old).toBeNull()
+    }
+  })
+
+  it('leaves no video on the page, nor anything that points at one, until it’s asked for', () => {
+    const page = renderPage()
+    expect(within(page).getByRole('button', { name: adminDemo.watch })).toBeVisible()
+    expect(page.querySelectorAll('video, track, iframe')).toHaveLength(0)
+    expect(page.innerHTML).not.toContain('admin-demo')
+    expect(document.head.innerHTML).not.toContain('admin-demo')
   })
 })
 

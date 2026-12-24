@@ -1,5 +1,6 @@
 /// <reference types="node" />
-// T4.2 Demo video in the tour: the config behind the "Watch the demo" block. Plan names: adminDemo (title, caption,
+// T4.2 Demo video in the tour: its config. Since T11.6 a button on each page of the tour, `watch`, puts it in the place
+// of the screenshots, and `back` puts them back (AdminTour.test.tsx). Plan names: adminDemo (title, caption, watch, back,
 // poster, sources [{src, type}] WebM first then MP4, captions {src, srclang, label}, width 1280, height 720).
 // Files live in public/admin-tour/ and are served from /admin-tour/.
 import { readFileSync, statSync } from 'node:fs'
@@ -28,8 +29,11 @@ function jpegSize(buf: Buffer): [number, number] {
 }
 
 describe('admin demo config (T4.2)', () => {
-  it('has a "Watch the demo" title', () => {
-    expect(adminDemo.title).toMatch(/watch the demo/i)
+  it('has the button’s two names, "Watch the admin in 70 seconds" and one for the way back, and a title (T11.6)', () => {
+    expect(adminDemo.watch).toBe('Watch the admin in 70 seconds')
+    expect(adminDemo.back.trim()).not.toBe('')
+    expect(adminDemo.back).not.toBe(adminDemo.watch)
+    expect(adminDemo.title.trim()).not.toBe('')
   })
 
   it('has a one-line caption that says how long it is (about 70 s) and that it has no sound', () => {
@@ -99,7 +103,9 @@ describe('admin demo config (T4.2)', () => {
   })
 
   it('claims nothing unshipped and types no peso amount in the demo copy', () => {
-    for (const s of [adminDemo.title, adminDemo.caption, adminDemo.captions.label]) {
+    const { title, caption, watch, back, captions, fallback } = adminDemo
+    for (const s of [title, caption, watch, back, captions.label, fallback]) {
+      expect(s, 'a string').toEqual(expect.any(String))
       expect(s).not.toMatch(/free trial|trial|sign[ -]?up|staff|walk-?ins?|₱\s?\d/i)
     }
   })

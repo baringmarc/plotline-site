@@ -36,6 +36,8 @@
 .hp-btn-sage:hover { background: var(--sage-dark); }
 .hp-btn-brown { background: var(--brown); color: var(--cream); }
 .hp-btn-brown:hover { background: var(--brown-soft); }
+.hp-btn-cream { background: var(--cream); color: var(--brown); }
+.hp-btn-cream:hover { background: var(--sand); }
 .hp-btn-line { border-color: var(--cream); color: var(--cream); background: transparent; }
 .hp-btn-line:hover { background: rgba(245, 239, 230, 0.14); }
 
@@ -296,7 +298,7 @@
 
 /* The same Tuesday twice: one sample day by court (DayBoard.tsx). A dark band in both themes. */
 .hp-day { background: var(--brown); }
-.hp-day .hp-in { display: flex; flex-direction: column; gap: 44px; }
+.hp-day .hp-in { display: flex; flex-direction: column; gap: 44px; padding-bottom: 0; }
 .hp-day-head { display: flex; flex-wrap: wrap; gap: 20px 48px; align-items: end; justify-content: space-between; }
 .hp-day-head .hp-h2 { max-width: 14ch; }
 .hp-day-head .hp-lead { max-width: 38ch; color: var(--sand); }
@@ -359,6 +361,24 @@
 .hp-chat li { display: flex; flex-direction: column; justify-content: space-between; gap: 8px; padding: 13px 15px; border-radius: 18px 18px 18px 4px; font-size: 15px; line-height: 1.4; }
 .hp-chat small { font-size: 13px; color: var(--brown-soft); }
 
+/* The admin's seven pages (AdminTour.tsx), on the same dark band as the day board. */
+.hp-tour { background: var(--brown); }
+.hp-tour .hp-in { display: grid; grid-template-columns: minmax(0, 360px) minmax(0, 1fr); gap: 48px; align-items: start; padding-top: 68px; }
+.hp-tour-side { display: flex; flex-direction: column; gap: 22px; min-width: 0; }
+.hp-tour h2 { margin: 0; font: 600 34px/1.08 var(--serif); text-wrap: balance; }
+.hp-tour-tabs { display: flex; flex-direction: column; border-top: 1px solid var(--brown-soft); }
+.hp-tour-tabs button { min-height: 50px; padding: 0 16px; border: 0; border-bottom: 1px solid var(--brown-soft); background: transparent; color: var(--cream); font: 700 17px var(--sans); text-align: left; white-space: nowrap; cursor: pointer; }
+.hp-tour-tabs button:hover { background: rgba(245, 239, 230, 0.08); }
+.hp-tour-tabs button[aria-selected='true'] { background: var(--sage); color: var(--brown); }
+.hp-tour-stage { min-width: 0; }
+.hp-shots { position: relative; }
+.hp-shots-two { padding-right: 9%; }
+.hp-shots img { display: block; box-sizing: border-box; width: 100%; height: auto; border-radius: 16px; background: var(--cream); box-shadow: 0 30px 60px rgba(0, 0, 0, 0.4); }
+.hp-shots .hp-shot-phone { position: absolute; right: 0; bottom: -26px; width: 23%; border: 6px solid var(--hp-board); border-radius: 22px; box-shadow: 0 24px 48px rgba(0, 0, 0, 0.45); }
+.hp-tour-video { display: block; width: 100%; height: auto; border-radius: 16px; background: var(--hp-board); box-shadow: 0 30px 60px rgba(0, 0, 0, 0.4); }
+.hp-tour-words { position: relative; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px 20px; padding-top: 34px; }
+.hp-tour-words p { flex: 1 1 380px; max-width: 44ch; margin: 0; font-size: 18px; line-height: 1.5; }
+
 /* The closing band: the same form again. */
 .hp-close { padding: 28px; background: var(--terracotta); }
 .hp-close-box {
@@ -395,6 +415,9 @@
   .hp-under { grid-template-columns: minmax(0, 1fr); }
   .hp-chat ul { display: flex; overflow-x: auto; padding-bottom: 4px; }
   .hp-chat li { flex: 0 0 230px; }
+  .hp-tour .hp-in { grid-template-columns: minmax(0, 1fr); gap: 28px; }
+  .hp-tour-tabs { flex-direction: row; gap: 8px; overflow-x: auto; border: 0; padding: 4px 4px 8px; margin: 0 -4px; }
+  .hp-tour-tabs button { flex: none; min-height: 46px; border: 1px solid var(--hp-edge); border-radius: 30px; }
   .hp-close-box { grid-template-columns: minmax(0, 1fr); }
   .hp-hero-now { max-width: 300px; }
   .hp-hero-now, .hp-hero-now:empty { min-height: 68px; } /* three lines, so the card clears the links above when there is one name */
@@ -451,6 +474,9 @@
   .hp-switch button { flex: 1; }
   .hp-open-slots { flex-wrap: wrap; }
   .hp-open-slots > p { flex: 1 1 180px; }
+  .hp-tour h2 { font-size: 30px; }
+  .hp-shots .hp-shot-phone { border-width: 3px; border-radius: 12px; bottom: -18px; }
+  .hp-tour-words p { flex-basis: 100%; font-size: 17px; }
   .hp-close { padding: 20px; }
   .hp-close-box { padding: 44px 20px; }
   .hp-hero-shade { background: linear-gradient(180deg, rgba(33, 26, 22, 0.8) 0%, rgba(33, 26, 22, 0.68) 52%, rgba(33, 26, 22, 0.66) 100%); }
