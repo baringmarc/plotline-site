@@ -21,6 +21,7 @@ import { TvBoard } from './TvBoard'
 import type { Game, Session } from './types'
 import { pushStep } from './undo'
 import { announce, callOutText, canSpeak, requestWakeLock, swapText } from './voice'
+import '../../styles/stack.css'
 
 const { board, ended: endedCopy, handoff: handoffCopy } = paddleStack
 

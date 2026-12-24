@@ -3,6 +3,8 @@ import { loadTurnstile, type TurnstileApi } from '../lib/turnstile'
 
 type Props = {
   siteKey: string
+  /** 'light' where the widget stands on a card that stays light in both themes. */
+  theme?: 'auto' | 'light'
   /** The token when the check passes, and '' when it expires or fails. */
   onToken: (token: string) => void
   /** Change it to get a fresh token: each token works once, so the form bumps it after a failed send. */
@@ -11,8 +13,8 @@ type Props = {
   onLoadError: () => void
 }
 
-/** Cloudflare's human check, following the page's light or dark theme and the form's width. */
-export function Turnstile({ siteKey, onToken, resetSignal, onLoadError }: Props) {
+/** Cloudflare's human check, as wide as the form, in the page's theme unless `theme` says otherwise. */
+export function Turnstile({ siteKey, theme = 'auto', onToken, resetSignal, onLoadError }: Props) {
   const box = useRef<HTMLDivElement>(null)
   const widget = useRef<{ api: TurnstileApi; id: string } | null>(null)
   // The latest callback, so the widget isn't rebuilt when the form re-renders.
@@ -30,7 +32,7 @@ export function Turnstile({ siteKey, onToken, resetSignal, onLoadError }: Props)
         if (cancelled || !box.current) return
         const id = api.render(box.current, {
           sitekey: siteKey,
-          theme: 'auto',
+          theme,
           size: 'flexible',
           callback: (token) => tokenRef.current(token),
           'expired-callback': () => tokenRef.current(''),
@@ -48,7 +50,7 @@ export function Turnstile({ siteKey, onToken, resetSignal, onLoadError }: Props)
       if (widget.current) widget.current.api.remove(widget.current.id)
       widget.current = null
     }
-  }, [siteKey])
+  }, [siteKey, theme])
 
   useEffect(() => {
     if (resetSignal === 0 || !widget.current) return

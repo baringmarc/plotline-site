@@ -39,7 +39,8 @@ Brand follows court-booking-system `docs/BRAND.md` and is binding for this redes
 
 - Real admin screenshots and a 70-second silent demo video of the demo venue (`public/admin-tour/`).
 - A live demo venue anyone can book on.
-- Two real venues live in the `public_venues` feed (Leonard's Pickleball, Cebu; PRJ Pickle Court Sports Center, Consolacion). Their photos and logos may be shown (user, 2026-12-11).
+- Three real venues live in the `public_venues` feed (checked 2026-12-24): Leonard's Pickleball, Cebu; PRJ Pickle Court Sports Center, Consolacion; Three S Paddle Court, Lapu-Lapu City. The photos and logos of the first two may be shown (user, 2026-12-11), and Three S's logo (user, 2026-12-24).
+- The homepage's main court picture is AI-made (user, 2026-12-24): never present it as a real venue.
 - No reviews or testimonials yet; no usage numbers. Never invent testimonials, venue counts, logos, booking totals or benchmarks.
 
 ## Product Principles

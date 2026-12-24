@@ -5,12 +5,13 @@
 // - each board court card (region `${board.court} ${n}`) has class `tone-${courtTone(n)}`;
 // - a side whose streak is 2 or more says `tv.streak(n)`: since T10.3a a side is a button (`board.sideWon(team, n)`)
 //   and the streak is its description (`aria-describedby`);
-// - the colour tokens `--court-1` … `--court-6` in `src/styles/global.css`, used by the `.tone-1` … `.tone-6` classes.
+// - the colour tokens `--court-1` … `--court-6` in `src/styles/stack.css` (T11.9; in global.css before), on `:root`,
+//   used by the `.tone-1` … `.tone-6` classes.
 import { render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { paddleStack } from '../../config/site'
-import css from '../../styles/global.css?raw'
+import css from '../../styles/stack.css?raw'
 import { StackPage } from './StackPage'
 import { saveStack } from './storage'
 import { courtTone } from './tvInfo'
@@ -128,9 +129,10 @@ describe('T8.6 board: win streaks', () => {
   })
 })
 
-describe('T8.6 colour tokens in global.css', () => {
-  it('defines --court-1 … --court-6', () => {
-    for (let n = 1; n <= 6; n++) expect(css, `--court-${n}`).toMatch(new RegExp(`--court-${n}\\s*:`))
+describe('T8.6 colour tokens in stack.css (T11.9)', () => {
+  it('defines --court-1 … --court-6 on :root, for the sheets on the body too', () => {
+    const root = [...css.matchAll(/:root\s*\{([^}]*)\}/g)].map((m) => m[1]).join('\n')
+    for (let n = 1; n <= 6; n++) expect(root, `--court-${n}`).toMatch(new RegExp(`--court-${n}\\s*:`))
     expect(css).not.toMatch(/--court-7\s*:/)
   })
 

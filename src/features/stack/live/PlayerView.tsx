@@ -27,6 +27,7 @@ import { sessionFromSnapshot } from './snapshot'
 import { useLiveViewer } from './useLiveViewer'
 import { STACK_LIFE_MS } from './viewer'
 import { gamesOf, whereIs } from './whereIs'
+import '../../../styles/stack.css'
 
 const { board, tv, viewer: copy, handoff } = paddleStack
 /** How often the minutes on court are worked out again. */

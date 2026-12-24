@@ -4,15 +4,13 @@ type Props = {
   /** Names the slider for screen readers, e.g. "Venues". */
   label: string
   children: ReactNode
-  /** Two rows filled top to bottom, then across: for long lists of small cards. */
-  twoRows?: boolean
 }
 
 /**
  * A horizontal card row using native scrolling with scroll-snap, so swiping works on phones.
  * The arrows move by as many columns as fit on screen, and each end greys out its arrow.
  */
-export function Slider({ label, children, twoRows = false }: Props) {
+export function Slider({ label, children }: Props) {
   const track = useRef<HTMLDivElement>(null)
   const [atStart, setAtStart] = useState(true)
   const [atEnd, setAtEnd] = useState(false)
@@ -46,13 +44,8 @@ export function Slider({ label, children, twoRows = false }: Props) {
     const t = track.current
     if (!t) return
     const trackLeft = t.getBoundingClientRect().left
-    // Where each column starts. Cards stacked in two rows share a column, so count each once.
-    const lefts: number[] = []
-    for (const card of Array.from(t.children)) {
-      const x = Math.round(card.getBoundingClientRect().left - trackLeft + t.scrollLeft)
-      if (!lefts.some((l) => Math.abs(l - x) < 4)) lefts.push(x)
-    }
-    lefts.sort((a, b) => a - b)
+    // Where each card starts.
+    const lefts = Array.from(t.children, (card) => Math.round(card.getBoundingClientRect().left - trackLeft + t.scrollLeft))
     if (lefts.length === 0) return
     const first = Math.max(0, lefts.findIndex((l) => l >= t.scrollLeft - 8))
     const colWidth = lefts.length > 1 ? lefts[1] - lefts[0] : t.clientWidth
@@ -73,7 +66,8 @@ export function Slider({ label, children, twoRows = false }: Props) {
 
   return (
     <div className="slider" role="region" aria-roledescription="carousel" aria-label={label}>
-      <div ref={track} className={twoRows ? 'track rows2' : 'track'}>
+      {/* Focusable, so the arrow keys scroll it too. */}
+      <div ref={track} className="track" role="group" aria-label={label} tabIndex={0}>
         {children}
       </div>
       <div className="varrows">
