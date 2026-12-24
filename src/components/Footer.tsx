@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import { site, stackLink } from '../config/site'
+import { reviews, site, stackLink } from '../config/site'
 
 export function Footer() {
   return (
@@ -10,6 +10,7 @@ export function Footer() {
         </span>
         <span>
           <Link to={stackLink.href}>{stackLink.label}</Link>
+          <Link to={reviews.link.href}>{reviews.link.label}</Link>
           <Link to="/terms">Terms</Link>
           <Link to="/privacy">Privacy</Link>
           {site.facebookUrl && (

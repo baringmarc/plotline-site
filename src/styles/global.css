@@ -225,7 +225,6 @@ section.dark .card { color: var(--text); }
 .track::-webkit-scrollbar { display: none; }
 .track > * { scroll-snap-align: start; }
 @media (min-width: 900px) { .track { grid-auto-columns: calc((100% - 48px) / 4); } }
-.track.rows2 { grid-template-rows: auto auto; }
 .varrows { display: flex; justify-content: center; gap: 10px; margin-top: 12px; }
 .varrow {
   width: 42px; height: 42px; border-radius: 50%; border: 1px solid var(--line); background: var(--surface); color: var(--text);
@@ -233,41 +232,18 @@ section.dark .card { color: var(--text); }
 }
 .varrow:disabled { opacity: 0.35; cursor: default; }
 
-/* venues: a card per venue, with a button to open its page */
-.venuerow { display: flex; flex-wrap: wrap; gap: 16px; }
-.vcard { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 18px 20px; max-width: 560px; flex: 1 1 360px; }
-section.white .vcard { background: var(--bg); }
-.vcard .badge {
-  width: 52px; height: 52px; border-radius: 14px; flex: 0 0 auto; display: grid; place-items: center; overflow: hidden;
-  background: var(--rose); color: var(--brown); font-family: var(--serif); font-weight: 700; font-size: 24px;
-}
-.vcard .badge img { width: 100%; height: 100%; object-fit: cover; }
-.vcard b { display: block; font: 600 19px var(--serif); line-height: 1.25; overflow-wrap: anywhere; }
-.vcard small { display: block; color: var(--text-soft); font-size: 15px; }
-.vcard .btn { margin-left: auto; padding: 10px 20px; font-size: 14px; }
-/* placeholder cards while the venue feed loads, the height of a real card */
-section.white .vcard.skeleton { height: 90px; border-color: transparent; background: linear-gradient(90deg, var(--skeleton), var(--skeleton-hi), var(--skeleton)); background-size: 200% 100%; }
-.venue-demo { margin: 20px 0 0; }
-.venue-demo a { color: var(--text-soft); font-weight: 600; }
-/* the venues and their reviews read as one section */
-#venues { padding-bottom: 56px; }
-#reviews { padding-top: 0; }
-#reviews .title { text-align: left; font-size: 26px; margin-bottom: 16px; }
-#reviews .sub { text-align: left; margin: 0 0 24px; max-width: 60ch; }
-
 /* reviews */
-.review { display: flex; flex-direction: column; gap: 10px; }
+.review { display: flex; flex-direction: column; gap: 10px; margin: 0; overflow-wrap: anywhere; }
 .review .stars { color: var(--highlight); letter-spacing: 2px; }
-.review p { margin: 0; flex: 1; }
-.review footer { color: var(--text-soft); font-size: 14px; }
-.review footer b { color: var(--text); }
-.skeleton { height: 150px; background: linear-gradient(90deg, var(--skeleton), var(--skeleton-hi), var(--skeleton)); background-size: 200% 100%; animation: shimmer 1.2s infinite; }
-@keyframes shimmer { to { background-position: -200% 0; } }
+.review blockquote { margin: 0; flex: 1; }
+.review figcaption { color: var(--text-soft); font-size: 14px; }
+.review figcaption b { color: var(--text); }
 .center { text-align: center; }
-.rvform { max-width: 560px; margin: 24px auto 0; }
+.rvform { margin: 24px 0 0; }
+.rvform ::placeholder { color: var(--text-soft); opacity: 1; }
 .starpick { display: flex; gap: 4px; }
-.starpick button { background: none; border: 0; font-size: 30px; cursor: pointer; color: var(--line); padding: 0 2px; }
-.starpick button.on { color: var(--highlight); }
+.starpick button { background: none; border: 0; font-size: 30px; cursor: pointer; color: transparent; -webkit-text-stroke: 1.5px var(--text-soft); padding: 0 2px; }
+.starpick button.on { color: var(--highlight); -webkit-text-stroke-color: var(--highlight); }
 
 /* chips: short ticked labels in a row (the short version) */
 .chips { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; padding: 0; margin: 0; }
@@ -424,10 +400,6 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--t
 @media (prefers-color-scheme: dark) {
   .eyebrow { color: var(--sage); }
 
-  /* cycle the palette across repeated cards */
-  .track > :nth-child(4n + 2) .badge { background: var(--sage); }
-  .track > :nth-child(4n + 3) .badge { background: var(--sand); }
-  .track > :nth-child(4n + 4) .badge { background: var(--terracotta); color: var(--cream); }
 
   .grid2 > .card { border-top: 3px solid var(--sage); }
   .grid2 > .card:nth-child(even) { border-top-color: var(--rose); }

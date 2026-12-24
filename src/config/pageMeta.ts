@@ -13,6 +13,9 @@ export const paddleStackMeta = {
   imageAlt: 'Paddle Stack: a free open-play queue for your pickleball group, at plotline.fit/paddle-stack',
 }
 
+/** index.html's own title, for a page that sets its own and is left again. */
+export const siteTitle = 'Plotline: online court booking for your venue'
+
 export type PageMeta = typeof paddleStackMeta & { noindex?: boolean }
 
 /**
@@ -28,4 +31,14 @@ export const liveStackMeta: PageMeta & { prefix: string } = {
   image: 'https://plotline.fit/og-paddle-stack.jpg',
   imageAlt: paddleStackMeta.imageAlt,
   noindex: true,
+}
+
+/** `/review` (T11.7): the review form's page. The site's own share picture. */
+export const reviewMeta: PageMeta = {
+  path: '/review',
+  title: 'Write a review | Plotline',
+  description: 'Do you book or run courts on Plotline? Write a review and tell others how it went.',
+  url: 'https://plotline.fit/review',
+  image: 'https://plotline.fit/og.jpg',
+  imageAlt: 'Plotline: online booking for your courts, free for your venue',
 }

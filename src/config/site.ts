@@ -115,29 +115,59 @@ export const shortVersion = {
   },
 };
 
-export type Venue = { name: string; location: string; url: string };
-
-/** The demo venue. Real venues come from the live feed (`public_venues`); the demo is never one of them. */
-export const demoVenue: Venue = {
-  name: "Claudex Courts",
-  location: "Our demo venue",
-  url: site.demoUrl,
-};
-
-export const venuesHead = {
-  label: "Venues",
-  title: "See a venue on Plotline",
-  lead: "Claudex Courts is our demo venue. Open it to see a booking page the way players see it.",
-  open: "Open the demo",
-};
-
-/** The Venues section once at least one approved venue is in the feed. */
-export const venuesLive = {
-  label: "Venues",
-  title: "Venues already booking online",
+/** "Players already book here": the live feed's venues, then the demo venue and the visitor's own place. */
+export const venues = {
+  title: "Players already book here",
   lead: "Courts that take bookings on Plotline. Open one to book the way your players would.",
-  open: "Book a court",
-  demo: "Or try our demo venue, Claudex Courts",
+  /** While no venue is in the feed, or it can't be read. */
+  titleDemo: "See a venue on Plotline",
+  leadDemo: "Open our demo venue to see a booking page the way players see it.",
+  loading: "Loading venues",
+  book: "Book a court",
+  showAll: (n: number) => `Show all ${n} venues`,
+  demo: {
+    title: "Book a slot at Claudex Courts, our demo venue",
+    body: "See what your players will see, from picking a court to the GCash QR.",
+    open: "Open the demo",
+  },
+  next: {
+    title: (name: string) => `${name}, next`,
+    sample: "Your courts",
+    steps: ["Start step 1", "Finish step 2"],
+    sent: "Thanks, we’ll be in touch",
+  },
+  stack: {
+    lead: "Running open play?",
+    link: "Paddle Stack rotates your courts and keeps the score.",
+    note: "Free, no account needed.",
+  },
+};
+
+/** Approved reviews under the venues (only when there is one), and the page to write one. */
+export const reviews = {
+  title: "What players and owners say",
+  sliderLabel: "Reviews",
+  stars: (n: number) => `${n} out of 5 stars`,
+  roles: { player: "Player", owner: "Venue owner" },
+  link: { href: "/review", label: "Write a review" },
+  page: {
+    title: "Write a review",
+    lead: "Do you book or run courts on Plotline? Tell others how it went. We read every review before it shows on the site.",
+  },
+  form: {
+    rating: "Rating",
+    star: (n: number) => (n === 1 ? "1 star" : `${n} stars`),
+    name: "Your name",
+    namePlaceholder: "e.g. Ana R.",
+    role: "I am a",
+    venue: "Venue",
+    optional: "(optional)",
+    venuePlaceholder: "The one you play at or run",
+    quote: "Your review",
+    consent: "You may show my review, with the name I give, on this site.",
+    send: "Send review",
+    sending: "Sending...",
+  },
 };
 
 /** One screenshot of the app's admin, made in court-booking-system (T21.1) and copied to public/admin-tour/. */

@@ -9,7 +9,7 @@ import { themes } from './matrix.ts'
 const LONG = ['Sentrong Pampalakasan at Pickleball ng Barangay San Antonio de Padua, Cagayan', 'W'.repeat(80), 'PRJ Pickle Court']
 
 /** The sections Milestone 11 has rebuilt so far. */
-const REDESIGNED = '.hp-hero, #start, #players, #features, #tour, #final'
+const REDESIGNED = '.hp-hero, #start, #players, #features, #tour, #venues, #final'
 
 /** Answers the venue feed with these names (after `stubNetwork`, so it wins). */
 async function feed(page: Page, names: string[]): Promise<void> {
@@ -61,7 +61,7 @@ for (const theme of themes) {
 
     // The page's blocks, one after another (the phone's bar floats over them), then the cards inside them.
     await checkPage(page, testInfo, { name: `landing-${theme}`, cards: 'main > *:not(.hp-bar)' })
-    await checkPage(page, testInfo, { name: `landing-cards-${theme}`, cards: '.card, .vcard' })
+    await checkPage(page, testInfo, { name: `landing-cards-${theme}`, cards: '.card, .hp-venue-grid > *' })
     await axe(page)
   })
 
@@ -146,6 +146,65 @@ for (const theme of themes) {
     await expect(tour.locator('video')).toHaveCount(0)
     await expect(tour.getByRole('tab', { name: 'Settings' })).toBeInViewport({ ratio: 1 })
     await checkPage(page, testInfo, { name: `landing-settings-${theme}`, cards: '#tour .hp-tour-stage' })
+  })
+
+  test(`venues and approved reviews, ${theme}`, async ({ page }, testInfo) => {
+    await stubNetwork(page)
+    await setTheme(page, theme)
+    // Leonard's has a photo; 24 venues with the worst names; one review as long as the form lets it be
+    const names = ['Leonard’s Pickleball', ...LONG, ...Array.from({ length: 20 }, (_, i) => `Venue ${i + 4}`)]
+    const venues = names.map((name, i) => ({ slug: i ? `venue-${i}` : 'leonards', name, city: i % 3 ? 'Consolacion' : null, logo_url: i === 1 ? 'acme/banner.webp' : null }))
+    const review = { name: 'Ana Maria Clara de los Reyes', role: 'owner', venue: 'W'.repeat(80), rating: 4, created_at: '2026-12-01T00:00:00Z' }
+    const reviews = ['Great courts. '.repeat(28).trim(), 'W'.repeat(400), 'Good.', 'Fast to book.'].map((quote, i) => ({ ...review, id: `r${i}`, quote }))
+    // the feed's picture is a photo of any shape: it fills its square
+    await page.route('**/storage/v1/object/public/venue-media/**', (route) => route.fulfill({ path: 'public/home/hero.webp' }))
+    for (const [table, rows] of Object.entries({ public_venues: venues, reviews })) {
+      await page.route(`**/rest/v1/${table}*`, (route) =>
+        route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(rows) }),
+      )
+    }
+    await open(page)
+    const section = page.locator('#venues')
+    await expect(section.locator('.hp-venue-large')).toContainText('Leonard’s Pickleball')
+    await expect(section.locator('#reviews figure')).toHaveCount(4)
+    const fromFeed = section.locator('img[src*="venue-media"]')
+    await fromFeed.scrollIntoViewIfNeeded()
+    await expect.poll(() => fromFeed.evaluate((i: HTMLImageElement) => i.naturalWidth)).toBeGreaterThan(0)
+    expect(await fromFeed.evaluate((i) => getComputedStyle(i).objectFit)).toBe('cover')
+    await checkPage(page, testInfo, { name: `landing-venues-${theme}`, cards: '.hp-venue-grid > *' })
+    await section.getByRole('button', { name: 'Show all 24 venues' }).click()
+    await expect(section.locator('.hp-venue-large, .hp-venue')).toHaveCount(24)
+    // the button is gone: the first venue it brought in has the focus
+    await expect(section.locator('.hp-venue-large, .hp-venue').nth(6)).toBeFocused()
+    await checkPage(page, testInfo, { name: `landing-all-venues-${theme}`, cards: '.hp-venue-grid > *' })
+    expect(await strayText(page, '#venues')).toEqual([])
+    await axe(page)
+  })
+
+  test(`the review page, ${theme}`, async ({ page }, testInfo) => {
+    await stubNetwork(page)
+    await setTheme(page, theme)
+    await page.route('**/functions/v1/site-review', (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' },
+        body: JSON.stringify({ ok: true, message: 'Thanks! We read every review before it shows here.' }),
+      }),
+    )
+    await open(page)
+    await page.getByRole('contentinfo').getByRole('link', { name: 'Write a review' }).click()
+    await expect(page.getByRole('heading', { level: 1, name: 'Write a review' })).toBeVisible()
+    await expect(page).toHaveTitle('Write a review | Plotline')
+    await checkPage(page, testInfo, { name: `review-${theme}`, cards: 'main form' })
+    await axe(page)
+    await page.getByRole('button', { name: '4 stars' }).click()
+    await page.getByLabel('Your name').fill('Ana R.')
+    await page.getByLabel('Your review').fill('Easy to book, and the courts were ready.')
+    await page.getByRole('checkbox').check()
+    await page.getByRole('button', { name: 'Send review' }).click()
+    await expect(page.getByRole('heading', { level: 2 })).toBeFocused()
+    await axe(page)
   })
 
   test(`landing page menu, ${theme}`, async ({ page }, testInfo) => {
@@ -275,6 +334,21 @@ test('the admin video loads nothing until it is asked for, then plays without so
   await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.readyState), { message: browserName }).toBeGreaterThanOrEqual(2)
   expect(await video.evaluate((v: HTMLVideoElement) => v.muted)).toBe(true)
   await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.currentTime)).toBeGreaterThan(0)
+})
+
+test('the venues have three placeholders while the feed loads, each with a height', async ({ page }, testInfo) => {
+  await stubNetwork(page)
+  await page.route('**/rest/v1/public_venues*', () => {}) // never answers, so the page never goes quiet: no `open` here
+  await page.goto('/')
+  const wait = page.locator('#venues').getByRole('status')
+  await wait.scrollIntoViewIfNeeded()
+  const boxes = await wait.locator('span').evaluateAll((all) => all.map((e) => e.getBoundingClientRect()).map((b) => [b.width, b.height]))
+  expect(boxes).toHaveLength(3)
+  for (const [width, height] of boxes) {
+    expect(width).toBeGreaterThan(200)
+    expect(height).toBeGreaterThan(100)
+  }
+  await checkPage(page, testInfo, { name: 'landing-venues-loading', cards: '.hp-venue-wait span' })
 })
 
 test('the landing page holds still while it loads', async ({ page }) => {

@@ -38,6 +38,8 @@
 .hp-btn-brown:hover { background: var(--brown-soft); }
 .hp-btn-cream { background: var(--cream); color: var(--brown); }
 .hp-btn-cream:hover { background: var(--sand); }
+.hp-btn-edge { border-color: var(--text); color: var(--text); background: transparent; }
+.hp-btn-edge:hover { background: var(--shadow-soft); }
 .hp-btn-line { border-color: var(--cream); color: var(--cream); background: transparent; }
 .hp-btn-line:hover { background: rgba(245, 239, 230, 0.14); }
 
@@ -379,6 +381,52 @@
 .hp-tour-words { position: relative; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px 20px; padding-top: 34px; }
 .hp-tour-words p { flex: 1 1 380px; max-width: 44ch; margin: 0; font-size: 18px; line-height: 1.5; }
 
+/* "Players already book here" (VenuesSection.tsx): cards on twelve columns, two on a tablet, one on a phone. */
+.hp-venues { background: var(--bg); }
+@media (prefers-color-scheme: dark) { .hp-venues { background: var(--bg-alt); } } /* apart from the admin's brown band above */
+.hp-venues .hp-in { display: flex; flex-direction: column; gap: 40px; }
+.hp-venues-head { display: flex; flex-wrap: wrap; gap: 20px 48px; align-items: end; justify-content: space-between; }
+.hp-venues-head .hp-h2 { max-width: 12ch; }
+.hp-venues-head .hp-lead { max-width: 38ch; color: var(--text-soft); }
+.hp-venue-grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 20px; }
+.hp-venue-grid > * { grid-column: span var(--span, 12); box-sizing: border-box; min-width: 0; overflow-wrap: anywhere; }
+.hp-venue-grid > :not(.hp-btn, .hp-venue-wait) { border-radius: 24px; }
+.hp-venue-grid b, .hp-venue-grid h3 { display: block; margin: 0; font: 700 24px/1.12 var(--serif); }
+.hp-venue-grid small { display: block; font-size: 15px; }
+.hp-venue-large { --span: 7; grid-row: span 2; position: relative; display: flex; align-items: flex-end; min-height: 360px; overflow: hidden; background: var(--brown); color: var(--cream); text-decoration: none; }
+.hp-venue-large img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.hp-venue-plate { position: relative; flex: 1; min-width: 0; margin: 18px; padding: 18px 22px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 24px; border-radius: 16px; background: var(--brown); }
+.hp-venue-plate > span:first-child { min-width: 0; }
+.hp-venue-plate b { font-size: 28px; line-height: 1.1; }
+.hp-venue-plate small { color: var(--sand); }
+.hp-venue { display: flex; align-items: center; gap: 20px; padding: 22px; border: 1px solid var(--line); background: var(--surface); color: var(--text); text-decoration: none; }
+.hp-venue-logo { flex: none; display: grid; place-items: center; width: 124px; height: 124px; border-radius: 16px; overflow: hidden; background: var(--rose); color: var(--brown); font: 700 48px var(--serif); }
+.hp-venue-logo img { width: 100%; height: 100%; object-fit: cover; }
+.hp-venue-logo .hp-venue-own { object-fit: contain; background: #fff; }
+.hp-venue-words { min-width: 0; display: flex; flex-direction: column; gap: 5px; font-size: 15px; }
+.hp-venue-words small { color: var(--text-soft); }
+.hp-venue-words span { color: var(--ok); font-weight: 700; }
+.hp-venue-small .hp-venue-logo { width: 84px; height: 84px; }
+.hp-venue:hover .hp-venue-words span, .hp-venue-next:hover span { text-decoration-thickness: 2px; }
+.hp-venue:hover .hp-venue-words span { text-decoration: underline; text-underline-offset: 3px; }
+.hp-venue-all { --span: 12; justify-self: center; }
+.hp-venue-wait { --span: 12; display: grid; grid-template-columns: 7fr 5fr; grid-template-rows: 170px 170px; gap: 20px; }
+.hp-venue-wait span { border-radius: 24px; background: linear-gradient(90deg, var(--skeleton), var(--skeleton-hi), var(--skeleton)); background-size: 200% 100%; animation: hp-shimmer 1.2s infinite; }
+@keyframes hp-shimmer { to { background-position: -200% 0; } }
+.hp-venue-wait span:first-child { grid-row: span 2; }
+.hp-venue-demo { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 18px 32px; padding: 28px; background: var(--rose); color: var(--brown); }
+.hp-venue-demo > div { max-width: 38ch; }
+.hp-venue-demo h3 { font-size: 26px; }
+.hp-venue-demo p { margin: 6px 0 0; font-size: 16px; line-height: 1.5; }
+.hp-venue-next { display: flex; flex-direction: column; justify-content: center; gap: 6px; padding: 24px 28px; border: 2.5px dashed var(--highlight); color: var(--highlight); text-decoration: none; }
+.hp-venue-next b { font-size: 26px; }
+.hp-venue-next span { font-weight: 700; font-size: 16px; text-decoration: underline; text-underline-offset: 3px; }
+.hp-venue-stack { margin: 0; border-top: 1px solid var(--line); padding-top: 24px; font-size: 17px; line-height: 1.5; color: var(--text-soft); }
+.hp-venue-stack a { color: var(--text); font-weight: 700; }
+.hp-reviews-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 24px; margin-bottom: 16px; }
+.hp-reviews-head h3 { margin: 0; font-size: 28px; }
+.hp-reviews-head a { color: var(--text); font-weight: 700; }
+
 /* The closing band: the same form again. */
 .hp-close { padding: 28px; background: var(--terracotta); }
 .hp-close-box {
@@ -418,6 +466,10 @@
   .hp-tour .hp-in { grid-template-columns: minmax(0, 1fr); gap: 28px; }
   .hp-tour-tabs { flex-direction: row; gap: 8px; overflow-x: auto; border: 0; padding: 4px 4px 8px; margin: 0 -4px; }
   .hp-tour-tabs button { flex: none; min-height: 46px; border: 1px solid var(--hp-edge); border-radius: 30px; }
+  .hp-venue-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .hp-venue-grid > * { grid-column: auto; }
+  .hp-venue-large, .hp-venue-last, .hp-venue-all, .hp-venue-wait { grid-column: 1 / -1 !important; }
+  .hp-venue-large { grid-row: auto; min-height: 420px; }
   .hp-close-box { grid-template-columns: minmax(0, 1fr); }
   .hp-hero-now { max-width: 300px; }
   .hp-hero-now, .hp-hero-now:empty { min-height: 68px; } /* three lines, so the card clears the links above when there is one name */
@@ -477,6 +529,15 @@
   .hp-tour h2 { font-size: 30px; }
   .hp-shots .hp-shot-phone { border-width: 3px; border-radius: 12px; bottom: -18px; }
   .hp-tour-words p { flex-basis: 100%; font-size: 17px; }
+  .hp-venue-grid, .hp-venue-wait { grid-template-columns: minmax(0, 1fr); }
+  .hp-venue-wait { grid-template-rows: 340px 118px 118px; }
+  .hp-venue-wait span:first-child { grid-row: auto; }
+  .hp-venue-large { min-height: 340px; }
+  .hp-venue-plate { margin: 12px; padding: 16px 18px; }
+  .hp-venue-plate b { font-size: 24px; }
+  .hp-venue { gap: 16px; padding: 16px; }
+  .hp-venue-logo { width: 84px; height: 84px; }
+  .hp-venue-demo, .hp-venue-next { padding: 22px 20px; }
   .hp-close { padding: 20px; }
   .hp-close-box { padding: 44px 20px; }
   .hp-hero-shade { background: linear-gradient(180deg, rgba(33, 26, 22, 0.8) 0%, rgba(33, 26, 22, 0.68) 52%, rgba(33, 26, 22, 0.66) 100%); }
@@ -488,4 +549,7 @@
   .hp-bar .hp-btn-sage { flex: 1.5; }
   .hp-bar[hidden] { display: none; }
 }
-@media (prefers-reduced-motion: reduce) { .hp-ball { transition: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .hp-ball { transition: none; }
+  .hp-venue-wait span { animation: none; }
+}

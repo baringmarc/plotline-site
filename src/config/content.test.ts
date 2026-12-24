@@ -5,16 +5,84 @@ import html from '../../index.html?raw'
 import legalSource from './legal.ts?raw'
 import source from './site.ts?raw'
 import * as content from './site'
-import { demoVenue, faqGroups, hero, messageLink, shortVersion, site } from './site'
+import { faqGroups, hero, messageLink, shortVersion, site } from './site'
 
 describe('site content', () => {
   it('has no sample or example values left', () => {
     for (const text of [source, html]) expect(text).not.toMatch(/example\.com|your-page|Sample /)
   })
 
-  it('keeps only the demo venue in config, linked to the demo; real venues come from the live feed (T3.1)', () => {
-    expect(demoVenue).toEqual(expect.objectContaining({ name: 'Claudex Courts', url: site.demoUrl }))
-    expect(content).not.toHaveProperty('venues')
+  it('names only the demo venue in config, linked to the demo; real venues come from the live feed (T3.1, T11.7)', () => {
+    expect(site.demoUrl).toBe('https://claudex-courts.plotline.fit')
+    expect(content.venues.demo.title).toContain('Claudex Courts')
+    // `venues` is the section's words, not a list; the feed's Leonard's and Three S have their pictures in venuePhotos.ts
+    expect(Array.isArray(content.venues)).toBe(false)
+    expect(source).not.toMatch(/Leonard|Three S\b|PRJ/)
+  })
+
+  it('has the words of "Players already book here", in place of the old Venues section\'s (T11.7)', () => {
+    const { venues } = content
+    expect(venues).toMatchObject({
+      title: 'Players already book here',
+      lead: 'Courts that take bookings on Plotline. Open one to book the way your players would.',
+      book: 'Book a court',
+      demo: {
+        title: 'Book a slot at Claudex Courts, our demo venue',
+        body: 'See what your players will see, from picking a court to the GCash QR.',
+        open: 'Open the demo',
+      },
+      stack: {
+        lead: 'Running open play?',
+        link: 'Paddle Stack rotates your courts and keeps the score.',
+        note: 'Free, no account needed.',
+      },
+    })
+    expect(['Your courts', 'Sample Pickle Park'].map((name) => venues.next.title(name))).toEqual([
+      'Your courts, next',
+      'Sample Pickle Park, next',
+    ])
+    expect(venues.next.sample).toBe('Your courts')
+    for (const key of ['venuesHead', 'venuesLive']) expect(content, key).not.toHaveProperty(key)
+  })
+
+  it('says of the "next" card which step the form is at, or that it was sent (T11.7)', () => {
+    const { steps, sent } = content.venues.next
+    expect(steps).toHaveLength(2)
+    expect(steps[0]).toBe('Start step 1')
+    expect(steps[1]).toMatch(/\bstep 2\b/i)
+    expect(sent.trim()).not.toBe('')
+    expect(sent).not.toMatch(/\bstep\b/i)
+  })
+
+  it('says how many venues "show all" brings, and what is loading (T11.7)', () => {
+    const { showAll, loading } = content.venues
+    for (const n of [7, 24]) expect(showAll(n)).toMatch(new RegExp(`(?<!\\d)${n}(?!\\d)`))
+    expect(loading).toMatch(/venues/i)
+  })
+
+  it('doesn\'t say players already book here when only the demo shows (T11.7)', () => {
+    const { titleDemo, leadDemo } = content.venues
+    for (const words of [titleDemo, leadDemo]) {
+      expect(words.trim()).not.toBe('')
+      expect(words).not.toMatch(/already|courts that take bookings/i)
+    }
+    expect(leadDemo).toMatch(/\bdemo\b/i)
+  })
+
+  it('has the reviews\' words, the form\'s included (T11.7)', () => {
+    const { reviews } = content
+    expect(reviews.link).toEqual({ href: '/review', label: 'Write a review' })
+    expect(reviews.roles).toEqual({ player: 'Player', owner: 'Venue owner' })
+    expect([1, 4].map((n) => reviews.stars(n))).toEqual(['1 out of 5 stars', '4 out of 5 stars'])
+    expect([1, 4].map((n) => reviews.form.star(n))).toEqual(['1 star', '4 stars'])
+    for (const words of [reviews.title, reviews.sliderLabel, reviews.page.title, reviews.page.lead]) expect(words.trim()).not.toBe('')
+    // the consent PLATFORM.md §4 asks for: to show the review, with the name given
+    expect(reviews.form.consent).toMatch(/\bshow my review\b/i)
+    expect(reviews.form.consent).toMatch(/\bname\b/i)
+    expect(reviews.form.optional).toMatch(/optional/i)
+    const words = Object.values(reviews.form).filter((w) => typeof w === 'string')
+    expect(words).toHaveLength(11)
+    for (const w of words) expect(w.trim()).not.toBe('')
   })
 
   it('sends "Message us" to email until the Messenger link is set', () => {

@@ -1,19 +1,26 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
-import { describe, expect, it, vi } from 'vitest'
-import { adminDemo, adminTourHead, closing, contact, dayBoard, howItWorks } from '../config/site'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { adminDemo, adminTourHead, closing, contact, dayBoard, howItWorks, venues } from '../config/site'
+import type { PublicReview } from '../features/reviews/api'
 import { LandingPage } from './LandingPage'
 
 // No network: the reviews read, the venue feed and the forms are mocked at their api modules.
+const fetchApprovedReviews = vi.fn<() => Promise<PublicReview[]>>()
 vi.mock('../features/reviews/api', () => ({
-  fetchApprovedReviews: () => Promise.resolve([]),
+  fetchApprovedReviews: () => fetchApprovedReviews(),
   sendReview: vi.fn(),
 }))
 vi.mock('../features/venues/api', () => ({ fetchPublicVenues: () => Promise.resolve([]), DEMO_SLUG: 'claudex-courts' }))
 vi.mock('../features/contact/api', () => ({ sendContact: vi.fn() }))
 vi.mock('../components/Turnstile', () => ({ Turnstile: () => null }))
+
+beforeEach(() => {
+  fetchApprovedReviews.mockReset()
+  fetchApprovedReviews.mockResolvedValue([])
+})
 
 function renderPage(): HTMLElement {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -56,10 +63,64 @@ describe('LandingPage section order (T2.2)', () => {
       'pricing',
       'at-a-glance',
       'venues',
-      'reviews',
       'faq',
       'final',
     ])
+  })
+})
+
+describe('LandingPage, the venues and the reviews under them (T11.7)', () => {
+  /** The page and the venues' section. */
+  function venuesOn() {
+    const page = renderPage()
+    const section = page.querySelector<HTMLElement>('section#venues')
+    if (!section) throw new Error('no section#venues')
+    return { page, section }
+  }
+
+  it('says nothing about reviews while none is approved, and has no review form', async () => {
+    const { page, section } = venuesOn()
+    // the demo's title, once the empty feed is in; the reviews are read on the same visit
+    expect(await within(section).findByRole('heading', { level: 2, name: venues.titleDemo })).toBeVisible()
+    await waitFor(() => expect(fetchApprovedReviews).toHaveBeenCalled())
+    expect(page.querySelectorAll('[id="reviews"]')).toHaveLength(0)
+    for (const old of [/no reviews yet/i, /reviews could not load/i, 'What players and owners say']) {
+      expect(within(page).queryByText(old), String(old)).toBeNull()
+    }
+    expect(within(page).queryByRole('button', { name: /write a review/i })).toBeNull()
+  })
+
+  it('shows an approved review inside #venues, once, in no section of its own', async () => {
+    fetchApprovedReviews.mockResolvedValue([
+      { id: 'r1', name: 'Ana R.', venue: null, quote: 'Booked our Tuesday game in a minute.', role: 'player', rating: 5 },
+    ])
+    const { page, section } = venuesOn()
+    expect(await within(section).findByText(/Booked our Tuesday game in a minute\./)).toBeVisible()
+    expect(page.querySelectorAll('[id="reviews"]')).toHaveLength(1)
+    expect(section).toContainElement(page.querySelector<HTMLElement>('#reviews'))
+    expect(page.querySelector('section#reviews')).toBeNull()
+  })
+
+  it.each([
+    ['the hero', '.hp-hero'],
+    ['the closing band', '#final'],
+  ])('"<name>, next" carries the name typed in %s’s form, and its step', async (_, place) => {
+    const user = userEvent.setup({ delay: null })
+    const { page, section } = venuesOn()
+    await within(section).findByRole('heading', { level: 2, name: venues.titleDemo })
+    const next = () => section.querySelector('.hp-venue-next')
+    expect(next()).toHaveTextContent(venues.next.title(venues.next.sample))
+    expect(next()).toHaveTextContent(venues.next.steps[0])
+
+    const form = within(page.querySelector<HTMLElement>(place)!)
+    const fill = (label: string, value: string) => fireEvent.input(form.getByLabelText(label), { target: { value } })
+    fill(contact.fields.venueName, 'Sample Pickle Park')
+    expect(next()).toHaveTextContent('Sample Pickle Park, next')
+    fill(contact.fields.location, 'Pasig')
+    fill(contact.fields.courts, '3')
+    await user.click(form.getByRole('button', { name: contact.continue }))
+    expect(next()).toHaveTextContent(venues.next.steps[1])
+    expect(next()).not.toHaveTextContent(venues.next.steps[0])
   })
 })
 

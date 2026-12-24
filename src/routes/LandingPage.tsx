@@ -13,7 +13,6 @@ import { Hero } from '../features/landing/Hero'
 import { HowItWorks } from '../features/landing/HowItWorks'
 import { VenueDraftProvider } from '../features/landing/VenueDraftProvider'
 import { VenuesSection } from '../features/venues/VenuesSection'
-import { ReviewsSection } from '../features/reviews/ReviewsSection'
 
 /** The sections in the SPEC §3.1 order. Plain, tinted and dark backgrounds take turns. */
 export function LandingPage() {
@@ -28,7 +27,6 @@ export function LandingPage() {
       <Costs />
       <AtAGlance />
       <VenuesSection />
-      <ReviewsSection />
       <Faq />
       <ClosingBand />
       <HomeBar />

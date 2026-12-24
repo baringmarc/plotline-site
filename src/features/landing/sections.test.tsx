@@ -38,8 +38,9 @@ import { HowItWorks } from './HowItWorks'
 import { VenueDraftProvider } from './VenueDraftProvider'
 import { VenuesSection } from '../venues/VenuesSection'
 
-// No network: the venue feed (T3.1) and the form's send (T11.2) are mocked at their api modules.
+// No network: the venue feed (T3.1), the reviews under it (T11.7) and the form's send (T11.2) are mocked at their api modules.
 vi.mock('../venues/api', () => ({ fetchPublicVenues: () => Promise.resolve([]), DEMO_SLUG: 'claudex-courts' }))
+vi.mock('../reviews/api', () => ({ fetchApprovedReviews: () => Promise.resolve([]), sendReview: vi.fn() }))
 vi.mock('../contact/api', () => ({ sendContact: vi.fn() }))
 
 /** An empty venue feed, seeded in the cache, for the sections that read it. */
@@ -52,16 +53,19 @@ function EmptyFeed({ children }: { children: ReactNode }) {
   return <QueryClientProvider client={client}>{children}</QueryClientProvider>
 }
 
-/** The Venues section in its demo state (an empty feed), rendered at once from a seeded cache (T3.1). */
+/**
+ * The Venues section in its demo state (an empty feed), rendered at once from a seeded cache (T3.1), with nothing typed
+ * in the form whose name its last card carries (T11.7). Its other states: VenuesSection.test.tsx.
+ */
 function VenuesDemo() {
   return (
-    <EmptyFeed>
+    <WithForm>
       <VenuesSection />
-    </EmptyFeed>
+    </WithForm>
   )
 }
 
-/** What the two sections with the form in them need around them (T11.2): the shared draft, the router and React Query. */
+/** What the sections that share the form's draft and the feed need around them (T11.2): the draft, the router and React Query. */
 function WithForm({ children }: { children: ReactNode }) {
   return (
     <EmptyFeed>
@@ -796,6 +800,7 @@ describe('a different booking fee, across the page (T2.1)', () => {
               <SwappedSteps />
               <SwappedPreview />
               <SwappedBoard />
+              <SwappedVenues />
               <SwappedClosing />
             </SwappedDraft>
           </SwappedRouter>
@@ -804,9 +809,6 @@ describe('a different booking fee, across the page (T2.1)', () => {
         <SwappedTour />
         <swapped.Costs />
         <swapped.AtAGlance />
-        <rq.QueryClientProvider client={venuesClient}>
-          <SwappedVenues />
-        </rq.QueryClientProvider>
         <swapped.Faq />
       </>,
     )
@@ -1033,10 +1035,12 @@ describe('Venues (artifact design, moved to features/venues in T3.1)', () => {
     expect(sectionsModule).not.toHaveProperty('Venues')
   })
 
-  it('the demo state sits on a white section with one .vcard', () => {
+  it('the demo state is one section, #venues, with the demo’s card and the "next" card, and none of the old ones (T11.7)', () => {
     const { container } = render(<VenuesDemo />)
-    expect(container.querySelector('section#venues')).toHaveClass('white')
-    expect(container.querySelectorAll('.vcard')).toHaveLength(1)
+    expect(container.querySelectorAll('section')).toHaveLength(1)
+    const section = container.querySelector('section#venues')!
+    for (const card of ['.hp-venue-demo', '.hp-venue-next']) expect(section.querySelectorAll(card), card).toHaveLength(1)
+    expect(section.querySelector('.vcard, .venuerow, .shead')).toBeNull()
   })
 })
 

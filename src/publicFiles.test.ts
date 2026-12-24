@@ -1,6 +1,6 @@
 // @vitest-environment node
 /// <reference types="node" />
-// T5.6 Make the stack findable: public/sitemap.xml lists the four pages, robots.txt points at it, and Paddle
+// T5.6 Make the stack findable: public/sitemap.xml lists the site's pages, robots.txt points at it, and Paddle
 // Stack's share image exists at the size index.html's og:image:width/height declare (1200×630).
 import { existsSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -26,14 +26,12 @@ describe('public/sitemap.xml (T5.6)', () => {
     expect(existsSync(file('sitemap.xml'))).toBe(true)
   })
 
-  it('is a sitemaps.org urlset listing exactly /, /paddle-stack, /terms and /privacy on plotline.fit', () => {
+  it('is a sitemaps.org urlset listing exactly /, /paddle-stack, /review (T11.7), /terms and /privacy on plotline.fit', () => {
     const xml = readFileSync(file('sitemap.xml'), 'utf8')
     expect(xml.trimStart().startsWith('<?xml')).toBe(true)
     expect(xml).toMatch(/<urlset\b[^>]*xmlns="http:\/\/www\.sitemaps\.org\/schemas\/sitemap\/0\.9"/)
     const locs = [...xml.matchAll(/<loc>\s*([^<]*?)\s*<\/loc>/g)].map((m) => m[1])
-    expect([...locs].sort()).toEqual(
-      ['https://plotline.fit/', 'https://plotline.fit/paddle-stack', 'https://plotline.fit/privacy', 'https://plotline.fit/terms'].sort(),
-    )
+    expect([...locs].sort()).toEqual(['', 'paddle-stack', 'privacy', 'review', 'terms'].map((path) => `https://plotline.fit/${path}`))
   })
 })
 

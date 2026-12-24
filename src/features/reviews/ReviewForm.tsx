@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { reviews } from '../../config/site'
 import { validateReview, type ReviewPayload } from '../../lib/siteForms'
 import { useSendReview } from './hooks'
 
@@ -10,13 +11,14 @@ export function ReviewForm() {
   const [f, setF] = useState<Fields>(EMPTY)
   const [clientError, setClientError] = useState<string | null>(null)
   const started = useRef(0)
-  const form = useRef<HTMLFormElement>(null)
+  const thanks = useRef<HTMLHeadingElement>(null)
   const send = useSendReview()
+  const t = reviews.form
 
-  // The form opens from a button; bring it into view.
+  // The form, and the focus in it, are gone once it's sent.
   useEffect(() => {
-    form.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-  }, [])
+    if (send.isSuccess) thanks.current?.focus()
+  }, [send.isSuccess])
 
   const set = <K extends keyof Fields>(key: K, value: Fields[K]) => setF((prev) => ({ ...prev, [key]: value }))
 
@@ -38,7 +40,9 @@ export function ReviewForm() {
         <div className="tick" aria-hidden="true">
           ⭐
         </div>
-        <h3>{send.data.message}</h3>
+        <h2 ref={thanks} tabIndex={-1}>
+          {send.data.message}
+        </h2>
       </div>
     )
   }
@@ -47,7 +51,6 @@ export function ReviewForm() {
 
   return (
     <form
-      ref={form}
       className="card rvform stack"
       onSubmit={onSubmit}
       onFocus={() => {
@@ -55,16 +58,15 @@ export function ReviewForm() {
       }}
       noValidate
     >
-      <h3 style={{ margin: 0 }}>Write a review</h3>
       <fieldset style={{ border: 0, padding: 0, margin: 0 }}>
-        <legend className="sr-only">Rating</legend>
+        <legend className="sr-only">{t.rating}</legend>
         <div className="starpick">
           {[1, 2, 3, 4, 5].map((n) => (
             <button
               key={n}
               type="button"
               className={n <= f.rating ? 'on' : ''}
-              aria-label={n === 1 ? '1 star' : `${n} stars`}
+              aria-label={t.star(n)}
               aria-pressed={n === f.rating}
               onClick={() => set('rating', n)}
             >
@@ -74,30 +76,30 @@ export function ReviewForm() {
         </div>
       </fieldset>
       <label className="f">
-        Your name
-        <input maxLength={60} placeholder="e.g. Ana R." value={f.name} onChange={(e) => set('name', e.target.value)} autoComplete="name" />
+        {t.name}
+        <input maxLength={60} placeholder={t.namePlaceholder} value={f.name} onChange={(e) => set('name', e.target.value)} autoComplete="name" />
       </label>
-      <div className="radios" role="radiogroup" aria-label="I am a">
+      <div className="radios" role="radiogroup" aria-label={t.role}>
         <label>
-          <input type="radio" name="rvrole" checked={f.role === 'player'} onChange={() => set('role', 'player')} /> Player
+          <input type="radio" name="rvrole" checked={f.role === 'player'} onChange={() => set('role', 'player')} /> {reviews.roles.player}
         </label>
         <label>
-          <input type="radio" name="rvrole" checked={f.role === 'owner'} onChange={() => set('role', 'owner')} /> Venue owner
+          <input type="radio" name="rvrole" checked={f.role === 'owner'} onChange={() => set('role', 'owner')} /> {reviews.roles.owner}
         </label>
       </div>
       <label className="f">
         <span>
-          Venue <small>(optional)</small>
+          {t.venue} <small>{t.optional}</small>
         </span>
         <input
           maxLength={80}
-          placeholder="Where you play, or the venue you run"
+          placeholder={t.venuePlaceholder}
           value={f.venue}
           onChange={(e) => set('venue', e.target.value)}
         />
       </label>
       <label className="f">
-        Your review
+        {t.quote}
         <textarea rows={3} maxLength={400} value={f.quote} onChange={(e) => set('quote', e.target.value)} />
       </label>
       <div className="hp" aria-hidden="true">
@@ -108,7 +110,7 @@ export function ReviewForm() {
       </div>
       <label className="check">
         <input type="checkbox" checked={f.consent} onChange={(e) => set('consent', e.target.checked)} />
-        <span>You may show my review, with the name I give, on this site.</span>
+        <span>{t.consent}</span>
       </label>
       {error && (
         <div className="err" role="alert">
@@ -116,7 +118,7 @@ export function ReviewForm() {
         </div>
       )}
       <button className="btn main full" type="submit" disabled={send.isPending}>
-        {send.isPending ? 'Sending...' : 'Send review'}
+        {send.isPending ? t.sending : t.send}
       </button>
     </form>
   )
