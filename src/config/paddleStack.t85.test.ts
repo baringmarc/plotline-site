@@ -12,11 +12,12 @@
 //   `board.addPairLabel`, `board.addPairFirst`, `board.addPairSecond`, `board.addPairSubmit` are new;
 // - `guide.sections` and `faq` describe all six formats and the options (levels, locked pairs), and no longer
 //   present Round Robin as a separate format or name a Teams mode (Open queue / Fixed pairs).
-// CSS (global.css): `.stack-start` is width 100% (no 640px cap, no 120px cap on its select); `.stack-formats` holds the
+// CSS (stack.css, which took Paddle Stack's rules out of global.css in T11.9): `.stack-start` is width 100% (no 640px cap, no 120px cap on its select); `.stack-formats` holds the
 // format cards: one row that scrolls sideways on a phone (T10.4), two columns from a `min-width` breakpoint of at most
 // 820px; it holds two `.stack-formats-col` columns, each a grid or flex column there.
 import { describe, expect, it } from 'vitest'
-import css from '../styles/global.css?raw'
+import globalCss from '../styles/global.css?raw'
+import css from '../styles/stack.css?raw'
 import { LEVELS } from '../features/stack/engine'
 import { paddleStack } from './site'
 
@@ -246,11 +247,15 @@ describe('start card layout CSS (T8.5)', () => {
     const decls = rules(css, '.stack-start').join(';')
     expect(decls).toMatch(/(^|[;\s{])width:\s*100%/)
     expect(decls).not.toMatch(/max-width:\s*640px/)
-    expect(css).not.toMatch(/\.stack-start[^{]*\{[^}]*max-width:\s*640px/)
+    for (const sheet of [css, globalCss]) expect(sheet).not.toMatch(/\.stack-start[^{]*\{[^}]*max-width:\s*640px/)
   })
 
   it('the start card’s select is no longer capped at 120px', () => {
-    expect(css).not.toMatch(/\.stack-start\s+select\s*\{[^}]*max-width:\s*120px/)
+    // both sheets apply on the page, and neither is empty (Vitest blanks a stylesheet it isn't told to read)
+    for (const sheet of [css, globalCss]) {
+      expect(sheet).toContain('{')
+      expect(sheet).not.toMatch(/\.stack-start\s+select\s*\{[^}]*max-width:\s*120px/)
+    }
   })
 
   it('.stack-formats is one row that scrolls sideways on a phone (T10.4)', () => {

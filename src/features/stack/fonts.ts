@@ -8,7 +8,7 @@
 export const STACK_FONT_URL =
   'https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700;12..96,800&display=swap'
 
-/** The display face's family list; `--stack-display` in global.css holds the same list. */
+/** The display face's family list; `--stack-display` in stack.css holds the same list. */
 export const STACK_DISPLAY = "'Bricolage Grotesque', 'DM Sans', -apple-system, 'Segoe UI', Roboto, sans-serif"
 
 const MARK = 'data-stack-fonts'

@@ -22,7 +22,6 @@ export const site = {
   name: "Plotline",
   /** Shown after the name in the logo, in the accent colour. Empty to hide. */
   nameSuffix: "",
-  tagline: "Online court booking for your venue",
   /** The brand line from the style guide, shown in the footer. */
   slogan: "Plot your day. Fill your hours.",
   supportEmail: "plotline.admin1@gmail.com",
@@ -79,8 +78,6 @@ export const hero = {
   lead: "Your own booking page, so players stop asking and start booking. Free for your venue, and we set it up with you.",
   primaryCta: "Get your venue online",
   playerLink: "Here to play? Find a court",
-  /** Before the names of venues from the live feed. */
-  nowOn: "On Plotline now:",
   /** The court photo and its phone crop. Swapping it means swapping the files in public/home/ (at most 200 kB each). */
   photo: {
     src: "/home/hero.webp",

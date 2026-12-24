@@ -124,6 +124,11 @@ describe('site content', () => {
     expect(html).toMatch(/property="og:image" content="https:\/\/[^"]+\/og\.jpg"/)
   })
 
+  it('drops the tagline, which nothing shows any more; the slogan stays, in the footer (T11.9)', () => {
+    expect(site).not.toHaveProperty('tagline')
+    expect(site.slogan).toBe('Plot your day. Fill your hours.')
+  })
+
   it('drops the hero stat tiles (T2.1)', () => {
     expect(hero).not.toHaveProperty('stats')
   })
@@ -185,17 +190,17 @@ describe('site content', () => {
     })
   })
 
-  it('has the redesigned hero\'s words, and none of the old hero\'s (T11.1)', () => {
+  it('has the redesigned hero\'s words, none of the old hero\'s (T11.1), and no "On Plotline now" (T11.9)', () => {
     expect(hero).toMatchObject({
       title: 'Fill your hours.',
       lead: 'Your own booking page, so players stop asking and start booking. Free for your venue, and we set it up with you.',
       primaryCta: 'Get your venue online',
       playerLink: 'Here to play? Find a court',
-      nowOn: 'On Plotline now:',
     })
-    for (const key of ['eyebrow', 'titleHighlight', 'promisesLabel', 'promises', 'secondaryCta']) {
+    for (const key of ['eyebrow', 'titleHighlight', 'promisesLabel', 'promises', 'secondaryCta', 'nowOn']) {
       expect(hero, key).not.toHaveProperty(key)
     }
+    expect(JSON.stringify(content)).not.toMatch(/on plotline now/i)
   })
 
   it('has the redesigned nav\'s links and buttons (T11.1)', () => {

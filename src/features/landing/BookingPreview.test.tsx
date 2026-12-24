@@ -477,8 +477,11 @@ describe('BookingPreview: what it replaces is gone (T11.4)', () => {
     }
   })
 
-  it('their styles in global.css (.browser-bar went with T11.6, AdminTour.test.tsx, and .chips with T11.8, Pricing.test.tsx)', () => {
-    const css = readFileSync(at('src/styles/global.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
+  it('their styles in global.css and, since T11.9, stack.css (.browser-bar went with T11.6, AdminTour.test.tsx, and .chips with T11.8, Pricing.test.tsx)', () => {
+    const css = ['global.css', 'stack.css']
+      .map((name) => readFileSync(at(`src/styles/${name}`), 'utf8'))
+      .join('\n')
+      .replace(/\/\*[\s\S]*?\*\//g, '')
     const left = [...css.matchAll(/\.([a-z][\w-]*)/gi)].map((m) => m[1])
     const old = /^(walk|frame|scr|scr-.+|openplay-strip|venue-split|venue-list|also|pin|browser|browser-(url|banner|body|photos|pay|meta))$/
     expect([...new Set(left.filter((name) => old.test(name)))]).toEqual([])

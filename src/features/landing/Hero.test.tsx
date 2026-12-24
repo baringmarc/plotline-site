@@ -1,13 +1,14 @@
 /// <reference types="node" />
-// T11.1 The redesigned hero (TASKS.md Milestone 11): the court photo, "Fill your hours.", its two links, and "On
-// Plotline now: …", the names of up to three venues from the live feed (no line while it loads, fails or is empty).
+// T11.1 The redesigned hero (TASKS.md Milestone 11): the court photo, "Fill your hours." and its two links.
 // T11.2 puts the two-step form in it, at #contact (what the form does: src/features/contact/VenueForm.test.tsx).
-// Plan names: `Hero` from ./Hero (section class `hp-hero`), `usePublicVenues`, `hero` in src/config/site.ts.
+// T11.9 The hero names no venue and doesn't read the live feed (user, 2026-12-24; replaces T11.1's "On Plotline now: …").
+// Its styles going too: "every class in home.css is on something" in src/unused.t119.test.ts.
+// Plan names: `Hero` from ./Hero (section class `hp-hero`), `hero` in src/config/site.ts.
 // Words: designs/homepage-final/mock.html. Widths and themes are checked in the browser (e2e).
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { contact, contactAnchor, hero } from '../../config/site'
@@ -32,12 +33,12 @@ const venue = (name: string, i = 0): PublicVenue => ({
 })
 const venues = (...names: string[]) => names.map(venue)
 
-/** The feed's state, drawn beside the hero from the same query, so a test can wait for it. */
+/** The feed's state, read beside the hero as the venues section does on the page, so a test can wait for it. */
 function FeedStatus() {
   return <output data-testid="feed">{usePublicVenues().status}</output>
 }
 
-function renderHero() {
+function renderHero({ feed = true } = {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const { container } = render(
     <QueryClientProvider client={client}>
@@ -46,17 +47,11 @@ function renderHero() {
           <Hero />
         </VenueDraftProvider>
       </MemoryRouter>
-      <FeedStatus />
+      {feed && <FeedStatus />}
     </QueryClientProvider>,
   )
   const section = container.querySelector<HTMLElement>('section.hp-hero')
   if (!section) throw new Error('no section.hp-hero')
-  return section
-}
-
-async function renderSettled(status: 'success' | 'error') {
-  const section = renderHero()
-  await waitFor(() => expect(screen.getByTestId('feed')).toHaveTextContent(status))
   return section
 }
 
@@ -67,12 +62,19 @@ function text(el: HTMLElement): string {
   return (copy.textContent ?? '').replace(/\s+/g, ' ')
 }
 
-/** The hero with nothing about venues in it: no line, no message, no count. The rest is all there. */
-function expectNoVenueLine(section: HTMLElement) {
+/** The hero with no venue in it: beside the form only its title, its lead and its two links, and no message or count. */
+function expectNoVenues(section: HTMLElement, feed: PublicVenue[] = []) {
+  for (const v of feed) {
+    expect(text(section)).not.toContain(v.name)
+    expect(section.innerHTML).not.toContain(v.name)
+    expect(section.innerHTML).not.toContain(v.url)
+  }
   expect(text(section)).not.toMatch(/on plotline now/i)
   expect(text(section)).not.toMatch(/loading|error|failed|could not|couldn.t|try again|no venues|\d/i)
-  expect(within(section).getByRole('heading', { level: 1, name: hero.title })).toBeInTheDocument()
-  expect(within(section).getByRole('link', { name: hero.primaryCta })).toBeInTheDocument()
+  const beside = (selector: string) => [...section.querySelectorAll(selector)].filter((el) => !el.closest('#contact')).map((el) => el.textContent)
+  expect(beside('h1')).toEqual([hero.title])
+  expect(beside('p')).toEqual([hero.lead])
+  expect(beside('a')).toEqual([hero.primaryCta, hero.playerLink])
 }
 
 beforeEach(() => {
@@ -121,54 +123,35 @@ describe('Hero: the form (T11.2)', () => {
   })
 })
 
-describe('Hero: "On Plotline now", from the live feed (T11.1)', () => {
-  it('no line while the feed loads', () => {
+describe('Hero: no venue names, whatever the live feed says (T11.9)', () => {
+  it('names no venue while the feed loads, and keeps no empty line for one', () => {
     fetchPublicVenues.mockReturnValue(new Promise(() => {}))
     const section = renderHero()
     expect(screen.getByTestId('feed')).toHaveTextContent('pending')
-    expectNoVenueLine(section)
+    expectNoVenues(section)
   })
 
-  it('no line, and no error, when the feed fails', async () => {
-    fetchPublicVenues.mockRejectedValue(new ApiError('relation unavailable', '42P01'))
-    expectNoVenueLine(await renderSettled('error'))
+  it.each<[string, PublicVenue[] | ApiError]>([
+    ['failed', new ApiError('relation unavailable', '42P01')],
+    ['empty', []],
+    ['one venue', venues('Leonard’s Pickleball')],
+    ['three venues', venues('Leonard’s Pickleball', 'PRJ Pickle Court', 'Three S Paddle Court')],
+    ['24 venues, one with an 80-character name', venues('P'.repeat(80), ...Array.from({ length: 23 }, (_, i) => `Court ${String.fromCharCode(65 + i)}`))],
+  ])('feed %s: names no venue, and the hero is the same as while it loaded', async (_, feed) => {
+    if (feed instanceof ApiError) fetchPublicVenues.mockRejectedValue(feed)
+    else fetchPublicVenues.mockResolvedValue(feed)
+    const section = renderHero()
+    expect(screen.getByTestId('feed')).toHaveTextContent('pending')
+    const loading = section.innerHTML
+    await waitFor(() => expect(screen.getByTestId('feed')).toHaveTextContent(feed instanceof ApiError ? 'error' : 'success'))
+    expectNoVenues(section, feed instanceof ApiError ? [] : feed)
+    expect(section.innerHTML).toBe(loading)
   })
 
-  it('no line when the feed is empty', async () => {
-    fetchPublicVenues.mockResolvedValue([])
-    expectNoVenueLine(await renderSettled('success'))
-  })
-
-  it('one venue: its name alone', async () => {
-    fetchPublicVenues.mockResolvedValue(venues('Leonard’s Pickleball'))
-    expect(text(await renderSettled('success'))).toContain('On Plotline now: Leonard’s Pickleball.')
-  })
-
-  it('two venues: "A and B"', async () => {
-    fetchPublicVenues.mockResolvedValue(venues('Leonard’s Pickleball', 'PRJ Pickle Court'))
-    expect(text(await renderSettled('success'))).toContain('On Plotline now: Leonard’s Pickleball and PRJ Pickle Court.')
-  })
-
-  it('three venues: "A, B and C", in the feed’s order', async () => {
-    fetchPublicVenues.mockResolvedValue(venues('Leonard’s Pickleball', 'PRJ Pickle Court', 'Three S Paddle Court'))
-    expect(text(await renderSettled('success'))).toContain(
-      'On Plotline now: Leonard’s Pickleball, PRJ Pickle Court and Three S Paddle Court.',
-    )
-  })
-
-  it('24 venues: only the first three, with no count of the rest', async () => {
-    const many = Array.from({ length: 24 }, (_, i) => `Court ${String.fromCharCode(65 + i)}`)
-    fetchPublicVenues.mockResolvedValue(venues(...many))
-    const section = await renderSettled('success')
-    expect(text(section)).toContain('On Plotline now: Court A, Court B and Court C.')
-    for (const name of many.slice(3)) expect(text(section), name).not.toContain(name)
-    expect(text(section)).not.toMatch(/\d|\bmore\b|\bothers\b/i)
-  })
-
-  it('writes an 80-character name with no spaces in full', async () => {
-    const long = 'P'.repeat(80)
-    fetchPublicVenues.mockResolvedValue(venues(long, 'PRJ Pickle Court'))
-    expect(text(await renderSettled('success'))).toContain(`On Plotline now: ${long} and PRJ Pickle Court.`)
+  it('doesn’t read the feed: on its own, it asks for no venues', async () => {
+    renderHero({ feed: false })
+    await act(async () => {})
+    expect(fetchPublicVenues).not.toHaveBeenCalled()
   })
 })
 

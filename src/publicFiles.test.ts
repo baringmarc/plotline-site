@@ -2,6 +2,7 @@
 /// <reference types="node" />
 // T5.6 Make the stack findable: public/sitemap.xml lists the site's pages, robots.txt points at it, and Paddle
 // Stack's share image exists at the size index.html's og:image:width/height declare (1200×630).
+import { createHash } from 'node:crypto'
 import { existsSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
@@ -47,7 +48,7 @@ describe('public/robots.txt (T5.6)', () => {
 })
 
 describe('public/home: the hero photo (T11.1)', () => {
-  // The photo is swapped for a real venue's at T11.9, under the same names: these hold for that one too.
+  // AI-made, and it goes live as it is (user, 2026-12-24). A real venue's would take the same names: these hold for it too.
   const MAX_BYTES = 200_000
 
   it.each(['home/hero.webp', 'home/hero-phone.webp'])('%s exists, is a WebP and is at most 200 kB', (name) => {
@@ -63,19 +64,27 @@ describe('public/home: the hero photo (T11.1)', () => {
   })
 })
 
-describe('public/og-paddle-stack.jpg (T5.6)', () => {
+describe.each(['og.jpg', 'og-paddle-stack.jpg'])('public/%s, a share image (T5.6, T11.9)', (name) => {
   it('exists and is a JPEG', () => {
-    expect(existsSync(file('og-paddle-stack.jpg'))).toBe(true)
-    const buf = readFileSync(file('og-paddle-stack.jpg'))
+    expect(existsSync(file(name))).toBe(true)
+    const buf = readFileSync(file(name))
     expect([buf[0], buf[1], buf[2]]).toEqual([0xff, 0xd8, 0xff])
   })
 
   it('is 1200×630, the size the page head declares', () => {
-    const buf = readFileSync(file('og-paddle-stack.jpg'))
+    const buf = readFileSync(file(name))
     expect(jpegSize(buf)).toEqual([1200, 630])
   })
 
   it('stays under Facebook’s 8 MB limit for share images', () => {
-    expect(readFileSync(file('og-paddle-stack.jpg')).byteLength).toBeLessThan(8 * 1024 * 1024)
+    expect(readFileSync(file(name)).byteLength).toBeLessThan(8 * 1024 * 1024)
+  })
+})
+
+describe('public/og.jpg matches the new homepage (T11.9)', () => {
+  it('is no longer the picture from before the redesign ("Online booking for your courts, free for your venue")', () => {
+    // What the new one shows is for the eye; its words are `siteImageAlt` (src/config/pageMeta.test.ts).
+    const old = '408fd0f5d5d5523fd63e9702a871fb74b22c43a74b99b1efc41a4c3b606c063b'
+    expect(createHash('sha256').update(readFileSync(file('og.jpg'))).digest('hex')).not.toBe(old)
   })
 })

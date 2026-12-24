@@ -512,8 +512,10 @@ describe('VenuesSection, under the cards (T11.7)', () => {
 })
 
 describe('the old section’s styles (T11.7)', () => {
-  it.each(['vcard', 'venue-demo', 'skeleton', 'rows2'])('.%s is gone from global.css', (name) => {
-    const css = readFileSync(resolve(process.cwd(), 'src/styles/global.css'), 'utf8')
-    expect(css).not.toMatch(new RegExp(`\\.${name}(?![\\w-])`))
+  it.each(['vcard', 'venue-demo', 'skeleton', 'rows2'])('.%s is gone from global.css, and not in stack.css (T11.9)', (name) => {
+    for (const sheet of ['global.css', 'stack.css']) {
+      const css = readFileSync(resolve(process.cwd(), 'src/styles', sheet), 'utf8')
+      expect(css, sheet).not.toMatch(new RegExp(`\\.${name}(?![\\w-])`))
+    }
   })
 })

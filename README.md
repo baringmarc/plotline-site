@@ -24,7 +24,7 @@ The live demo it links to is the product's demo venue: `https://claudex-courts.p
 | Section | Component | Notes |
 | --- | --- | --- |
 | Header | `Nav`, `HomeBar` (`src/components/`) | Over the photo on `/`, sticky elsewhere; the phone's bottom bar |
-| Hero | `Hero` (`features/landing/Hero.tsx`) | The form in a card (`#contact`), court photo (`public/home/hero.webp`, `hero-phone.webp`), CTA, find a court, venue names from the live feed |
+| Hero | `Hero` (`features/landing/Hero.tsx`) | The form in a card (`#contact`), court picture (`public/home/hero.webp`, `hero-phone.webp`; AI-made, not a real venue: swap the two files to change it), CTA, find a court |
 | Four steps on a court | `HowItWorks` | How a venue gets online, drawn on a court that fills in with the name typed in the form |
 | This is your venue | `BookingPreview` | The booking page and the payment screen, drawn in the name, city and number of courts typed in the form (`previewData.ts`), three facts, the demo venue |
 | The same Tuesday | `DayBoard` | One sample day by court, before and with Plotline (`sampleDay.ts` works out the proofs and the open slots; the day itself is in `site.ts`) |
@@ -37,6 +37,8 @@ The live demo it links to is the product's demo venue: `https://claudex-courts.p
 | Closing band + footer | `ClosingBand` (`features/landing/ClosingBand.tsx`), `components/Footer.tsx` | The form again, in the venue's name once it's typed |
 
 All pricing reads `src/config/pricing.ts`, and every claim must match SPEC §3.1 ("Pricing claims", "Feature claims").
+
+Styles (`src/styles/`): `global.css` for every page (palette, header, buttons, forms, the text pages), `home.css` for the homepage and the footer (classes `hp-`), and `stack.css` for Paddle Stack, loaded only by its own two pages.
 
 Other routes: `/review` (the review form, linked from the footer), `/terms` and `/privacy`, and `/paddle-stack` (Paddle Stack, the free open-play queue for organizers: singles or doubles, locked pairs, levels, six formats, points or winner-only scoring, undo, courts added or removed during play, replacing a player on court, fixed matches, a TV board, a recap when the session ends, and share cards made in a card studio (four fonts, four layouts); `features/stack/`, lazy-loaded, copy in `src/config/paddleStack.ts`; rules in SPEC §4), linked from the top bar and the footer. **Live stacks** (Milestone 6, `features/stack/live/`, backend in court-booking-system, PLATFORM.md §4 "Live stacks"): the organizer taps Go live (Turnstile) and gets a link and QR; players follow the board, view-only, at `/paddle-stack/live/<code>` (lazy-loaded, noindex), pick their name to see where they stand, get the recap when it ends and can make their own share card; the TV board shows the join QR while live; a venue's open-play session hands a stack off with `/paddle-stack?live=<code>#key=<secret>`. The Privacy notice covers it. The Worker gives `/paddle-stack` and `/review` their own title and share tags (`src/config/pageMeta.ts`, `withPageMeta` in `src/worker.ts`). `public/sitemap.xml` lists the five pages.
 

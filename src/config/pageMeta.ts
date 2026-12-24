@@ -16,6 +16,9 @@ export const paddleStackMeta = {
 /** index.html's own title, for a page that sets its own and is left again. */
 export const siteTitle = 'Plotline: online court booking for your venue'
 
+/** What `public/og.jpg` shows, the share picture of `/` (index.html's `og:image:alt`, word for word) and of `/review`. */
+export const siteImageAlt = 'Plotline, “Fill your hours.” Your own booking page, free for your venue. Behind it, a covered pickleball court.'
+
 export type PageMeta = typeof paddleStackMeta & { noindex?: boolean }
 
 /**
@@ -40,5 +43,5 @@ export const reviewMeta: PageMeta = {
   description: 'Do you book or run courts on Plotline? Write a review and tell others how it went.',
   url: 'https://plotline.fit/review',
   image: 'https://plotline.fit/og.jpg',
-  imageAlt: 'Plotline: online booking for your courts, free for your venue',
+  imageAlt: siteImageAlt,
 }

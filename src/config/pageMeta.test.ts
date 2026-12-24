@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import html from '../../index.html?raw'
-import { paddleStackMeta, reviewMeta, siteTitle } from './pageMeta'
+import { paddleStackMeta, reviewMeta, siteImageAlt, siteTitle } from './pageMeta'
+import { hero } from './site'
 
 /** The `content` of one meta tag in index.html, the landing page's own head. */
 const landing = (key: string) => new RegExp(`<meta (?:name|property)="${key}" content="([^"]*)"`).exec(html)?.[1]
@@ -9,6 +10,31 @@ const landing = (key: string) => new RegExp(`<meta (?:name|property)="${key}" co
 describe('siteTitle (T11.7)', () => {
   it('is exactly the title in index.html', () => {
     expect([...html.matchAll(/<title>([^<]*)<\/title>/g)].map((m) => m[1])).toEqual([siteTitle])
+  })
+})
+
+// T11.9: the words for public/og.jpg, the share picture of `/` and `/review`. It shows the new hero's headline over the
+// court photo. The file itself: src/publicFiles.test.ts.
+describe('siteImageAlt (T11.9)', () => {
+  it('is what index.html and /review say of the picture', () => {
+    expect(siteImageAlt.trim()).not.toBe('')
+    expect(landing('og:image:alt')).toBe(siteImageAlt)
+    expect(reviewMeta.imageAlt).toBe(siteImageAlt)
+  })
+
+  it('says the headline the picture shows, not the old picture’s', () => {
+    expect(hero.title).toBe('Fill your hours.')
+    expect(siteImageAlt).toContain(hero.title.replace(/\.$/, ''))
+    expect(siteImageAlt).not.toMatch(/online booking for your courts/i)
+  })
+
+  it('names no venue: the court is AI-made and stands for none (user, 2026-12-24)', () => {
+    expect(siteImageAlt).not.toMatch(/Leonard|Three S\b|PRJ|Claudex/i)
+  })
+
+  it('has no amounts, which only the pricing config may set, and offers no trial, sign-up or plan', () => {
+    expect(siteImageAlt).not.toMatch(/₱|\bPHP\b|\bpesos?\b|\d/i)
+    expect(siteImageAlt).not.toMatch(/trial|sign[ -]?ups?|\/month|per month|\bplans?\b/i)
   })
 })
 

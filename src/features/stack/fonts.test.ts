@@ -7,11 +7,17 @@
 // - `src/features/stack/fonts.ts` exports `STACK_FONT_URL` (Google Fonts css2 stylesheet URL), `STACK_DISPLAY`
 //   (the CSS font-family string for the display face, with fallbacks) and `loadStackFonts(): void` (adds the
 //   stylesheet `<link>` to `document.head`; callable more than once without adding a second one);
-// - `src/styles/global.css`: a `--stack-display` custom property scoped to `.paddle-stack`;
-// - `index.html` doesn't reference the new face.
+// - `src/styles/stack.css` (in global.css until T11.9): a `--stack-display` custom property scoped to `.paddle-stack`;
+// - `index.html` and the homepage's stylesheets, global.css and home.css, don't reference the new face.
+/// <reference types="node" />
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import html from '../../../index.html?raw'
-import css from '../../styles/global.css?raw'
+import css from '../../styles/stack.css?raw'
+
+/** One of the site's stylesheets, read from the disk: Vitest blanks a `?raw` import of any but global.css and stack.css. */
+const sheet = (name: string) => readFileSync(resolve(process.cwd(), 'src/styles', name), 'utf8')
 
 type FontsModule = typeof import('./fonts')
 
@@ -149,10 +155,14 @@ describe("the landing page's first load has no new font requests", () => {
     expect(html).not.toMatch(/Bricolage/i)
   })
 
-  it("global.css doesn't import a font stylesheet or declare an @font-face", () => {
-    expect(css).not.toMatch(/@import[^;]*fonts\.googleapis/i)
-    expect(css).not.toMatch(/@import[^;]*Bricolage/i)
-    expect(css).not.toMatch(/@font-face/i)
+  it.each(['global.css', 'home.css', 'stack.css'])("%s doesn't import a font stylesheet or declare an @font-face", (name) => {
+    expect(sheet(name)).not.toMatch(/@import[^;]*fonts\.googleapis/i)
+    expect(sheet(name)).not.toMatch(/@import[^;]*Bricolage/i)
+    expect(sheet(name)).not.toMatch(/@font-face/i)
+  })
+
+  it.each(['global.css', 'home.css'])("%s, which the homepage loads, doesn't name the face or --stack-display (T11.9)", (name) => {
+    expect(sheet(name)).not.toMatch(/Bricolage|--stack-display/i)
   })
 
   it('no file outside features/stack imports the stack fonts module or names the face', () => {
@@ -169,7 +179,7 @@ describe("the landing page's first load has no new font requests", () => {
   })
 })
 
-describe('global.css: --stack-display scoped to .paddle-stack', () => {
+describe('stack.css: --stack-display scoped to .paddle-stack', () => {
   /** Every top-level `selector { body }` rule, with media queries opened up. */
   const rules = [...css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((m) => ({
     selector: m[1].trim(),

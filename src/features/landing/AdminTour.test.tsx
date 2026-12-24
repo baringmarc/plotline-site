@@ -415,8 +415,8 @@ describe('AdminTour: its styles (T11.6)', () => {
     document.head.querySelectorAll('style').forEach((s) => s.remove())
   })
 
-  it('takes the old tour’s out of global.css', () => {
-    const left = [...read('global.css').matchAll(/\.([a-z][\w-]*)/gi)].map((m) => m[1])
+  it('takes the old tour’s out of global.css, and they didn’t move to stack.css (T11.9)', () => {
+    const left = [...`${read('global.css')}\n${read('stack.css')}`.matchAll(/\.([a-z][\w-]*)/gi)].map((m) => m[1])
     expect([...new Set(left.filter((name) => /^(admin-.+|browser-bar)$/.test(name)))]).toEqual([])
   })
 

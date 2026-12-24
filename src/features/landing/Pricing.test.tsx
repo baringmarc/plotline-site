@@ -282,8 +282,11 @@ describe('Pricing: what it replaces is gone (T11.8)', () => {
     ['the percentage comparison', ['tablewrap', 'ptable']],
     ['"At a glance"', ['grp']],
     ['the old FAQ’s tabs and the old footer', ['faq-tabs', 'foot']],
-  ])('the styles of %s, in global.css', (_, names) => {
-    const css = readFileSync(at('src/styles/global.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
+  ])('the styles of %s, in global.css and, since T11.9, stack.css', (_, names) => {
+    const css = ['global.css', 'stack.css']
+      .map((name) => readFileSync(at(`src/styles/${name}`), 'utf8'))
+      .join('\n')
+      .replace(/\/\*[\s\S]*?\*\//g, '')
     expect(names.filter((name) => new RegExp(`\\.${name}(?![\\w-])`).test(css))).toEqual([])
   })
 })

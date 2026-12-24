@@ -68,7 +68,9 @@ for (const theme of themes) {
     await feed(page, LONG)
     await setTheme(page, theme)
     await open(page)
-    await expect(page.locator('.hp-hero-now')).toContainText(LONG[1])
+    await expect(page.locator('#venues')).toContainText(LONG[1])
+    // The hero names no venue (user, 2026-12-24).
+    await expect(page.locator('.hp-hero')).not.toContainText(LONG[2])
     await checkPage(page, testInfo, { name: `landing-long-${theme}`, cards: 'main > *:not(.hp-bar)' })
   })
 
@@ -307,17 +309,14 @@ test('the day board starts at 6 AM where nearly the whole day fits', async ({ pa
 })
 
 for (const width of [821, 834, 971, 1120]) {
-  test(`the hero's form card leaves the player link free at ${width} px, whatever the feed holds`, async ({ page }, testInfo) => {
+  test(`the hero's form card leaves the player link free at ${width} px`, async ({ page }, testInfo) => {
     test.skip(!testInfo.project.name.endsWith('-laptop'), 'sets its own width, so once per engine')
     await stubNetwork(page)
     await page.setViewportSize({ width, height: 1100 })
-    for (const names of [[], ['Leonard’s Pickleball'], ['Leonard’s Pickleball', 'Three S Paddle Court'], LONG]) {
-      await feed(page, names)
-      await open(page)
-      const link = (await page.locator('.hp-hero-player').boundingBox())!
-      const card = (await page.locator('.hp-hero-card').boundingBox())!
-      expect(card.y, `${names.length} venues`).toBeGreaterThanOrEqual(link.y + link.height)
-    }
+    await open(page)
+    const link = (await page.locator('.hp-hero-player').boundingBox())!
+    const card = (await page.locator('.hp-hero-card').boundingBox())!
+    expect(card.y).toBeGreaterThanOrEqual(link.y + link.height)
   })
 }
 
@@ -380,4 +379,47 @@ test('the landing page holds still while it loads', async ({ page }) => {
   await open(page)
   // 0.1 is the "good" limit of Core Web Vitals; engines without layout-shift entries report 0.
   expect(await page.evaluate(() => (window as unknown as { shift: number }).shift)).toBeLessThan(0.1)
+})
+
+test('the homepage’s largest paint is in the hero, and none of Paddle Stack’s styles or code load with it', async ({ page }) => {
+  await stubNetwork(page)
+  await feed(page, ['Leonard’s Pickleball', 'PRJ Pickle Court Sports Center', 'Three S Paddle Court'])
+  const files: string[] = []
+  page.on('request', (r) => files.push(r.url()))
+  await page.addInitScript(() => {
+    const w = window as unknown as { largest: string }
+    w.largest = PerformanceObserver.supportedEntryTypes.includes('largest-contentful-paint') ? '' : 'not measured'
+    if (w.largest) return
+    new PerformanceObserver((list) => {
+      const last = list.getEntries().at(-1) as unknown as { element: Element | null }
+      w.largest = last.element?.closest('.hp-hero') ? 'hero' : (last.element?.outerHTML.slice(0, 200) ?? 'gone')
+    }).observe({ type: 'largest-contentful-paint', buffered: true })
+  })
+  await open(page)
+  expect(await page.evaluate(() => (window as unknown as { largest: string }).largest)).toMatch(/^(hero|not measured)$/)
+  expect(files.filter((f) => /StackPage|PlayerView|stack-|Bricolage/i.test(new URL(f).pathname + new URL(f).search))).toEqual([])
+  const rules = await page.evaluate(() =>
+    [...document.styleSheets].filter((s) => s.href?.startsWith(location.origin)).flatMap((s) => [...s.cssRules].map((r) => r.cssText)),
+  )
+  expect(rules.length).toBeGreaterThan(100)
+  expect(rules.filter((r) => /\.(paddle-stack|stack-|sb-|sc-|lv-|rc-|st-)/.test(r))).toEqual([])
+})
+
+test('the header’s logo lines up with the footer’s, and the open menu with both, on every page', async ({ page }) => {
+  await stubNetwork(page)
+  const left = (selector: string) => page.locator(selector).evaluate((e) => e.getBoundingClientRect().left)
+  // This project's own size, then 1000 px: no size in the matrix is between 821 and 1120 px, where the menu has its own padding.
+  for (const width of [page.viewportSize()!.width, 1000]) {
+    await page.setViewportSize({ width, height: 800 })
+    for (const path of ['/', '/terms', '/review', '/paddle-stack']) {
+      await page.goto(path)
+      await page.getByRole('heading', { level: 1 }).waitFor()
+      const logo = await left('.nav .logo')
+      expect(Math.abs(logo - (await left('.hp-foot-brand'))), `${path} at ${width} px`).toBeLessThanOrEqual(1)
+      const menu = page.getByRole('button', { name: 'Menu' })
+      if (!(await menu.isVisible())) continue
+      await menu.click()
+      expect(Math.abs(logo - (await left('#menupanel a:first-child'))), `${path} at ${width} px, the menu`).toBeLessThanOrEqual(1)
+    }
+  }
 })

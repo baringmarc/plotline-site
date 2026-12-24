@@ -1,15 +1,9 @@
 import { contactAnchor, hero } from '../../config/site'
 import { turnstileSiteKey } from '../../lib/turnstile'
 import { VenueForm } from '../contact/VenueForm'
-import { usePublicVenues } from '../venues/hooks'
 
-/** How many venues the "On Plotline now" line names. */
-const NAMED = 3
-
-/** The first screen: the court photo, one line of promise, two ways on, and the form. The venue names come from the live feed. */
+/** The first screen: the court photo, one line of promise, two ways on, and the form. */
 export function Hero() {
-  const venues = usePublicVenues()
-  const named = (venues.data ?? []).slice(0, NAMED)
   const { photo } = hero
 
   return (
@@ -31,20 +25,6 @@ export function Hero() {
               {hero.playerLink}
             </a>
           </div>
-          {/* Empty while the feed loads: it keeps the names' room, so the form doesn't move when they come. */}
-          {venues.isPending && <p className="hp-hero-now" />}
-          {named.length > 0 && (
-            <p className="hp-hero-now">
-              {hero.nowOn}{' '}
-              {named.map((v, i) => (
-                <span key={v.slug}>
-                  {i > 0 && (i === named.length - 1 ? ' and ' : ', ')}
-                  <b>{v.name}</b>
-                </span>
-              ))}
-              .
-            </p>
-          )}
         </div>
         <div className="hp-hero-card" id="contact">
           <VenueForm place="hero" siteKey={turnstileSiteKey} />

@@ -176,7 +176,6 @@ describe('PrivacyPage', () => {
       'city or town',
       'number of courts',
       'Facebook page',
-      'your message',
       'your review',
       'star rating',
     ])
@@ -185,6 +184,12 @@ describe('PrivacyPage', () => {
     expect(t).toContain('Cloudflare Turnstile')
     expect(t).toContain('National Privacy Commission')
     expect(t).toContain(site.supportEmail)
+  })
+
+  it('no longer says the contact form keeps "your message", which it doesn’t ask for (user, 2026-12-24; T11.9)', () => {
+    const t = text(<PrivacyPage />)
+    expect(t).toContain('number of courts and, if you add it, your Facebook page.')
+    expect(t).not.toMatch(/\byour messages?\b/i)
   })
 
   it('says approved reviews are public, and promises no first-name-only display', () => {
