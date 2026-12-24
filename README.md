@@ -27,14 +27,12 @@ The live demo it links to is the product's demo venue: `https://claudex-courts.p
 | Hero | `Hero` (`features/landing/Hero.tsx`) | The form in a card (`#contact`), court photo (`public/home/hero.webp`, `hero-phone.webp`), CTA, find a court, venue names from the live feed |
 | Four steps on a court | `HowItWorks` | How a venue gets online, drawn on a court that fills in with the name typed in the form |
 | This is your venue | `BookingPreview` | The booking page and the payment screen, drawn in the name, city and number of courts typed in the form (`previewData.ts`), three facts, the demo venue |
-| The short version | `ShortVersion` | A two-column card: the cost in one line and a link to Pricing, beside what you get as ticked chips |
 | The same Tuesday | `DayBoard` | One sample day by court, before and with Plotline (`sampleDay.ts` works out the proofs and the open slots; the day itself is in `site.ts`) |
 | Your admin | `AdminTour` (`features/landing/AdminTour.tsx`) | Seven tabs of real screenshots (`public/admin-tour/`, made in court-booking-system), one line of shipped features each; a button puts the silent demo video (self-hosted) in their place |
-| What it costs | `Costs` | One Pricing section: two tiles, never billed, worked example as a stacked bar, "Where the money goes" timeline, flat vs percentage table (`features/landing/pricing.ts`), CTA |
-| At a glance | `AtAGlance` | Right after Pricing: four key figures, then the offer as a fact sheet in three groups |
 | Venues | `VenuesSection` (`features/venues/`) | Reads `public_venues`; a large card for a venue with a photo in `config/venuePhotos.ts`, six venues then "Show all", the demo venue, the visitor's own place; a line to Paddle Stack |
 | Reviews | `Reviews`, `ReviewForm` (`features/reviews`) | Approved reviews under the venues, only when there is one; the form is on `/review` (`routes/ReviewPage.tsx`) |
-| FAQ | `Faq` | Three tabs (Players, Money, Your setup) with `<details>` answers, the first of each open, objection-led; all Q&As stay in the DOM |
+| What it costs | `Pricing` (`features/landing/Pricing.tsx`) | ₱0 and the fee, "Try your own rate" (`rateExample.ts`), four facts |
+| FAQ | `Faq` (`features/landing/Faq.tsx`) | Three tabs (Players, Money, Your setup) with `<details>` answers, objection-led; all Q&As stay in the DOM |
 | Form | `VenueForm` (`features/contact`), `VenueDraftProvider`, `draft.ts` (`features/landing`) | Two steps → `site-contact`, with Turnstile (`components/Turnstile.tsx`); in the hero and in the closing band, sharing one draft |
 | Closing band + footer | `ClosingBand` (`features/landing/ClosingBand.tsx`), `components/Footer.tsx` | The form again, in the venue's name once it's typed |
 

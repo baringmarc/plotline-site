@@ -2,8 +2,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { adminDemo, adminTourHead, closing, contact, dayBoard, howItWorks, venues } from '../config/site'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { adminDemo, adminTourHead, closing, contact, costs, dayBoard, howItWorks, peso, venues } from '../config/site'
 import type { PublicReview } from '../features/reviews/api'
 import { LandingPage } from './LandingPage'
 
@@ -37,35 +37,74 @@ function renderPage(): HTMLElement {
 /** The ids of the page's sections, in order, without the form's own (`contact`, in the hero since T11.2). */
 const sectionIds = () => [...renderPage().querySelectorAll('section[id]')].map((s) => s.id).filter((id) => id !== 'contact')
 
-describe('LandingPage section order (T2.2)', () => {
-  it('renders "At a glance" right after Pricing, before Venues', () => {
-    const ids = sectionIds()
-    const pricing = ids.indexOf('pricing')
-    expect(pricing).toBeGreaterThanOrEqual(0)
-    expect(ids[pricing + 1]).toBe('at-a-glance')
-    expect(ids[pricing + 2]).toBe('venues')
+describe('LandingPage section order (T11.8)', () => {
+  it('is the mock’s: the four steps to the closing band, with the venues before the pricing and the FAQ', () => {
+    expect(sectionIds()).toEqual(['start', 'players', 'features', 'tour', 'venues', 'pricing', 'faq', 'final'])
   })
 
-  it('renders "At a glance" once, and no separate money section', () => {
-    const ids = sectionIds()
-    expect(ids.filter((id) => id === 'at-a-glance')).toHaveLength(1)
-    expect(ids.filter((id) => id === 'pricing')).toHaveLength(1)
-    expect(ids).not.toContain('money')
+  it('has none of the sections the redesign takes away', () => {
+    const page = renderPage()
+    for (const id of ['short-version', 'at-a-glance', 'money', 'venue']) expect(page.querySelector(`[id="${id}"]`), id).toBeNull()
+    for (const old of ['The short version', 'Where the money goes', 'A flat fee vs a percentage', 'At a glance']) {
+      expect(within(page).queryByText(old), old).toBeNull()
+    }
+  })
+})
+
+describe('LandingPage, what it says about money (T11.8)', () => {
+  /** Everything on the page: its words, the hidden tabs' too, and the texts for screen readers. */
+  const everything = (page: HTMLElement) =>
+    [page.textContent, ...[...page.querySelectorAll('[aria-label], [alt], [title]')].flatMap((el) => ['aria-label', 'alt', 'title'].map((a) => el.getAttribute(a)))].join(' ')
+
+  it('never mentions a trial, a sign-up or a monthly plan', () => {
+    expect(everything(renderPage())).not.toMatch(/trial|sign[ -]?up|\/month|per month|plan\b/i)
   })
 
-  it('keeps every other section in its place, ending with the closing band (id="final")', () => {
-    expect(sectionIds()).toEqual([
-      'start',
-      'players',
-      'short-version',
-      'features',
-      'tour',
-      'pricing',
-      'at-a-glance',
-      'venues',
-      'faq',
-      'final',
-    ])
+  describe('with a different fee in config', () => {
+    afterEach(() => {
+      vi.doUnmock('../config/pricing')
+      vi.resetModules()
+    })
+
+    it('every amount on the page follows it, the rate example’s at every rate and length', async () => {
+      vi.resetModules()
+      vi.doMock('../config/pricing', async (importOriginal) => {
+        const real = await importOriginal<typeof import('../config/pricing')>()
+        const pricing = { ...real.pricing, bookingFee: 15 }
+        return { pricing, peso: (n: number) => `${pricing.currency}${n.toLocaleString('en-PH')}` }
+      })
+      // The page and what it needs around it, from the same fresh module registry as the swapped pricing.
+      const { LandingPage: Swapped } = await import('./LandingPage')
+      const { MemoryRouter: SwappedRouter } = await import('react-router-dom')
+      const rq = await import('@tanstack/react-query')
+      const client = new rq.QueryClient({ defaultOptions: { queries: { retry: false } } })
+      client.setQueryData(['venues', 'public'], [])
+      const { container: page } = render(
+        <rq.QueryClientProvider client={client}>
+          <SwappedRouter>
+            <Swapped />
+          </SwappedRouter>
+        </rq.QueryClientProvider>,
+      )
+      // ₱10 itself, and what the page adds it to today: two hours at ₱400 and at ₱350
+      const old = /₱(?:10|810|710)(?!,?\d)/
+      expect(everything(page)).not.toMatch(old)
+      expect(everything(page)).toMatch(/₱15\s*per confirmed online booking/)
+      expect(page.querySelector('section#players')).toHaveTextContent(/₱815(?!,?\d)/)
+      expect(page.querySelector('section#features')).toHaveTextContent(/₱815(?!,?\d)/)
+
+      const user = userEvent.setup()
+      const pricing = page.querySelector<HTMLElement>('section#pricing')!
+      const pays = () => pricing.querySelector('[aria-live] dd')?.textContent
+      for (const rate of costs.tryIt.rates) {
+        await user.click(within(pricing).getByRole('button', { name: peso(rate) }))
+        for (const hours of costs.tryIt.lengths) {
+          await user.click(within(pricing).getByRole('button', { name: costs.tryIt.lengthLabel(hours) }))
+          expect(pays(), `₱${rate}, ${hours} h`).toBe(peso(rate * hours + 15))
+        }
+      }
+      expect(everything(pricing)).not.toMatch(/₱10(?!,?\d)/)
+    })
   })
 })
 
@@ -235,7 +274,7 @@ describe('LandingPage, the admin tour (T11.6)', () => {
     const page = renderPage()
     const tour = page.querySelector<HTMLElement>('section#tour')!
     expect(page.querySelector('section#features')?.nextElementSibling).toBe(tour)
-    expect(tour.nextElementSibling).toBe(page.querySelector('section#pricing'))
+    expect(tour.nextElementSibling).toBe(page.querySelector('section#venues'))
     const title = 'Your admin, at the counter or on your phone'
     expect(within(tour).getByRole('heading', { level: 2, name: title })).toBeVisible()
     for (const old of ['Your side', 'Run your courts from your phone', 'Watch the demo']) {

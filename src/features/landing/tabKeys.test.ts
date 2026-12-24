@@ -1,6 +1,6 @@
-// T11.6 A tablist's keys (WAI-ARIA tabs), moved out of sections.tsx: `nextTab(key, i, last)` from ./tabKeys, the index
+// T11.6 A tablist's keys (WAI-ARIA tabs), from sections.tsx (gone since T11.8): `nextTab(key, i, last)` from ./tabKeys, the index
 // to go to, or null for a key that isn't the tablist's. Up and Down are new: the admin tour's tabs stand under each
-// other on wide screens. The keys on the real tabs: AdminTour.test.tsx, and sections.test.tsx for the FAQ's.
+// other on wide screens. The keys on the real tabs: AdminTour.test.tsx and Faq.test.tsx.
 import { describe, expect, it } from 'vitest'
 import { nextTab } from './tabKeys'
 

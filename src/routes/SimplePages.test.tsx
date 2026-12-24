@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it } from 'vitest'
-import { atAGlance, peso, pricing, site } from '../config/site'
+import { costs, peso, pricing, provider, site } from '../config/site'
 import { PrivacyPage, TermsPage } from './SimplePages'
 
 function text(ui: React.ReactElement) {
@@ -9,7 +9,7 @@ function text(ui: React.ReactElement) {
 }
 
 describe('TermsPage', () => {
-  it('states the offer as in SAAS-PLAN §1 and the "At a glance" sheet, with the fee from config', () => {
+  it('states the offer as in SAAS-PLAN §1, with the fee from config', () => {
     const t = text(<TermsPage />)
     expect(t).toContain(`A booking fee of ${peso(pricing.bookingFee)} per confirmed online booking`)
     expect(t).toContain('The player pays it')
@@ -97,26 +97,71 @@ describe('TermsPage', () => {
     expect(t).toMatch(/invoices/i)
   })
 
-  it('agrees with the "At a glance" sheet on the provider and leaving', () => {
+  it('names the provider from config', () => {
     render(
       <MemoryRouter>
         <TermsPage />
       </MemoryRouter>,
     )
-    const t = screen.getByRole('heading', { name: 'Leaving Plotline' }).closest('section')!.textContent ?? ''
-    const row = (label: string) => atAGlance.groups.flatMap((g) => g.rows).find((r) => r.label === label)
-    const provider = row('Provider')
-    const leaving = row('Leaving')
-    expect(provider).toBeDefined()
-    expect(leaving).toBeDefined()
-    expect(provider?.value).toMatch(/^Plotline\b/)
-    expect(screen.getByText(/^These terms cover/).textContent).toContain(provider?.value)
-    expect(leaving?.value).toMatch(/any time/i)
-    expect(leaving?.value).toMatch(/no notice period/i)
-    expect(leaving?.value).toMatch(/30 days/)
-    expect(t).toMatch(/any time/i)
-    expect(t).toMatch(/no notice period/i)
-    expect(t).toMatch(/30 days/)
+    expect(provider).toMatch(/^Plotline\b/)
+    expect(screen.getByText(/^These terms cover/).textContent).toContain(provider)
+  })
+})
+
+// In place of the "At a glance" sheet, whose facts these are now.
+describe('the four facts under the homepage’s pricing agree with the Terms (T11.8)', () => {
+  /** The words of the Terms' section with that title. */
+  function inTerms(title: string): string {
+    render(
+      <MemoryRouter>
+        <TermsPage />
+      </MemoryRouter>,
+    )
+    return screen.getByRole('heading', { name: title }).closest('section')!.textContent ?? ''
+  }
+  /** A fact's title and words, by its place. */
+  const fact = (i: number) => `${costs.facts[i].title}. ${costs.facts[i].body}`
+
+  it('never billed: open play, blocked times and bookings the venue cancels, whose fee the player gets back', () => {
+    const t = inTerms('What it costs')
+    const kinds = [/open play/i, /\bblocked\b/i, /\bbookings you cancel\b/i]
+    // the Terms list `pricing.notBilled`: a kind added there needs its words in the fact too
+    expect(pricing.notBilled).toHaveLength(kinds.length)
+    kinds.forEach((kind, i) => {
+      expect(pricing.notBilled[i]).toMatch(kind)
+      expect(t).toMatch(kind)
+      expect(fact(0)).toMatch(kind)
+    })
+    for (const words of [t, fact(0)]) {
+      expect(words).toMatch(/never billed/i)
+      expect(words).toMatch(/player gets the fee back/i)
+    }
+  })
+
+  it('paid straight to the venue: GCash, Maya or bank, with a proof it approves', () => {
+    const t = inTerms('Payments')
+    expect(t).toMatch(/players pay you directly/i)
+    expect(fact(1)).toMatch(/\bto you\b/i)
+    for (const words of [t, fact(1)]) {
+      for (const how of [/GCash/, /Maya/, /\bbank\b/i, /\bproof\b/i, /\byou approve\b/i]) expect(words).toMatch(how)
+    }
+  })
+
+  it('one invoice a month, with every booking listed', () => {
+    const t = inTerms('Invoices')
+    for (const words of [t, fact(2)]) {
+      for (const what of [/\bone invoice\b/i, /\bmonth\b/i, /\bevery booking listed\b/i]) expect(words).toMatch(what)
+    }
+  })
+
+  it('leave any time: the admin pages and the CSV export stay open for as many days as the Terms say', () => {
+    const t = inTerms('Leaving Plotline')
+    const days = /stay open for (\d+) days after you leave/.exec(t)?.[1]
+    expect(days).toBe('30')
+    expect([...fact(3).matchAll(/(\d+) days/g)].map((m) => m[1])).toEqual([days])
+    for (const words of [t, fact(3)]) {
+      for (const what of [/\bany time\b/i, /\badmin\b/i, /\bCSV export\b/, /\bstay open\b/i]) expect(words).toMatch(what)
+    }
   })
 })
 

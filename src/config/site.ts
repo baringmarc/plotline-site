@@ -2,7 +2,6 @@
 // Change the words here, not in the components. Values still to be provided or decided are marked PLACEHOLDER;
 // T1.11b replaces them (`grep -rn PLACEHOLDER src index.html`).
 
-import { provider } from "./legal";
 import type { BlockStatus, DayCourt } from "../features/landing/sampleDay";
 import { peso, pricing } from "./pricing";
 
@@ -89,29 +88,6 @@ export const hero = {
     height: 1200,
     alt: "A covered pickleball court in the late afternoon, with a green court and a terracotta surround",
     phone: { src: "/home/hero-phone.webp", width: 800, height: 1200 },
-  },
-};
-
-/** A slim card that points to Pricing; the cost story is told there once. */
-export const shortVersion = {
-  label: "The short version",
-  title: `Free for your venue. Players pay ${fee}.`,
-  titleHighlight: "Free",
-  lead: "That fee is all we earn. Players pay you, not us, and Plotline never holds your money.",
-  link: "See the full pricing",
-  get: {
-    title: "What you get, free",
-    titleHighlight: "free",
-    points: [
-      "Your own booking page",
-      "Unlimited courts",
-      "Live slot grid per court",
-      "Bookings and proofs on your phone",
-      "Peak and off-peak rates",
-      "Open play on your grid",
-      "Setup done with you",
-      "Walkthrough for your staff",
-    ],
   },
 };
 
@@ -310,74 +286,59 @@ export const adminDemo = {
   fallback: "Your browser can’t play this video.",
 };
 
-export const costs = {
-  label: "What it costs",
-  title: `${fee} per online booking. Nothing else.`,
-  lead: "The player pays the fee on top of your court price, so your rate stays yours.",
-  stats: [
-    {
-      label: "Setup and monthly",
-      value: peso(0),
-      note: "No subscription and no setup fee",
-    },
-    {
-      label: "Per confirmed online booking",
-      value: fee,
-      note: "Paid by the player, whatever the length",
-    },
-  ],
-  example: {
-    title: "One booking, worked out",
-    ratePerHour: 400,
-    hours: 2,
-    caption: (hours: number, rate: string) =>
-      `${hours} hours at ${rate} an hour.`,
-    courtPrice: "Court price",
-    fee: "Booking fee, paid by the player",
-    playerPays: "The player pays you",
-    venueKeeps: "You keep",
-    courtLabel: "Court",
-    feeLabel: "Fee",
-    playerPaysLine: "The player pays",
-    ourFee: "Our fee",
-    notToScale: "The fee is drawn wider than its true share so it can be read.",
-  },
-  compare: {
-    title: "A flat fee vs a percentage",
-    /** An illustrative percentage fee, not any company's price. */
-    percent: 5,
-    courtPrices: [300, 600, 1200, 2400],
-    columns: {
-      courtPrice: "Court price",
-      flat: "Plotline",
-      percentage: (percent: number) => `A ${percent}% fee`,
-    },
-    note: (percent: number) =>
-      `The ${percent}% column only illustrates a percentage fee. It isn’t anyone’s actual price.`,
-  },
-  cta: "Get your venue online",
-};
+/** How long a leaving venue's admin pages and CSV export stay open (the Terms say the same). */
+const exportDays = 30;
 
-export const moneyFlow = {
-  label: "Where the money goes",
-  lead: "Players pay you, not us. Plotline never holds your money.",
-  steps: [
+export type CostFact = { title: string; body: string; link?: { to: string; label: string } };
+
+/** What it costs (court-booking-system SAAS-PLAN §1). The facts say what the Terms say. */
+export const costs = {
+  venue: { amount: peso(0), note: "for your venue, setup and every month" },
+  booking: {
+    amount: fee,
+    note: "per confirmed online booking, added by the player",
+  },
+  body: "That fee is all we earn. Your court price stays yours, whatever the length of the booking.",
+  tryIt: {
+    title: "Try your own rate",
+    rate: "Your hourly rate",
+    rates: [200, 300, 400, 600],
+    hours: "Hours booked",
+    lengths: [1, 2, 3],
+    lengthLabel: (n: number) => (n === 1 ? "1 hour" : `${n} hours`),
+    start: { rate: 400, hours: 2 },
+    playerPays: "The player pays you",
+    youKeep: "You keep",
+    note: `The ${fee} goes on your monthly invoice. No bookings, nothing to pay.`,
+  },
+  facts: [
     {
-      title: "Player books",
-      body: `Sees the court price and the ${fee} fee first.`,
+      title: "Never billed",
+      body: "Open play, blocked times, and bookings you cancel. The player gets the fee back.",
     },
     {
-      title: "They pay you",
-      body: "Into your GCash, Maya or bank, by QR code or transfer, with a proof.",
+      title: "Paid straight to you",
+      body: "Your GCash, Maya or bank, with a proof you approve.",
     },
-    { title: "Booking confirmed", body: "When you approve the proof." },
     {
       title: "One invoice a month",
-      body: "The fees from last month, every booking listed.",
+      body: "With every booking listed. Any number of courts, nothing extra.",
     },
-  ],
-  neverBilled: "Never billed",
-  quiet: "A quiet month costs you nothing.",
+    {
+      title: "Leave any time",
+      body: `Your admin and CSV export stay open for ${exportDays} days.`,
+      link: { to: "/terms", label: "Read the Terms" },
+    },
+  ] as CostFact[],
+};
+
+export const footer = {
+  label: "Footer",
+  faq: "FAQ",
+  terms: "Terms",
+  privacy: "Privacy",
+  facebook: "Facebook",
+  email: "Email us",
 };
 
 /** The four steps from the first message to a live page: the assisted set-up of court-booking-system (T41.5). */
@@ -421,8 +382,8 @@ export const howItWorks = {
 };
 
 export const faqHead = {
-  label: "Questions",
   title: "What owners ask us",
+  tabsLabel: "Question topics",
   /** Shown before the "Message us" link. */
   lead: "Something else?",
   leadLink: "Message us",
@@ -507,74 +468,6 @@ export const faqGroups: FaqGroup[] = [
   },
 ];
 
-/** How long a leaving venue's admin pages and CSV export stay open (the Terms say the same). */
-const exportDays = 30;
-
-/** The offer as a fact sheet. It must agree with the Terms (./legal). */
-export const atAGlance = {
-  label: "At a glance",
-  title: "The whole offer, on one card",
-  lead: "Everything in writing, in plain words. It matches our Terms.",
-  keyFigures: [
-    { value: peso(0), label: "setup" },
-    { value: peso(0), label: "monthly" },
-    { value: fee, label: "per online booking" },
-    { value: `${exportDays} days`, label: "to export after leaving" },
-  ],
-  groups: [
-    {
-      title: "The service",
-      rows: [
-        {
-          label: "Service",
-          value:
-            "An online booking page for your courts, and admin pages to run them",
-        },
-        { label: "Courts", value: "No limit, and nothing extra per court" },
-        { label: "Provider", value: provider },
-      ],
-    },
-    {
-      title: "The money",
-      rows: [
-        {
-          label: "Booking fee",
-          value: `${fee} per confirmed online booking, paid by the player`,
-        },
-        {
-          label: "Not billed",
-          value: pricing.notBilled
-            .map((n, i) => (i ? n[0].toLowerCase() + n.slice(1) : n))
-            .join(", "),
-        },
-        {
-          label: "Payments",
-          value:
-            "Players pay you directly: GCash, Maya or bank, by QR code or transfer, with a proof you approve",
-        },
-        {
-          label: "Billing",
-          value: "One invoice a month, with every booking listed",
-        },
-      ],
-    },
-    {
-      title: "Your data and leaving",
-      rows: [
-        {
-          label: "Your data",
-          value:
-            "Export your bookings and payments to CSV from your admin pages",
-        },
-        {
-          label: "Leaving",
-          value: `Leave any time, with no notice period; your admin pages and CSV export stay open for ${exportDays} days`,
-        },
-      ],
-    },
-  ],
-};
-
 /** The owner contact form (court-booking-system docs/PLATFORM.md §4 `site-contact`). */
 export const contact = {
   stepOneTitle: "Put your name on it",
@@ -635,9 +528,9 @@ export const bookingPreview = {
   sample: { name: "Your venue", city: "Your city or town", rate: 400, hours: 2 },
   photos: [
     { src: "/home/hero-phone.webp", width: 800, height: 1200 },
-    { src: "/demo/court-2.webp", width: 480, height: 671 },
-    { src: "/demo/court-1.webp", width: 480, height: 822 },
-    { src: "/demo/court-3.webp", width: 480, height: 742 },
+    { src: "/demo/court-2.webp", width: 480, height: 672 },
+    { src: "/demo/court-1.webp", width: 480, height: 823 },
+    { src: "/demo/court-3.webp", width: 480, height: 743 },
   ],
   page: {
     book: "Book",

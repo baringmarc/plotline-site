@@ -55,13 +55,13 @@ describe('the landing page’s shell (T11.1)', () => {
     for (const l of anchors) expect(document.querySelector(`section${l.href}`), l.label).not.toBeNull()
   })
 
-  it('so does every other in-page link: the menu, the hero, the bar and the sections', () => {
+  it('so does every other in-page link: the menu, the hero, the bar, the sections and the footer (T11.8)', () => {
     renderSite('/')
     const targets = [...document.querySelectorAll('a')]
       .map((a) => a.getAttribute('href') ?? '')
       .filter((href) => /^\/?#./.test(href))
       .map((href) => href.replace(/^\/?#/, ''))
-    for (const id of ['contact', 'venues', 'start', 'players', 'pricing']) expect(targets).toContain(id)
+    for (const id of ['contact', 'venues', 'start', 'players', 'pricing', 'faq']) expect(targets).toContain(id)
     for (const id of targets) expect(document.getElementById(id), `#${id}`).not.toBeNull()
   })
 

@@ -5,7 +5,7 @@ import html from '../../index.html?raw'
 import legalSource from './legal.ts?raw'
 import source from './site.ts?raw'
 import * as content from './site'
-import { faqGroups, hero, messageLink, shortVersion, site } from './site'
+import { faqGroups, hero, messageLink, peso, pricing, site } from './site'
 
 describe('site content', () => {
   it('has no sample or example values left', () => {
@@ -124,10 +124,65 @@ describe('site content', () => {
     expect(html).toMatch(/property="og:image" content="https:\/\/[^"]+\/og\.jpg"/)
   })
 
-  it('drops the hero stat tiles and the short version\'s cost card (T2.1)', () => {
+  it('drops the hero stat tiles (T2.1)', () => {
     expect(hero).not.toHaveProperty('stats')
-    expect(shortVersion).not.toHaveProperty('cost')
-    expect(shortVersion.get.points).toHaveLength(8)
+  })
+
+  it('has the pricing section\'s words, and "Try your own rate" with its rates and lengths (T11.8)', () => {
+    const { costs } = content
+    expect(costs.venue.amount).toBe(peso(0))
+    for (const what of [/\bsetup\b/i, /\bmonth\b/i]) expect(costs.venue.note).toMatch(what)
+    expect(costs.booking.amount).toBe(peso(pricing.bookingFee))
+    for (const what of [/\bper confirmed online booking\b/i, /\bplayer\b/i]) expect(costs.booking.note).toMatch(what)
+    expect(costs.body).toMatch(/\ball we earn\b/i)
+    expect(costs.body).toMatch(/\bcourt price stays yours\b/i)
+    expect(costs.tryIt).toMatchObject({
+      title: 'Try your own rate',
+      rate: 'Your hourly rate',
+      rates: [200, 300, 400, 600],
+      hours: 'Hours booked',
+      lengths: [1, 2, 3],
+      start: { rate: 400, hours: 2 },
+      playerPays: 'The player pays you',
+      youKeep: 'You keep',
+    })
+    expect(costs.tryIt.lengths.map((n) => costs.tryIt.lengthLabel(n))).toEqual(['1 hour', '2 hours', '3 hours'])
+    expect(costs.tryIt.note).toContain(peso(pricing.bookingFee))
+    expect(costs.tryIt.note).toMatch(/\bmonthly invoice\b/i)
+  })
+
+  it('has four facts under the prices, the last with a link to the Terms (T11.8)', () => {
+    const { facts } = content.costs
+    expect(facts.map((f) => f.title)).toEqual(['Never billed', 'Paid straight to you', 'One invoice a month', 'Leave any time'])
+    for (const f of facts) expect(f.body.trim(), f.title).not.toBe('')
+    expect(facts.map((f) => f.link?.to)).toEqual([undefined, undefined, undefined, '/terms'])
+    expect(facts[3].link?.label).toMatch(/\bTerms\b/)
+  })
+
+  it('claims nothing in the pricing that isn\'t offered (SPEC §3.1 "Pricing claims") (T11.8)', () => {
+    // its values, wherever in site.ts they're written, and its own source for the words inside functions
+    const from = source.indexOf('export const costs')
+    expect(from).toBeGreaterThanOrEqual(0)
+    const next = source.indexOf('\nexport ', from + 1)
+    const words = `${JSON.stringify(content.costs)} ${source.slice(from, next < 0 ? undefined : next)}`
+    expect(words).toContain('Try your own rate')
+    expect(words).not.toMatch(/PayMongo|\btrial\b|sign(ing)?[ -]?up|weekly|per month|\/month|\bplan\b|credit card|walk-?in/i)
+  })
+
+  it('keeps nothing of the short version, the timeline, the percentage comparison and "At a glance" (T11.8)', () => {
+    for (const key of ['shortVersion', 'moneyFlow', 'atAGlance']) expect(content, key).not.toHaveProperty(key)
+    for (const key of ['label', 'title', 'lead', 'stats', 'example', 'compare']) expect(content.costs, key).not.toHaveProperty(key)
+  })
+
+  it('has the footer\'s words (T11.8)', () => {
+    expect(content.footer).toEqual({
+      label: 'Footer',
+      faq: 'FAQ',
+      terms: 'Terms',
+      privacy: 'Privacy',
+      facebook: 'Facebook',
+      email: 'Email us',
+    })
   })
 
   it('has the redesigned hero\'s words, and none of the old hero\'s (T11.1)', () => {

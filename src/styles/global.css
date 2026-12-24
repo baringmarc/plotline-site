@@ -23,8 +23,6 @@
   --text-soft: var(--brown-soft);
   --line: var(--sand);
   --highlight: var(--terracotta);
-  --mark: var(--rose);        /* the highlighter band under an <em> word */
-  --on-highlight: var(--cream);
   --panel: var(--sand);
   --band: var(--brown);
   --on-band: var(--cream);
@@ -65,8 +63,6 @@
     --text-soft: var(--sand);
     --line: var(--brown-soft);
     --highlight: var(--rose);
-    --mark: rgba(232, 196, 184, 0.28); /* see-through, so the rose word on it stays whole */
-    --on-highlight: var(--brown);
     --panel: #4a3b33;
     --band: #2a211d;
     --nav-bg: rgba(59, 47, 42, 0.92);
@@ -169,31 +165,15 @@ img { max-width: 100%; }
   letter-spacing: 0.08em; text-transform: uppercase; margin-bottom: 8px;
 }
 
-
-
 /* sections: the artifact's rhythm (72px on phones, 96px from 760px), one 1040px column. The hero keeps its own width. */
 section { padding: 72px 20px; }
 section.white { background: var(--bg-alt); }
-section.tight { padding: 40px 20px; }
 section:not(.hero) > .in { max-width: 1040px; padding: 0; }
-@media (min-width: 760px) { section { padding: 96px 32px; } section.tight { padding: 40px 32px; } }
+@media (min-width: 760px) { section { padding: 96px 32px; } }
 .title { font-size: clamp(28px, 3.8vw, 42px); line-height: 1.12; margin: 0 0 10px; text-align: center; letter-spacing: -0.3px; }
 .sub { color: var(--text-soft); text-align: center; max-width: 620px; margin: 0 auto 36px; font-size: 17px; }
 .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 24px; }
 section.white .card { background: var(--bg); }
-.grid2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 20px; }
-.grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
-@media (max-width: 860px) { .grid3 { grid-template-columns: 1fr 1fr; } }
-@media (max-width: 620px) { .grid2, .grid3 { grid-template-columns: 1fr; } }
-.ticks { list-style: none; padding: 0; margin: 0; }
-.ticks li { padding: 6px 0 6px 28px; position: relative; }
-.ticks li::before {
-  content: '✓'; position: absolute; left: 0; top: 6px; width: 20px; height: 20px; border-radius: 50%;
-  background: var(--ok-soft); color: var(--ok); font-weight: 700; font-size: 12px; display: grid; place-items: center;
-}
-/* what we don't charge or don't do: the same list, crossed and quieter */
-.ticks.crosses li::before { content: '✕'; background: var(--panel); color: var(--text-soft); }
-.ticks + .ticks.crosses { margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--line); }
 .card > h3:first-child { margin-top: 0; }
 
 /* section head (components/SectionHead.tsx): label, heading and lead, left-aligned as in the design */
@@ -245,91 +225,6 @@ section.dark .card { color: var(--text); }
 .starpick button { background: none; border: 0; font-size: 30px; cursor: pointer; color: transparent; -webkit-text-stroke: 1.5px var(--text-soft); padding: 0 2px; }
 .starpick button.on { color: var(--highlight); -webkit-text-stroke-color: var(--highlight); }
 
-/* chips: short ticked labels in a row (the short version) */
-.chips { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; padding: 0; margin: 0; }
-.chips span { display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 999px; background: var(--ok-soft); font-size: 15px; font-weight: 500; }
-.chips span::before { content: '✓'; color: var(--ok); font-weight: 700; flex: none; }
-/* what it costs: the two numbers, the worked example, where the money goes and a flat vs percentage table */
-.tiles { display: grid; gap: 16px; margin-bottom: 20px; }
-@media (min-width: 760px) { .tiles { grid-template-columns: 1fr 1fr; } }
-.tile { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 22px; }
-section.white .tile:not(.hot) { background: var(--bg); }
-.tile.hot { background: var(--band); color: var(--on-band); border-color: var(--band); }
-.tile .k { font-size: 14px; font-weight: 700; opacity: 0.8; }
-.tile .big { font-family: var(--serif); font-weight: 700; font-size: clamp(44px, 8vw, 60px); line-height: 1; margin: 6px 0; color: var(--highlight); }
-.tile.hot .big { color: var(--rose); }
-.tile .s { font-size: 15px; opacity: 0.85; }
-/* never billed: a row of crossed-out pills under the two tiles */
-.nots { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; padding: 0; margin: 0 0 40px; }
-.nots li { font-size: 14.5px; padding: 6px 12px; border-radius: 999px; border: 1.5px solid var(--line); background: var(--surface); }
-.nots li::before { content: '✕'; margin-right: 8px; color: var(--highlight); font-size: 12px; }
-#pricing .card { border-radius: 22px; padding: 26px 22px; margin-bottom: 20px; }
-@media (min-width: 760px) { #pricing .card { padding: 32px; } }
-#pricing .card h3 { font-size: 22px; line-height: 1.15; margin: 0 0 6px; }
-.card-sub { color: var(--text-soft); font-size: 16px; margin: 0 0 22px; }
-.tablewrap { overflow-x: auto; }
-.ptable { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
-.ptable th, .ptable td { padding: 11px 12px; text-align: right; border-bottom: 1px solid var(--line); font-size: 16px; }
-.ptable th:first-child { text-align: left; padding-left: 0; }
-.ptable thead th { font-size: 13px; color: var(--text-soft); font-weight: 700; }
-.ptable tbody th { font-weight: 500; }
-.ptable td.ours { color: var(--ok); font-weight: 700; }
-.midcta { margin: 32px 0 0; }
-
-/* the worked example as a bar: the fee gets a readable minimum width, so it is not to scale */
-.ex { display: grid; gap: 22px; align-items: center; }
-@media (min-width: 760px) { .ex { grid-template-columns: 1.4fr 1fr; gap: 40px; } }
-.bar-wrap { display: grid; gap: 10px; }
-.paysline { font-weight: 700; font-size: 15px; }
-.bar-wrap .stack { display: flex; flex-direction: row; gap: 0; height: 56px; border-radius: 14px; overflow: hidden; font-weight: 700; font-size: 15px; color: var(--brown); }
-.bar-wrap .stack > div { display: grid; place-items: center; white-space: nowrap; padding: 0 6px; }
-.bar-wrap .stack .court { flex: 1; background: var(--sage); }
-.bar-wrap .stack .fee { flex: 0 0 92px; background: var(--rose); }
-.brace { display: flex; font-size: 13px; color: var(--text-soft); }
-.brace span { border-top: 2px solid var(--text-soft); padding-top: 4px; text-align: center; }
-.brace .a { flex: 1; margin-right: 4px; }
-.brace .b { flex: 0 0 92px; }
-.bar-wrap > .hint { margin: 0; }
-.sum { display: grid; gap: 4px; margin: 0; font-size: 16px; }
-.sum > div { display: flex; justify-content: space-between; gap: 16px; padding: 8px 0; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }
-.sum > div:last-child { border: 0; font-weight: 700; font-size: 18px; color: var(--ok); }
-.sum dt, .sum dd { margin: 0; }
-
-/* a numbered sequence (where the money goes, getting started): a line down the side, a row from 760px */
-.timeline { list-style: none; margin: 0; padding: 0; display: grid; }
-.timeline li { display: grid; grid-template-columns: 44px 1fr; gap: 14px; position: relative; padding-bottom: 22px; }
-.timeline li:last-child { padding-bottom: 0; }
-.timeline li:not(:last-child)::after { content: ''; position: absolute; left: 21px; top: 46px; bottom: 2px; width: 2px; background: var(--line); }
-.timeline .num { width: 44px; height: 44px; border-radius: 50%; background: var(--rose); color: var(--brown); display: grid; place-items: center; font: 700 18px var(--serif); z-index: 1; }
-.timeline li.you .num { background: var(--sage); }
-.timeline li.inv .num { background: var(--text); color: var(--bg); }
-.timeline b { display: block; font-family: var(--serif); font-size: 18px; }
-.timeline li span:not(.num) { color: var(--text-soft); font-size: 15px; }
-@media (min-width: 760px) {
-  .timeline { grid-template-columns: repeat(4, 1fr); gap: 20px; }
-  .timeline li { grid-template-columns: 1fr; padding-bottom: 0; gap: 12px; }
-  .timeline li:not(:last-child)::after { left: 56px; right: -12px; top: 21px; bottom: auto; width: auto; height: 2px; }
-}
-.quiet { margin: 22px 0 0; background: var(--ok-soft); border-radius: 14px; padding: 12px 16px; font-size: 15.5px; text-align: center; font-weight: 500; }
-
-/* at a glance: four key figures above three groups of facts */
-.keys { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 18px; }
-@media (min-width: 760px) { .keys { grid-template-columns: repeat(4, 1fr); } }
-.keys > div { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; }
-.keys > .hot { background: var(--band); color: var(--on-band); border-color: var(--band); }
-.keys b { display: block; font: 700 24px var(--serif); line-height: 1.1; color: var(--highlight); }
-.keys > .hot b { color: var(--rose); }
-.keys span { font-size: 13px; opacity: 0.85; }
-.groups { display: grid; gap: 14px; }
-@media (min-width: 760px) { .groups { grid-template-columns: repeat(3, 1fr); } }
-.grp { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 16px 18px; }
-.grp h3 { margin: 0 0 6px; font: 700 12.5px var(--sans); letter-spacing: 0.08em; text-transform: uppercase; color: var(--highlight); }
-.grp dl { margin: 0; }
-.grp dl > div { padding: 10px 0; border-top: 1px solid var(--line); display: grid; gap: 2px; }
-.grp dl > div:first-child { border-top: 0; }
-.grp dt { font-weight: 700; font-size: 14px; color: var(--text-soft); }
-.grp dd { margin: 0; font-size: 15.5px; }
-
 /* forms */
 /* Turnstile's flexible widget fills the form's width; reserve its height so the button doesn't jump */
 .turnstile { min-height: 65px; }
@@ -352,21 +247,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--t
 .hint { color: var(--text-soft); font-size: 14px; }
 .stack { display: flex; flex-direction: column; gap: 14px; }
 
-/* a labelled row of short items under a card grid */
-/* the short version: one slim card, the cost on the left and "what you get" on the right */
-.short { display: grid; gap: 24px; background: var(--bg); border: 1px solid var(--line); border-radius: 22px; padding: 28px 22px; }
-.short h2 { font-size: clamp(24px, 3.6vw, 32px); line-height: 1.15; margin: 0; text-align: left; letter-spacing: 0; text-wrap: balance; }
-.short p { color: var(--text-soft); margin: 10px 0 0; }
-.short p a { font-weight: 700; }
-.short .get { margin: 0 0 12px; font: 700 17px var(--sans); }
-@media (min-width: 760px) { .short { grid-template-columns: 1fr 1.3fr; gap: 48px; padding: 36px; } }
-.short em { font-style: normal; color: var(--highlight); background: linear-gradient(transparent 62%, var(--mark) 62%); padding: 0 4px; border-radius: 3px; }
-
-/* faq: three tabs, each with its own list of questions */
-.faq-tabs { display: flex; gap: 8px; margin: 0 0 20px; flex-wrap: wrap; }
-.faq-tabs button { border: 1.5px solid var(--line); background: var(--bg); color: var(--text); font: 700 15px var(--sans); border-radius: 999px; padding: 9px 18px; cursor: pointer; }
-.faq-tabs button[aria-selected='true'] { background: var(--text); color: var(--bg); border-color: var(--text); }
-.faq-tabs button:focus-visible { outline: 3px solid var(--highlight); outline-offset: 2px; }
+/* folded questions: Paddle Stack's guide */
 .faq { display: grid; gap: 10px; max-width: 760px; }
 .faq[hidden] { display: none; }
 .faq details { background: var(--bg); border: 1px solid var(--line); border-radius: 16px; padding: 0 18px; }
@@ -377,14 +258,6 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--t
 .chev svg { width: 14px; height: 14px; stroke: var(--text); fill: none; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
 .faq details[open] .chev { transform: rotate(180deg); }
 @media (prefers-reduced-motion: reduce) { .chev { transition: none; } }
-.more { margin-top: 22px; color: var(--text-soft); }
-.more a { font-weight: 700; }
-
-/* final band and footer: warm brown (deeper in the dark theme), where the logo tile is allowed on a dark background */
-.foot { background: var(--band); color: var(--on-band-soft); padding: 28px 0; font-size: 14px; border-top: 1px solid rgba(245, 239, 230, 0.12); }
-.foot .in { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
-.foot a { color: var(--on-band); text-decoration: none; margin-left: 16px; }
-.foot a:first-child { margin-left: 0; }
 
 /* simple pages (terms, privacy, 404) */
 .page { max-width: 720px; margin: 0 auto; padding: 56px 20px; }
@@ -399,10 +272,6 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--t
 /* Dark theme: brown stays the page, and the rest of the palette carries the sections and accents. */
 @media (prefers-color-scheme: dark) {
   .eyebrow { color: var(--sage); }
-
-
-  .grid2 > .card { border-top: 3px solid var(--sage); }
-  .grid2 > .card:nth-child(even) { border-top-color: var(--rose); }
 }
 
 /* Paddle Stack (/paddle-stack): the organizer's queue on one device. Wider than the text pages for the courts. */

@@ -16,7 +16,7 @@ import { bookingPreview, peso, pricing, site } from '../../config/site'
 import { BookingPreview } from './BookingPreview'
 import { useVenueDraft } from './draft'
 import { previewGrid } from './previewData'
-import { workedExample } from './pricing'
+import { rateExample } from './rateExample'
 import { VenueDraftProvider } from './VenueDraftProvider'
 
 type Answer = 'venueName' | 'location' | 'courts'
@@ -74,7 +74,7 @@ const alternative = (section: Element) => part(section, 'sr-only')
 
 const { sample, page, pay } = bookingPreview
 /** What the drawn booking comes to: the court for the picked hours, and the fee. */
-const total = () => workedExample(sample.rate, sample.hours, pricing.bookingFee).playerPays
+const total = () => rateExample(sample.rate, sample.hours, pricing.bookingFee).playerPays
 const slotsText = (n: number) => (n === 0 ? page.full : page.slots(n))
 
 const FOCUSABLE =
@@ -392,8 +392,24 @@ describe('BookingPreview: a drawing, with one text alternative (T11.4)', () => {
   })
 })
 
+/** Width and height from a WebP's first chunk (lossy, lossless or extended). */
+function webpSize(buf: Buffer): [number, number] {
+  const chunk = buf.toString('latin1', 12, 16)
+  if (chunk === 'VP8 ') return [buf.readUInt16LE(26) & 0x3fff, buf.readUInt16LE(28) & 0x3fff]
+  if (chunk === 'VP8L') {
+    const bits = buf.readUInt32LE(21)
+    return [(bits & 0x3fff) + 1, ((bits >>> 14) & 0x3fff) + 1]
+  }
+  if (chunk === 'VP8X') return [buf.readUIntLE(24, 3) + 1, buf.readUIntLE(27, 3) + 1]
+  throw new Error(`not a WebP: ${chunk}`)
+}
+
 describe('BookingPreview: the pictures (T11.4)', () => {
   const isFile = (src: string) => existsSync(resolve(process.cwd(), 'public', src.slice(1)))
+
+  it.each(bookingPreview.photos.map((photo) => [photo.src, photo] as const))('%s has the file’s own size in the config (T11.8)', (src, photo) => {
+    expect([photo.width, photo.height]).toEqual(webpSize(readFileSync(resolve(process.cwd(), 'public', src.slice(1)))))
+  })
 
   it('shows each photo from config, a .webp file that is there', () => {
     const section = renderSection()
@@ -461,7 +477,7 @@ describe('BookingPreview: what it replaces is gone (T11.4)', () => {
     }
   })
 
-  it('their styles in global.css (the short version keeps .chips; .browser-bar went with T11.6, AdminTour.test.tsx)', () => {
+  it('their styles in global.css (.browser-bar went with T11.6, AdminTour.test.tsx, and .chips with T11.8, Pricing.test.tsx)', () => {
     const css = readFileSync(at('src/styles/global.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
     const left = [...css.matchAll(/\.([a-z][\w-]*)/gi)].map((m) => m[1])
     const old = /^(walk|frame|scr|scr-.+|openplay-strip|venue-split|venue-list|also|pin|browser|browser-(url|banner|body|photos|pay|meta))$/

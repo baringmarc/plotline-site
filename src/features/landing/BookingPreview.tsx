@@ -2,7 +2,7 @@ import type { CSSProperties, ReactNode } from 'react'
 import { bookingPreview, peso, pricing, site } from '../../config/site'
 import { courtCount, useVenueDraft, venueSlug } from './draft'
 import { previewGrid } from './previewData'
-import { workedExample } from './pricing'
+import { rateExample } from './rateExample'
 
 /** Amenity and page icons, drawn on a 24px grid. */
 const ICONS = {
@@ -36,7 +36,7 @@ export function BookingPreview() {
   const typed = fields.venueName.trim()
   const name = typed || t.sample.name
   const grid = previewGrid(courtCount(fields.courts))
-  const sum = workedExample(t.sample.rate, t.sample.hours, pricing.bookingFee)
+  const sum = rateExample(t.sample.rate, t.sample.hours, pricing.bookingFee)
   const total = peso(sum.playerPays)
 
   return (

@@ -301,7 +301,7 @@ for (const theme of themes) {
       await open(page, theme)
       await startStack(page)
       // The site's own header and footer step aside, and court 1 starts near the top (T10.3a).
-      await expect(page.locator('header.nav, .foot, .stack-guide')).toHaveCount(0)
+      await expect(page.locator('header.nav, footer, .stack-guide')).toHaveCount(0)
       await expect(page.getByRole('region', { name: 'Court 1' }).getByText('Just started')).toBeVisible()
       if (testInfo.project.name.endsWith('-phone')) {
         const top = await page.getByRole('region', { name: 'Court 1' }).evaluate((el) => el.getBoundingClientRect().top)

@@ -8,9 +8,6 @@ import { themes } from './matrix.ts'
 /** The worst names the feed can hold: 80 characters, one of them without a space. */
 const LONG = ['Sentrong Pampalakasan at Pickleball ng Barangay San Antonio de Padua, Cagayan', 'W'.repeat(80), 'PRJ Pickle Court']
 
-/** The sections Milestone 11 has rebuilt so far. */
-const REDESIGNED = '.hp-hero, #start, #players, #features, #tour, #venues, #final'
-
 /** Answers the venue feed with these names (after `stubNetwork`, so it wins). */
 async function feed(page: Page, names: string[]): Promise<void> {
   const rows = names.map((name, i) => ({ slug: `venue-${i}`, name, city: 'Consolacion', logo_url: null }))
@@ -207,6 +204,25 @@ for (const theme of themes) {
     await axe(page)
   })
 
+  test(`your own rate, and every answer in the FAQ, ${theme}`, async ({ page }, testInfo) => {
+    await stubNetwork(page)
+    await setTheme(page, theme)
+    await open(page)
+    const pricing = page.locator('#pricing')
+    await pricing.getByRole('button', { name: '₱600' }).click()
+    await pricing.getByRole('button', { name: '3 hours' }).click()
+    await expect(pricing.locator('dl').first()).toContainText('₱1,810')
+    await checkPage(page, testInfo, { name: `landing-rate-${theme}`, cards: '#pricing .hp-try, .hp-cost-facts > div' })
+    const faq = page.locator('#faq')
+    for (const tab of await faq.getByRole('tab').all()) {
+      await tab.click()
+      for (const question of await faq.locator('[role="tabpanel"]:not([hidden]) summary').all()) await question.click()
+      expect(await strayText(page, '#faq')).toEqual([])
+      await axe(page)
+    }
+    await checkPage(page, testInfo, { name: `landing-faq-${theme}`, cards: '#faq [role="tabpanel"]:not([hidden]) details' })
+  })
+
   test(`landing page menu, ${theme}`, async ({ page }, testInfo) => {
     await stubNetwork(page)
     await setTheme(page, theme)
@@ -230,12 +246,12 @@ for (const width of [360, 390, 821, 834, 1000, 1121]) {
     await stubNetwork(page)
     await page.setViewportSize({ width, height: 900 })
     await open(page)
-    expect(await strayText(page, REDESIGNED)).toEqual([])
+    expect(await strayText(page, 'main, footer')).toEqual([])
     const hero = page.locator('#contact')
     await hero.getByLabel('Your venue’s name').fill(LONG[1])
     await hero.getByLabel('City or town').fill('Barangay San Antonio de Padua, Cagayan de Oro')
     await hero.getByLabel('Courts').fill('50')
-    expect(await strayText(page, REDESIGNED)).toEqual([])
+    expect(await strayText(page, 'main, footer')).toEqual([])
     await page.getByRole('button', { name: 'Before', exact: true }).click()
     expect(await strayText(page, '#features')).toEqual([])
     expect(await cutText(page, '#features')).toEqual([])

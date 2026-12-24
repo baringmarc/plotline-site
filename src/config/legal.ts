@@ -1,5 +1,5 @@
-// The Terms and the Privacy notice. They follow court-booking-system's SAAS-PLAN §1 and §5 and the "At a glance"
-// sheet; anything still to be decided is marked PLACEHOLDER (SPEC §7).
+// The Terms and the Privacy notice. They follow court-booking-system's SAAS-PLAN §1 and §5; anything still to be
+// decided is marked PLACEHOLDER (SPEC §7).
 import { peso, pricing } from './pricing'
 
 export type LegalSection = { title: string; paragraphs?: string[]; list?: string[] }

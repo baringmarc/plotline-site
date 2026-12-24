@@ -23,7 +23,7 @@
 /* A band with light text on it, in both themes. */
 .hp-dark { --hp-focus: var(--rose); color: var(--cream); }
 
-:is(.hp-hero, .hp-sec, .hp-bar, .hp-over) :is(a, button, input, summary, [tabindex]):focus-visible {
+:is(.hp-hero, .hp-sec, .hp-bar, .hp-over, .hp-foot) :is(a, button, input, summary, [tabindex]):focus-visible {
   outline: 3px solid var(--hp-focus); outline-offset: 2px;
 }
 
@@ -414,7 +414,7 @@
 .hp-venue-wait span { border-radius: 24px; background: linear-gradient(90deg, var(--skeleton), var(--skeleton-hi), var(--skeleton)); background-size: 200% 100%; animation: hp-shimmer 1.2s infinite; }
 @keyframes hp-shimmer { to { background-position: -200% 0; } }
 .hp-venue-wait span:first-child { grid-row: span 2; }
-.hp-venue-demo { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 18px 32px; padding: 28px; background: var(--rose); color: var(--brown); }
+.hp-venue-demo { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 18px 32px; padding: 28px; --hp-focus: var(--brown); background: var(--rose); color: var(--brown); }
 .hp-venue-demo > div { max-width: 38ch; }
 .hp-venue-demo h3 { font-size: 26px; }
 .hp-venue-demo p { margin: 6px 0 0; font-size: 16px; line-height: 1.5; }
@@ -426,6 +426,59 @@
 .hp-reviews-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 24px; margin-bottom: 16px; }
 .hp-reviews-head h3 { margin: 0; font-size: 28px; }
 .hp-reviews-head a { color: var(--text); font-weight: 700; }
+
+/* Pricing (Pricing.tsx), on sage in both themes. */
+.hp-money { --hp-focus: var(--brown); background: var(--sage); color: var(--brown); }
+.hp-money .hp-in { display: flex; flex-direction: column; gap: 48px; }
+.hp-money-top { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 56px; align-items: center; }
+.hp-money h2 { display: flex; flex-direction: column; gap: 24px; margin: 0; font: 700 20px/1.25 var(--sans); }
+.hp-price { display: flex; flex-wrap: wrap; align-items: last baseline; gap: 8px 20px; }
+.hp-price b { font: 600 184px/0.8 var(--serif); }
+.hp-price span { max-width: 13ch; }
+.hp-price-fee b { font-size: 112px; line-height: 0.85; color: var(--terracotta); }
+.hp-price-fee span { max-width: 18ch; }
+.hp-money-top > div:first-child > p { margin: 24px 0 0; max-width: 46ch; font-size: 18px; line-height: 1.55; }
+.hp-try { display: flex; flex-direction: column; gap: 20px; min-width: 0; padding: 32px; border-radius: 24px; background: var(--brown); box-shadow: 0 24px 50px rgba(33, 26, 22, 0.25); font-size: 14px; line-height: 1.45; }
+.hp-try h3 { margin: 0; font-size: 26px; line-height: 1.2; }
+.hp-try p { margin: 0; color: var(--sand); }
+.hp-choice { display: flex; flex-direction: column; gap: 8px; font-weight: 700; }
+.hp-choice > span { color: var(--sand); }
+.hp-choice > div { display: flex; flex-wrap: wrap; gap: 8px; }
+.hp-pill { min-height: 46px; padding: 0 18px; border: 1.5px solid #9a897d; border-radius: 30px; background: transparent; color: inherit; font: 700 16px var(--sans); cursor: pointer; }
+.hp-pill[aria-pressed='true'] { border-color: var(--sage); background: var(--sage); color: var(--brown); }
+.hp-try dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin: 0; padding-top: 20px; border-top: 1px solid var(--brown-soft); }
+.hp-try dt { color: var(--sand); }
+.hp-try dd { margin: 4px 0 0; font: 600 50px/1 var(--serif); white-space: nowrap; }
+.hp-try dl > div:last-child dd { color: var(--sage); }
+.hp-cost-facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 28px 36px; margin: 0; padding-top: 28px; border-top: 3px solid var(--cream); font-size: 16px; line-height: 1.5; }
+.hp-cost-facts dt { font-weight: 700; font-size: 18px; }
+.hp-cost-facts dd { margin: 4px 0 0; }
+.hp-cost-facts a { color: inherit; font-weight: 700; }
+
+/* The questions (Faq.tsx). */
+.hp-faq { background: var(--bg); }
+.hp-faq .hp-in { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr); gap: 40px 64px; align-items: start; }
+.hp-faq-head p { margin: 20px 0 0; font-size: 18px; line-height: 1.5; color: var(--text-soft); }
+.hp-faq-head a { color: var(--text); font-weight: 700; }
+.hp-faq-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 20px; }
+.hp-faq-tabs .hp-pill[aria-selected='true'] { border-color: var(--text); background: var(--text); color: var(--bg); }
+.hp-faq [role='tabpanel'] { border-top: 1.5px solid var(--text); }
+.hp-faq details { border-bottom: 1px solid var(--line); }
+.hp-faq summary { display: flex; align-items: center; justify-content: space-between; gap: 20px; box-sizing: border-box; min-height: 58px; padding: 10px 0; font-size: 19px; font-weight: 700; line-height: 1.35; list-style: none; cursor: pointer; }
+.hp-faq summary::-webkit-details-marker { display: none; }
+.hp-faq summary svg { flex: none; width: 22px; height: 22px; fill: none; stroke: var(--highlight); stroke-width: 2.2; transition: transform 0.2s; }
+.hp-faq details[open] summary svg { transform: rotate(180deg); }
+.hp-faq details p { margin: 0; max-width: 60ch; padding: 0 40px 20px 0; font-size: 17px; line-height: 1.55; color: var(--text-soft); }
+@media (prefers-reduced-motion: reduce) { .hp-faq summary svg { transition: none; } }
+
+/* The footer, on every page. */
+.hp-foot { background: var(--band); font-size: 15px; border-top: 1px solid rgba(245, 239, 230, 0.12); }
+.hp-foot-in { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px 32px; max-width: 1280px; margin: 0 auto; box-sizing: border-box; padding: 28px 48px; }
+.hp-foot-brand { display: flex; align-items: center; gap: 10px; }
+.hp-foot-brand p { margin: 0; line-height: 1.4; color: var(--sand); }
+.hp-foot-brand b { display: block; font: 700 18px/1.3 var(--serif); text-transform: lowercase; color: var(--cream); }
+.hp-foot nav { display: flex; flex-wrap: wrap; gap: 0 22px; }
+.hp-foot nav a { display: inline-flex; align-items: center; min-height: 44px; color: var(--cream); }
 
 /* The closing band: the same form again. */
 .hp-close { padding: 28px; background: var(--terracotta); }
@@ -455,7 +508,7 @@
   .hp-court-slots { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .hp-court-slots span:last-child { display: none; }
   .hp-stage { padding-right: 0; }
-  .hp-phone { position: static; margin: 28px auto 0; }
+  .hp-phone { position: static; margin: 28px auto 0; max-width: 100%; }
   .hp-facts { grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; }
   .hp-facts .hp-btn { grid-column: 1 / -1; justify-self: start; }
   .hp-board-wide { min-width: 1000px; }
@@ -470,6 +523,9 @@
   .hp-venue-grid > * { grid-column: auto; }
   .hp-venue-large, .hp-venue-last, .hp-venue-all, .hp-venue-wait { grid-column: 1 / -1 !important; }
   .hp-venue-large { grid-row: auto; min-height: 420px; }
+  .hp-money-top { grid-template-columns: minmax(0, 1fr); }
+  .hp-cost-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .hp-faq .hp-in { grid-template-columns: minmax(0, 1fr); }
   .hp-close-box { grid-template-columns: minmax(0, 1fr); }
   .hp-hero-now { max-width: 300px; }
   .hp-hero-now, .hp-hero-now:empty { min-height: 68px; } /* three lines, so the card clears the links above when there is one name */
@@ -538,6 +594,15 @@
   .hp-venue { gap: 16px; padding: 16px; }
   .hp-venue-logo { width: 84px; height: 84px; }
   .hp-venue-demo, .hp-venue-next { padding: 22px 20px; }
+  .hp-price b { font-size: 120px; }
+  .hp-price-fee b { font-size: 84px; }
+  .hp-try { padding: 24px 20px; }
+  .hp-try dd { font-size: clamp(30px, 10vw, 40px); }
+  .hp-choice > div { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+  .hp-choice .hp-pill { padding: 0; }
+  .hp-cost-facts { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+  .hp-faq details p { padding-right: 0; }
+  .hp-foot-in { padding: 24px 20px; }
   .hp-close { padding: 20px; }
   .hp-close-box { padding: 44px 20px; }
   .hp-hero-shade { background: linear-gradient(180deg, rgba(33, 26, 22, 0.8) 0%, rgba(33, 26, 22, 0.68) 52%, rgba(33, 26, 22, 0.66) 100%); }
