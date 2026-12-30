@@ -1,7 +1,8 @@
 // T10.8 Close any court: the live snapshot (TASKS.md Milestone 10, T10.8, Acceptance (user, 2026-12-24)): "the … player
 // link … after Court 1 closes; … live boards from before still load". Plan: "`closed` when there is one, no new `v` …;
 // `readSnapshot` refuses the bad lists above [not under `courts`, repeated or out of order, or with a game playing on
-// it]; `sessionFromSnapshot` keeps it. The closing marks still aren't in it. `courts` stays the highest number".
+// it]; `sessionFromSnapshot` keeps it. `courts` stays the highest number". Since T12.4 (user, 2026-12-30) the closing marks
+// are in it for another host, and `sessionFromSnapshot`, the players' board, leaves them out.
 import { describe, expect, it } from 'vitest'
 import { closeCourt, createSession, fillCourts, keepCourt, openCourts, recordScore, recordWinner } from '../engine'
 import type { Session } from '../types'
@@ -44,11 +45,15 @@ describe('the snapshot holds the closed courts (T10.8)', () => {
     expect(wire(last).courts).toBe(2)
   })
 
-  it('the closing marks aren’t in it, however many', () => {
+  it('the closing marks are all in it, for another host, and none on the players’ board (T12.4)', () => {
     const closing = closeCourt(closeCourt(three(), 1), 3)
     expect(closing.closing).toEqual([1, 3])
-    expect('closing' in wire(closing)).toBe(false)
-    expect(buildSnapshot(closing)).toEqual(buildSnapshot(keepCourt(keepCourt(closing, 1), 3)))
+    const kept = buildSnapshot(keepCourt(keepCourt(closing, 1), 3))
+    expect(wire(closing).closing).toEqual([1, 3])
+    expect(buildSnapshot(closing)).toEqual({ ...kept, closing: [1, 3] })
+    const players = sessionFromSnapshot(readSnapshot(wire(closing))!)
+    expect('closing' in players).toBe(false)
+    expect(players).toEqual(sessionFromSnapshot(kept))
   })
 
   it('the player’s page rebuilds a session with the same open courts, and the closed court’s game still there', () => {

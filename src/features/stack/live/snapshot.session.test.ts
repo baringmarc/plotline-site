@@ -1,10 +1,12 @@
 // T6.4 Player view: the snapshot back into a session (TASKS.md T6.4; SPEC "Snapshot": "Standings aren't stored: the
 // player view works them out from `players` and `games` with the engine's `standings()`").
 // Plan name: `sessionFromSnapshot(snapshot: LiveSnapshot): Session` in src/features/stack/live/snapshot.ts.
+// Since T12.4 the snapshot also carries what another host needs; `sessionFromSnapshot` stays the players' board, without
+// it, and `hostSession` gives the organizer's whole session (snapshot.t124.test.ts).
 import { describe, expect, it } from 'vitest'
-import { addPlayers, createSession, fillCourts, recordScore, removePlayer, skipGame, standings, timeOut } from '../engine'
+import { addPlayers, createSession, fillCourts, lockPair, recordScore, removePlayer, setLevel, skipGame, standings, timeOut } from '../engine'
 import type { Session } from '../types'
-import { buildSnapshot, sessionFromSnapshot } from './snapshot'
+import { buildSnapshot, hostSession, sessionFromSnapshot, type LiveSnapshot } from './snapshot'
 
 const NAMES = ['Ana', 'Ben', 'Cy', 'Dee', 'Eli', 'Fay', 'Gus', 'Hal', 'Ida', 'Jo', 'Kit', 'Lu']
 
@@ -31,10 +33,22 @@ function singlesSession(): Session {
   return fillCourts(s)
 }
 
+/** The board without the order four solos stood in: midSession's one field that only a host needs (T12.4). */
+const withoutOrder = (board: LiveSnapshot): LiveSnapshot => ({
+  ...board,
+  games: board.games.map((g) => {
+    const rest = { ...g }
+    delete rest.order
+    return rest
+  }),
+})
+
 describe('sessionFromSnapshot (T6.4)', () => {
-  it('gives back a session whose snapshot is the same snapshot (doubles, mid-play)', () => {
+  it('gives back a session whose snapshot is the same snapshot, but for what only a host needs (doubles, mid-play)', () => {
     const snap = buildSnapshot(midSession())
-    expect(buildSnapshot(sessionFromSnapshot(snap))).toEqual(snap)
+    expect(snap.games.some((g) => g.order), 'a game here has an order (T12.4)').toBe(true)
+    expect(buildSnapshot(sessionFromSnapshot(snap))).toEqual(withoutOrder(snap))
+    expect(buildSnapshot(hostSession(snap)!)).toEqual(snap)
   })
 
   it('gives back a session whose snapshot is the same snapshot (singles)', () => {
@@ -50,7 +64,7 @@ describe('sessionFromSnapshot (T6.4)', () => {
     expect(out.format).toBe('fair')
     expect(out.courts).toBe(2)
     expect(out.line).toEqual(s.line)
-    // Every field but T10.1's `order`, which the snapshot doesn't carry (SPEC §6, 2026-12-23).
+    // Every field but T10.1's `order`, which only another host needs (T12.4).
     expect(s.games.some((g) => g.order), 'a game here has an order to leave out').toBe(true)
     expect(out.games).toEqual(
       s.games.map((g) => {
@@ -81,8 +95,13 @@ describe('sessionFromSnapshot (T6.4)', () => {
     expect(rows.every((r) => r.wins === 0 && r.losses === 0 && r.games === 0)).toBe(true)
   })
 
-  it('players carry no level or partner (the snapshot has none)', () => {
-    const out = sessionFromSnapshot(buildSnapshot(midSession()))
+  it('players carry no level or partner, though the snapshot does (T12.4)', () => {
+    const s = midSession()
+    const [a, b] = s.line
+    const snap = buildSnapshot(lockPair(setLevel(s, a, 3), a, b))
+    expect(snap.players.find((p) => p.id === a)).toMatchObject({ level: 3, partner: b })
+    const out = sessionFromSnapshot(snap)
+    expect(out.players).toHaveLength(s.players.length)
     for (const p of out.players) {
       expect(p.level).toBeUndefined()
       expect(p.partner).toBeUndefined()

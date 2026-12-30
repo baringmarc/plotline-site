@@ -3,6 +3,8 @@
 // Names from the approved plan: `SNAPSHOT_VERSION` (1), `MAX_SNAPSHOT_BYTES` (64 * 1024), `buildSnapshot(session)`,
 // `snapshotFits(snapshot)` (UTF-8 JSON size <= the cap), `readSnapshot(value)` (null for unknown `v`, over the cap
 // or a bad shape), types `LiveSnapshot`, `SnapshotPlayer`, `SnapshotGame`.
+// Since T12.4 (user, 2026-12-30) a board carries the whole session, levels and pairs too, says so with `save`, and its
+// size is counted as the database counts it; the rest of that is in snapshot.t124.test.ts.
 import { describe, expect, it } from 'vitest'
 import { addPlayers, createSession, fillCourts, recordScore, removePlayer, skipGame, timeOut } from '../engine'
 import type { Session } from '../types'
@@ -24,7 +26,13 @@ function midSession(): Session {
   return timeOut(s, waiting.id)
 }
 
-const bytes = (value: unknown) => new TextEncoder().encode(JSON.stringify(value)).length
+/** Plain JSON as `jsonb::text` writes it: a space after every colon and comma between fields and items (T12.4). */
+function dbText(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(dbText).join(', ')}]`
+  if (typeof value !== 'object' || value === null) return JSON.stringify(value)
+  return `{${Object.entries(value).map(([k, v]) => `${JSON.stringify(k)}: ${dbText(v)}`).join(', ')}}`
+}
+const bytes = (value: unknown) => new TextEncoder().encode(dbText(JSON.parse(JSON.stringify(value)))).length
 
 /** A valid snapshot as plain JSON, free to break. */
 type Loose = Record<string, unknown> & {
@@ -71,13 +79,13 @@ describe('buildSnapshot (T6.1)', () => {
     expect(snap.courts).toBe(2)
   })
 
-  it('keeps only v, title, play, format, courts, players, line and games at the top level', () => {
+  it('keeps only v, save, title, play, format, courts, players, line and games at the top level (`save` since T12.4)', () => {
     expect(Object.keys(buildSnapshot(midSession())).sort()).toEqual(
-      ['courts', 'format', 'games', 'line', 'play', 'players', 'title', 'v'].sort(),
+      ['courts', 'format', 'games', 'line', 'play', 'players', 'save', 'title', 'v'].sort(),
     )
   })
 
-  it('keeps every player as { id, name, status }, in order, with the break and the courts visible', () => {
+  it('keeps every player with no level or pair as { id, name, status }, in order, with the break and the courts visible', () => {
     const s = midSession()
     const snap = buildSnapshot(s)
     expect(snap.players).toEqual(s.players.map((p) => ({ id: p.id, name: p.name, status: p.status })))
@@ -109,7 +117,7 @@ describe('buildSnapshot (T6.1)', () => {
     expect(scored).toMatchObject({ scoreA: 11, scoreB: 7 })
   })
 
-  it('leaves out skill levels and pair locks (T8.9: no teams either)', () => {
+  it('carries skill levels and pair locks, on the players who have them (T12.4; T8.9: no teams)', () => {
     const s = createSession({
       format: 'fair',
       courts: 1,
@@ -121,11 +129,14 @@ describe('buildSnapshot (T6.1)', () => {
     expect(s.players.some((p) => p.level !== undefined)).toBe(true)
     expect(s.players.some((p) => p.partner !== undefined)).toBe(true)
     const snap = buildSnapshot(s)
-    for (const p of snap.players) expect(Object.keys(p).sort()).toEqual(['id', 'name', 'status'])
-    const json = JSON.stringify(snap)
-    expect(json).not.toContain('"level"')
-    expect(json).not.toContain('"partner"')
-    expect(json).not.toContain('"teams"')
+    expect(snap.players).toEqual([
+      { id: 'p1', name: 'Ana', status: 'waiting', level: 3, partner: 'p2' },
+      { id: 'p2', name: 'Ben', status: 'waiting', level: 2, partner: 'p1' },
+      { id: 'p3', name: 'Cy', status: 'waiting', level: 1, partner: 'p4' },
+      { id: 'p4', name: 'Dee', status: 'waiting', partner: 'p3' },
+    ])
+    expect('level' in snap.players[3]).toBe(false)
+    expect(JSON.stringify(snap)).not.toContain('"teams"')
   })
 
   it('never carries a field that is not part of the snapshot (no secret, even if one is on the session)', () => {

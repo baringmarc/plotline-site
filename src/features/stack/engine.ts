@@ -64,7 +64,7 @@ const PLAYS: readonly Play[] = ['singles', 'doubles']
 export const SCORINGS: readonly Scoring[] = ['points', 'winner']
 /** Version 2's session-wide teams choice (T8.3–T8.8), read only to load old saves. */
 const V2_TEAMS = ['open', 'fixed']
-const SESSION_VERSION = 6
+export const SESSION_VERSION = 6
 /** Version 5 (T9.6–T10.1): today's fields without start times. */
 const V5 = 5
 /** Version 4 (T9.3–T9.5): version 5's fields without fixed matches. */
@@ -1281,8 +1281,12 @@ export const winPercent = (row: Pick<StandingRow, 'wins' | 'games'>): number | n
 
 // ---------- saving ----------
 
+/** Fields in name order, so equal sessions are the same text whatever order their fields were set in (T12.4). */
+const inNameOrder = (_key: string, value: unknown) =>
+  isObj(value) ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => (a < b ? -1 : 1))) : value
+
 export function serialize(session: Session): string {
-  return JSON.stringify({ version: SESSION_VERSION, session })
+  return JSON.stringify({ version: SESSION_VERSION, session }, inNameOrder)
 }
 
 const isStr = (v: unknown): v is string => typeof v === 'string'

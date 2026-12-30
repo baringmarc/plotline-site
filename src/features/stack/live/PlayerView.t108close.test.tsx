@@ -1,7 +1,7 @@
 // T10.8 Close any court: the players' link (TASKS.md Milestone 10, T10.8, Acceptance (user, 2026-12-24)): "the others keep
 // their numbers, games and colours; … the … player link, recap … after Court 1 closes; … live boards from before still
-// load". Plan: the player link draws a court for each of `openCourts`; the closing marks aren't in the snapshot; the
-// recap's court count is how many are open. The page gets each board through the snapshot, as from the database.
+// load". Plan: the player link draws a court for each of `openCourts` and shows no closing marks; the recap's court count
+// is how many are open. The page gets each board through the snapshot, as from the database.
 import { render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'

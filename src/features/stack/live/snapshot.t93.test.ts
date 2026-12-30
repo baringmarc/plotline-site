@@ -9,7 +9,7 @@
 import { describe, expect, it } from 'vitest'
 import { createSession, fillCourts, recordScore, recordWinner, scoringOf, skipGame, standings, timeOut } from '../engine'
 import type { Session } from '../types'
-import { SNAPSHOT_VERSION, buildSnapshot, readSnapshot, sessionFromSnapshot } from './snapshot'
+import { SNAPSHOT_VERSION, buildSnapshot, hostSession, readSnapshot, sessionFromSnapshot } from './snapshot'
 
 const NAMES = ['Ana', 'Ben', 'Cy', 'Dee', 'Eli', 'Fay', 'Gus', 'Hal', 'Ida', 'Jo']
 
@@ -154,8 +154,14 @@ describe('sessionFromSnapshot (T9.3): the player view rebuilds a v2 board with t
     expect(back.scoring).toBeUndefined()
   })
 
-  it('a rebuilt v2 board builds the same snapshot again', () => {
+  it('a rebuilt v2 board builds the same snapshot again: a host’s all of it, a player’s all but the order four solos stood in (T12.4)', () => {
     const snap = readSnapshot(JSON.parse(JSON.stringify(buildSnapshot(winnerMid()))))!
-    expect(buildSnapshot(sessionFromSnapshot(snap))).toEqual(snap)
+    expect(buildSnapshot(hostSession(snap)!)).toEqual(snap)
+    const games = snap.games.map((g) => {
+      const rest = { ...g }
+      delete rest.order
+      return rest
+    })
+    expect(buildSnapshot(sessionFromSnapshot(snap))).toEqual({ ...snap, games })
   })
 })
