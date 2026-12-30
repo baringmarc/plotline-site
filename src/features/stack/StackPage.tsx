@@ -8,8 +8,10 @@ import { createSession, fillCourts, StackError } from './engine'
 import { loadStackFonts } from './fonts'
 import { Guide, VenuePitch } from './Guide'
 import { getLiveStack, type LiveStackView } from './live/api'
+import { findGame, sameId, type Change } from './live/changes'
 import { HANDOFF_QUERY, parseHandoff, venueLogoUrl } from './live/handoff'
 import { LIVE_KEY_STORAGE_KEY, loadLiveKey } from './live/liveKey'
+import type { HostBoard } from './live/publisher'
 import { useLiveStack } from './live/useLiveStack'
 import { Message, type BoardMessage } from './Message'
 import { DEFAULT_TARGET, type ScoreTarget } from './score'
@@ -27,8 +29,21 @@ const { board, ended: endedCopy, handoff: handoffCopy } = paddleStack
 
 /** The day a session was played: when its last game went on (T10.2); today for one saved without times. */
 const playedOn = (s: Session) => new Date(Math.max(0, ...s.games.map((g) => g.startedAt ?? 0)) || Date.now())
+/** Epoch ms, for the minutes on court. */
+const epoch = () => Date.now()
 /** How often the minutes on court are worked out again. */
 const CLOCK_MS = 15_000
+
+/** Games on court in `next` that weren't on court in `prev`. Another host's board can have one under another id (T12.5). */
+const newGames = (prev: Session, next: Session): Game[] => {
+  const known = new Set(prev.games.filter((g) => g.status === 'playing').map((g) => findGame(prev, g, next)?.id))
+  return next.games.filter((g) => {
+    if (g.status !== 'playing' || known.has(g.id)) return false
+    const was = prev.games.find((x) => x.id === g.id)
+    // One that had ended and is back on court was taken back, not started.
+    return !was || findGame(prev, was, next) !== g
+  })
+}
 
 /** `/paddle-stack`: a free open-play queue on one device (SPEC §4 "PaddleLine rules"). */
 export function StackPage() {
@@ -55,8 +70,16 @@ export function StackPage() {
   const navigate = useNavigate()
   /** The `?tv=1` window opened by "Open TV in a new window": the TV board alone, following the organizer's window. */
   const tvWindow = params.get('tv') === '1'
+  /** The session shown now, ahead of the next render: another host's board can come at any moment (T12.5). */
+  const current = useRef(state)
+  const show = (next: StackState | null) => {
+    current.current = next
+    setState(next)
+    setNow(epoch())
+  }
   // The ?tv=1 window never publishes, so it doesn't hold a channel of its own (T6.9).
-  const live = useLiveStack({ joinChannel: !tvWindow })
+  const live = useLiveStack({ joinChannel: !tvWindow, saved: () => current.current, onBoard: (b) => follow(b) })
+  const { sync } = live
   /** The `?tv=1` window is showing the TV board (not the start screen or the final standings). */
   const tvWindowBoard = tvWindow && !!state && !state.ended
   /**
@@ -80,56 +103,68 @@ export function StackPage() {
     const timer = setInterval(() => setNow(Date.now()), CLOCK_MS)
     return () => clearInterval(timer)
   }, [running])
-  const current = useRef(state)
-  useEffect(() => {
-    current.current = state
-  }, [state])
   // PaddleLine's display face (T8.2), loaded only here so the landing page's first load doesn't grow.
   useEffect(() => {
     loadStackFonts()
   }, [])
 
-  /** Games on court in `next` that weren't in `prev`. */
-  const newGames = (prev: StackState | null, next: StackState | null): Game[] => {
-    const before = new Set(prev?.session.games.map((g) => g.id) ?? [])
-    return next?.session.games.filter((g) => g.status === 'playing' && !before.has(g.id)) ?? []
+  /** Courts filled by a change, here or on another host: the banner and, with voice on, each one called out once. */
+  const callOut = (prev: Session | null, next: Session) => {
+    const filled = prev ? newGames(prev, next) : next.games.filter((g) => g.status === 'playing')
+    if (filled.length) setNowOn(filled[filled.length - 1].court)
+    if (!voiceOn || !speakable) return
+    const nameOf = (id: string) => next.players.find((p) => p.id === id)?.name ?? ''
+    for (const g of filled) announce(callOutText(g.court, g.teamA.map(nameOf), g.teamB.map(nameOf)))
+    // A player on court replaced (T9.5): say who came in for whom.
+    for (const g of prev?.games ?? []) {
+      const now = g.status === 'playing' && findGame(prev!, g, next)
+      if (!now || now.status !== 'playing') continue
+      const names = (s: Session, x: Game) => [...x.teamA, ...x.teamB].map((id) => s.players.find((p) => p.id === id)?.name ?? '')
+      const [before, after] = [names(prev!, g), names(next, now)]
+      const cameIn = after.filter((n) => !before.includes(n))
+      // Back on court, with fewer replaced than before: another host took a replacement back, and an undo is never said.
+      const replaced = (g.replaced ?? []).map((id) => prev!.players.find((p) => p.id === id)?.name ?? '')
+      const undone = cameIn.every((n) => replaced.includes(n)) && (now.replaced ?? []).length < replaced.length
+      if (cameIn.length && !undone) announce(swapText(g.court, cameIn, before.filter((n) => !after.includes(n))))
+    }
   }
 
-  const commit = (next: StackState) => {
-    // Courts filled by this change: show the banner and, with voice on, call each one out once.
-    const filled = newGames(state, next)
-    if (filled.length) {
-      setNowOn(filled[filled.length - 1].court)
-      if (voiceOn && speakable) {
-        const nameOf = (id: string) => next.session.players.find((p) => p.id === id)?.name ?? ''
-        for (const g of filled) {
-          announce(callOutText(g.court, g.teamA.map(nameOf), g.teamB.map(nameOf)))
-        }
-      }
-    }
-    // A player on court replaced (T9.5): with voice on, say who came in for whom.
-    if (voiceOn && speakable && state) {
-      const nameOf = (id: string) => next.session.players.find((p) => p.id === id)?.name ?? ''
-      for (const g of next.session.games) {
-        const was = state.session.games.find((x) => x.id === g.id)
-        if (!was || was.status !== 'playing' || g.status !== 'playing') continue
-        const before = [...was.teamA, ...was.teamB]
-        const after = [...g.teamA, ...g.teamB]
-        const cameIn = after.filter((id) => !before.includes(id))
-        if (cameIn.length) announce(swapText(g.court, cameIn.map(nameOf), before.filter((id) => !after.includes(id)).map(nameOf)))
-      }
-    }
-    apply(next)
+  const commit = (next: StackState, change?: Change) => {
+    callOut(current.current?.session ?? null, next.session)
+    apply(next, change)
   }
 
-  /** Shows, saves and publishes a new state. */
-  const apply = (next: StackState) => {
-    setState(next)
-    setNow(Date.now())
+  const save = (next: StackState) => {
     if (!saveStack(next)) setStorageFailed(true)
+  }
+  /** Shows, saves and publishes a new state. */
+  const apply = (next: StackState, change?: Change) => {
+    show(next)
+    save(next)
     // Every change goes to the live stack (if this device has one); the final board is published as the end.
     if (next.ended) live.end(next.session)
-    else live.submit(next.session)
+    else live.submit(next.session, change)
+  }
+
+  const notKept = (dropped: Change[]) =>
+    setMessage({ text: board.notKept(dropped.length, dropped.length === 1 ? dropped[0].text : undefined), undo: false })
+
+  /** Another host's board, with this device's unpublished changes on top (T12.5; SPEC §4 "Several hosts"). */
+  const follow = ({ session, ended, dropped }: HostBoard) => {
+    const prev = current.current
+    if (prev && !ended) {
+      callOut(prev.session, session)
+      // They went back a change: no court was just called.
+      if (session.games.length < prev.session.games.length) setNowOn(null)
+    }
+    // Going back would take back the other host's change.
+    setSteps([])
+    if (ended && tvOpen) closeTv()
+    if (dropped.length) notKept(dropped)
+    else if (ended) setMessage(null)
+    const next = { ...prev, session, ended }
+    show(next)
+    save(next)
   }
 
   const openTv = () => {
@@ -175,19 +210,22 @@ export function StackPage() {
     const onStorage = (e: StorageEvent) => {
       if (e.key !== STACK_STORAGE_KEY) return
       const loaded = loadStack()
-      const filled = newGames(current.current, loaded)
+      const was = current.current?.session
+      const filled = loaded ? (was ? newGames(was, loaded.session) : loaded.session.games.filter((g) => g.status === 'playing')) : []
       if (filled.length) setNowOn(filled[filled.length - 1].court)
       // The other window went back a change (T10.2): no court was just called.
-      else if ((loaded?.session.games.length ?? 0) < (current.current?.session.games.length ?? 0)) setNowOn(null)
+      else if ((loaded?.session.games.length ?? 0) < (was?.games.length ?? 0)) setNowOn(null)
+      current.current = loaded
       setState(loaded)
       setNow(Date.now())
+      if (loaded) sync(loaded.session)
       // Going back would drop the other window's change.
       setSteps([])
       setMessage(null)
     }
     window.addEventListener('storage', onStorage)
     return () => window.removeEventListener('storage', onStorage)
-  }, [])
+  }, [sync])
   // Leaving full screen (the browser's own Escape) closes TV mode, if TV mode asked for it.
   useEffect(() => {
     const onChange = () => {
@@ -206,27 +244,37 @@ export function StackPage() {
   }, [tvWindowBoard])
   /** Runs an engine action, then refills the courts. Refused actions leave the session as it was. */
   const act: Act = (fn, text) => {
-    if (!state) return
-    let next: Session
+    const latest = current.current
+    if (!state || !latest) return
     const at = Date.now()
+    const from = state.session
+    const change: Change = { from, run: (s, idOf) => fillCourts(fn(s, at, idOf), at), text }
+    // Another host's board came in after the one this was tapped on was drawn.
+    if (latest.session !== from) {
+      notKept([change])
+      return
+    }
+    let next: Session
     try {
-      next = fillCourts(fn(state.session, at), at)
+      next = change.run(from, sameId)
     } catch (err) {
       if (err instanceof StackError) return
       throw err
     }
-    setSteps((s) => pushStep(s, state.session, next))
+    setSteps((s) => pushStep(s, from, next))
     setMessage(text === undefined ? null : { text, undo: true })
-    commit({ ...state, session: next })
+    commit({ ...latest, session: next }, change)
   }
   /** Goes back one change (T10.2). It's a change like any other (saved, published), but nothing is called out. */
   const undo = () => {
     const before = steps[steps.length - 1]
-    if (!state || !before) return
+    const latest = current.current
+    // Another host's board came in after this button was drawn: there is nothing to go back to any more.
+    if (!latest || !before || latest.session !== state?.session) return
     setSteps(steps.slice(0, -1))
     setNowOn(null)
     setMessage({ text: board.undone, undo: false })
-    apply({ ...state, session: before })
+    apply({ ...latest, session: before }, { from: latest.session, back: before, text: board.undo })
   }
   /** Starts a session (or a venue's): the courts fill now, and there is nothing to undo yet. */
   const begin = (session: Session) => {
@@ -246,17 +294,17 @@ export function StackPage() {
   }, [running])
   /** What the score sheet plays to: remembered with the session, but not part of it (no undo step, not published). */
   const setTarget = (target: ScoreTarget) => {
-    if (!state) return
-    const next = { ...state, target }
-    setState(next)
-    if (!saveStack(next)) setStorageFailed(true)
+    if (!current.current) return
+    const next = { ...current.current, target }
+    show(next)
+    save(next)
   }
   const reset = () => {
     live.forget()
     clearStack()
     setSteps([])
     setMessage(null)
-    setState(null)
+    show(null)
   }
 
   /** Starts the venue's stack here: the key is stored with the venue, and the session takes its title and courts. */
@@ -320,6 +368,8 @@ export function StackPage() {
   }
 
   const canUndo = steps.length > 0 ? undo : undefined
+  /** The live stack this device still changes. */
+  const sharing = live.status?.state !== 'stopped' ? live.key : null
   return (
     <div className={running ? 'page paddle-stack sb-page' : 'page paddle-stack'}>
       {running && !tvOpen ? (
@@ -338,10 +388,10 @@ export function StackPage() {
           onEnd={() => {
             setSteps([])
             setMessage(null)
-            commit({ ...state, ended: true })
+            commit({ ...(current.current ?? state), ended: true })
           }}
           onRestart={() => {
-            if (window.confirm(paddleStack.restartConfirm)) reset()
+            if (window.confirm(sharing ? paddleStack.restartLiveConfirm : paddleStack.restartConfirm)) reset()
           }}
         />
       ) : (
@@ -363,7 +413,7 @@ export function StackPage() {
           session={state.session}
           nowOn={nowOn}
           onExit={closeTv}
-          joinCode={live.key && live.status?.state !== 'stopped' ? live.key.code : null}
+          joinCode={sharing ? sharing.code : null}
           now={now}
           venue={live.key?.venue}
         />
@@ -394,6 +444,7 @@ export function StackPage() {
           <Message message={message} onUndo={canUndo} onDone={clearMessage} />
         </>
       )}
+      {state?.ended && message && <p className="hint stack-note" role="status">{message.text}</p>}
       {state?.ended && (
         <Recap session={state.session} date={playedOn(state.session)}>
           <button type="button" className="btn ghost" onClick={reset}>

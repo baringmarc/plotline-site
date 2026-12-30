@@ -40,7 +40,7 @@ export function PlayerMenu({ side, status, partners, canUnlock, resting, act, on
         <div className="sb-who">
           <p>{board.pairWho}</p>
           {partners.map((p, i) => (
-            <button key={p.id} type="button" className="sb-outline-btn" autoFocus={i === 0} onClick={() => run((s) => lockPair(s, id, p.id))}>
+            <button key={p.id} type="button" className="sb-outline-btn" autoFocus={i === 0} onClick={() => run((s, _, idOf) => lockPair(s, idOf(id), idOf(p.id)))}>
               {p.name}
             </button>
           ))}
@@ -48,11 +48,11 @@ export function PlayerMenu({ side, status, partners, canUnlock, resting, act, on
       ) : (
         <div className="sb-menu">
           {partners.length > 0 && <MenuItem icon="pair" label={board.pair} hint={board.pairHint} onClick={() => setPicking(true)} />}
-          {canUnlock && <MenuItem icon="pair" label={board.unlock} hint={board.unlockHint} onClick={() => run((s) => unlockPair(s, id))} />}
+          {canUnlock && <MenuItem icon="pair" label={board.unlock} hint={board.unlockHint} onClick={() => run((s, _, idOf) => unlockPair(s, idOf(id)))} />}
           {!resting && (
-            <MenuItem icon="pause" label={board.takeBreak} hint={board.takeBreakHint} onClick={() => run((s) => timeOut(s, id), board.breakDone(side.map((p) => p.name)))} />
+            <MenuItem icon="pause" label={board.takeBreak} hint={board.takeBreakHint} onClick={() => run((s, _, idOf) => timeOut(s, idOf(id)), board.breakDone(side.map((p) => p.name)))} />
           )}
-          <MenuItem icon="close" label={board.leaves} hint={board.leavesHint} warn onClick={() => run((s) => removePlayer(s, id), board.leftDone(side.map((p) => p.name)))} />
+          <MenuItem icon="close" label={board.leaves} hint={board.leavesHint} warn onClick={() => run((s, _, idOf) => removePlayer(s, idOf(id)), board.leftDone(side.map((p) => p.name)))} />
         </div>
       )}
     </Sheet>
@@ -81,7 +81,7 @@ export function MatchMenu({ session, match, onSide, act, onClose, fallbackFocus 
           hint={board.matchCancelHint}
           onClick={() => {
             onClose()
-            act((s) => cancelMatch(s, match.teamA[0]))
+            act((s, _, idOf) => cancelMatch(s, idOf(match.teamA[0])))
           }}
         />
       </div>

@@ -1,17 +1,24 @@
-import { useCallback, useState } from 'react'
 import { paddleStack } from '../../config/paddleStack'
 import { recentResults, scoringOf, standings, winPercent } from './engine'
 import { Icon } from './Icon'
+import { findPlayer } from './live/changes'
+import { useCarried } from './live/useCarried'
 import { ShareCardDialog } from './shareCards/ShareCardDialog'
 import type { Session } from './types'
 
 const { standings: copy, share } = paddleStack
 
+/** The open card on a newer board (T12.5): still that player's, also when they have left. */
+const carryCard = (card: string | null | undefined, from: Session, to: Session) => {
+  if (!card) return card
+  const name = (s: Session) => s.players.find((p) => p.id === card)?.name
+  return name(from) === name(to) ? card : findPlayer(from, card, to)?.id
+}
+
 /** The standings (T10.3b): a player's name opens their card, "Share standings" the group's (T8.7). */
 export function ShareableStandings({ session, label }: { session: Session; label: string }) {
   // undefined: closed; null: the group card; a player id: that player's card.
-  const [card, setCard] = useState<string | null | undefined>(undefined)
-  const close = useCallback(() => setCard(undefined), [])
+  const [card, setCard] = useCarried<string | null | undefined>(session, undefined, carryCard)
   const scored = session.games.some((g) => g.status === 'scored')
   return (
     <>
@@ -23,7 +30,7 @@ export function ShareableStandings({ session, label }: { session: Session; label
         </button>
       </div>
       {scored && <StandingsTable session={session} label={label} onCard={setCard} />}
-      {card !== undefined && <ShareCardDialog session={session} playerId={card ?? undefined} onClose={close} />}
+      {card !== undefined && <ShareCardDialog session={session} playerId={card ?? undefined} onClose={() => setCard(undefined)} />}
     </>
   )
 }

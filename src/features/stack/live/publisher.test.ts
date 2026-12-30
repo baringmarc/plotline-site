@@ -5,7 +5,9 @@
 //   uses key.version + 1; each success follows the reply's version;
 // - at most one publish every 2 s: changes inside the gap collapse into one publish of the latest;
 // - too_fast: retry after the gap with the latest snapshot and the same version;
-// - stale_version: re-read with getLiveStack and continue from its version (null view: stop, not_found);
+// - stale_version (another host published first; T12.5): re-read with getLiveStack, apply the change that waited on top
+//   of that board, 1.1 s later, and continue from its version (null view: stop, not_found). `submit(session, change)`
+//   hands the change over; the rest of what several hosts do is in publisher.hosts.t125.test.ts;
 // - ended / forbidden / not_found / limit_reached / too_large / invalid_snapshot: stop with that reason;
 // - network failure: Reconnecting, retry after 5 s with the latest; Live again on success;
 // - a snapshot over 64 KB is never sent: stop with too_large;
@@ -256,19 +258,24 @@ describe('createLivePublisher: too_fast (T6.2)', () => {
 })
 
 describe('createLivePublisher: stale_version (T6.2)', () => {
-  it('re-reads the stack and continues from its version + 1 with the pending snapshot', async () => {
+  // T12.5: another host's board isn't overwritten any more; the change goes on top of it, 1.1 s after it was read.
+  it('re-reads the stack and continues from its version + 1, with the pending change on top of the board it finds', async () => {
+    const before = session('one')
+    const theirs = addPlayers(before, ['Gus'])
     publishLiveStack.mockRejectedValueOnce(new LiveError('stale_version'))
-    getLiveStack.mockResolvedValue(view(12))
+    getLiveStack.mockResolvedValue({ ...view(12), snapshot: buildSnapshot(theirs) })
     const { publisher, onVersion } = start()
-    publisher.submit(session('one'))
+    publisher.submit(addPlayers(before, ['Hal']), { from: before, run: (s) => addPlayers(s, ['Hal']) })
     await flush()
     expect(getLiveStack).toHaveBeenCalledWith(KEY.code)
 
-    await vi.advanceTimersByTimeAsync(MIN_PUBLISH_GAP_MS)
+    await vi.advanceTimersByTimeAsync(1099)
+    expect(publishLiveStack).toHaveBeenCalledTimes(1)
+    await vi.advanceTimersByTimeAsync(MIN_PUBLISH_GAP_MS - 1099)
     await flush()
     expect(publishLiveStack).toHaveBeenCalledTimes(2)
     expect(call(1).version).toBe(13)
-    expect(call(1).snapshot).toEqual(buildSnapshot(session('one')))
+    expect(call(1).snapshot).toEqual(buildSnapshot(addPlayers(theirs, ['Hal'])))
     expect(onVersion).toHaveBeenLastCalledWith(13)
   })
 

@@ -1,7 +1,9 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useId, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { paddleStack } from '../../config/site'
 import { matchCandidates } from './engine'
+import { findPlayer } from './live/changes'
+import { useCarried } from './live/useCarried'
 import type { Session, Team } from './types'
 
 const { board } = paddleStack
@@ -15,6 +17,29 @@ interface FixedMatchDialogProps {
 type Side = 'A' | 'B'
 
 /**
+ * The players picked, on a newer board (T12.5). Whoever can't be picked there any more is to be picked again; one who is
+ * in a locked pair now stands for the pair, which is a whole team, once.
+ */
+function carryPicks(picks: Record<Side, [string, string]>, from: Session, to: Session): Record<Side, [string, string]> {
+  const sides = matchCandidates(to)
+  const taken = new Set<string>()
+  const sideOf = (id: string) => {
+    const now = findPlayer(from, id, to)?.id
+    const side = sides.find((x) => now !== undefined && x.includes(now))
+    return side && !taken.has(side[0]) ? side : undefined
+  }
+  const team = ([a, b]: [string, string]): [string, string] => {
+    const first = sideOf(a)
+    if (first) taken.add(first[0])
+    const second = first?.length === 2 ? undefined : sideOf(b)
+    if (second?.length !== 1) return [first?.[0] ?? '', '']
+    taken.add(second[0])
+    return [first?.[0] ?? '', second[0]]
+  }
+  return { A: team(picks.A), B: team(picks.B) }
+}
+
+/**
  * Set up a fixed match (T9.6; SPEC §4 "Fixed matches"): the organizer picks each team from the waiting sides (a locked
  * pair fills a whole team). Each picker's value is a side's first player id; '' is empty.
  */
@@ -22,7 +47,7 @@ export function FixedMatchDialog({ session, onCreate, onClose }: FixedMatchDialo
   const titleId = useId()
   const baseId = useId()
   const dialogRef = useRef<HTMLDivElement>(null)
-  const [picks, setPicks] = useState<Record<Side, [string, string]>>({ A: ['', ''], B: ['', ''] })
+  const [picks, setPicks] = useCarried<Record<Side, [string, string]>>(session, { A: ['', ''], B: ['', ''] }, carryPicks)
   const singles = session.play === 'singles'
   const perSide = singles ? 1 : 2
   const nameOf = (id: string) => session.players.find((p) => p.id === id)?.name ?? ''
@@ -41,13 +66,11 @@ export function FixedMatchDialog({ session, onCreate, onClose }: FixedMatchDialo
     new Set((['A', 'B'] as const).flatMap((t) => picks[t].filter((key, i) => key && !(t === except[0] && i === except[1]))))
 
   const choose = (t: Side, i: number, key: string) => {
-    setPicks((prev) => {
-      const next = { ...prev, [t]: [...prev[t]] as [string, string] }
-      // A locked pair is the whole team: it goes in the first picker and the second is cleared.
-      if (key && sideOf.get(key)?.length === 2) next[t] = [key, '']
-      else next[t][i] = key
-      return next
-    })
+    const next = { ...picks, [t]: [...picks[t]] as [string, string] }
+    // A locked pair is the whole team: it goes in the first picker and the second is cleared.
+    if (key && sideOf.get(key)?.length === 2) next[t] = [key, '']
+    else next[t][i] = key
+    setPicks(next)
   }
 
   // Focus moves into the dialog and back to the opener when it closes; Escape closes; Tab stays inside.

@@ -157,6 +157,13 @@ export const paddleStack = {
     },
     /** T10.3a: what the message says after an undo. */
     undone: "Undone",
+    /** T12.5: changes made here that another host's board left no room for; `what` is the one change's own message. */
+    notKept: (count: number, what?: string) =>
+      count > 1
+        ? `Another host got there first, so ${count} of your changes weren’t kept.`
+        : what
+          ? `Another host got there first, so this wasn’t kept: ${what}`
+          : "Another host got there first, so your last change wasn’t kept.",
     /** T10.3a: a court's own menu. */
     courtOptions: (n: number) => `Court ${n} options`,
     courtMenu: (n: number) => `Court ${n}`,
@@ -533,6 +540,8 @@ export const paddleStack = {
         "The board is too big to share live. Changes are kept on this device.",
       invalid_snapshot:
         "The board couldn’t be shared. Changes are kept on this device.",
+      cannot_follow:
+        "Another host carries on from here. This device can’t follow: the session is too long to run from two devices, or their page is out of date.",
     },
     errors: {
       unavailable: "Going live is off right now. The board keeps working.",
@@ -606,6 +615,9 @@ export const paddleStack = {
   },
   restart: "Start over",
   restartConfirm: "Start over? This clears the players and scores.",
+  /** T12.5: while the session is live. */
+  restartLiveConfirm:
+    "Start over on this device? The live session isn’t ended: any co-hosts and the players’ phones carry on. To end it for everyone, use End session.",
   storageNote:
     "This browser can’t save the session, so keep this tab open until you’re done.",
   venueCta: {
