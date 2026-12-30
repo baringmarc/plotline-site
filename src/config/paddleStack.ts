@@ -324,6 +324,14 @@ export const paddleStack = {
     gameCount: (n: number) => (n === 1 ? "1 game" : `${n} games`),
     court: (n: number) => `Court ${n}`,
   },
+  /** On a player's own page, above their games (T12.3): the recap's and their phone's. */
+  myStats: {
+    average: "Average points",
+    averageOf: (scored: number, givenUp: number) => `${scored.toFixed(1)} scored, ${givenUp.toFixed(1)} given up`,
+    partner: "Best partner",
+    together: (names: string, won: number, lost: number) => `${names}, ${won}–${lost} together`,
+    streak: "Best win streak",
+  },
   tv: {
     open: "TV mode",
     exit: "Exit TV mode",

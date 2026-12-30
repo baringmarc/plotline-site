@@ -4,7 +4,8 @@ import { openCourts, recentResults, standings } from './engine'
 import { Icon } from './Icon'
 import { gamesOf } from './live/whereIs'
 import { MyGamesList } from './live/MyGamesList'
-import { highlights, playedGames, podium } from './recapData'
+import { MyStats } from './live/MyStats'
+import { highlights, playedGames, podium, someNames } from './recapData'
 import { ShareCardDialog } from './shareCards/ShareCardDialog'
 import { Sheet } from './Sheet'
 import { StandingsTable } from './StandingsPanel'
@@ -12,8 +13,6 @@ import { nameFit } from './tvInfo'
 import type { Session } from './types'
 
 const { recap: copy, share } = paddleStack
-/** More tied names than this are counted, not listed. */
-const MAX_NAMES = 3
 
 type Open = 'standings' | 'games' | { player: string } | { card: string | null }
 
@@ -21,10 +20,6 @@ const dateOf = (d: Date) => d.toLocaleDateString('en-PH', { weekday: 'short', mo
 
 /** For finding a name: capitals and accents don't matter, so "nino" finds "Niño". */
 const plain = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase()
-
-/** "Bea, Carlo and 2 more" for a highlight several share. */
-const some = (names: string[]) =>
-  names.length <= MAX_NAMES ? names.join(', ') : `${names.slice(0, MAX_NAMES - 1).join(', ')} ${copy.andMore(names.length - MAX_NAMES + 1)}`
 
 /**
  * A finished session (T10.6b), the same on the organizer's page and on the players' live link: the podium, highlights,
@@ -67,8 +62,8 @@ export function Recap({ session, date, children }: { session: Session; date: Dat
         <section className="rc-panel" aria-labelledby={`${id}-high`}>
           <h3 id={`${id}-high`}>{copy.highlights}</h3>
           <dl>
-            {streak && <Highlight label={copy.streak} who={some(streak.names)} value={copy.inARow(streak.wins)} />}
-            {pair && <Highlight label={copy.pair} who={some(pair.pairs.map((p) => p.join(' & ')))} value={`${pair.wins}–${pair.losses}`} />}
+            {streak && <Highlight label={copy.streak} who={someNames(streak.names)} value={copy.inARow(streak.wins)} />}
+            {pair && <Highlight label={copy.pair} who={someNames(pair.pairs.map((p) => p.join(' & ')))} value={`${pair.wins}–${pair.losses}`} />}
             {closest?.score && (
               <Highlight label={copy.closest} who={copy.beat(closest.winners.join(' & '), closest.losers.join(' & '))} value={closest.score.join('–')} />
             )}
@@ -139,6 +134,7 @@ export function Recap({ session, date, children }: { session: Session; date: Dat
           {player.games > 0 && (
             <>
               <p className="sr-only">{paddleStack.standings.recent(recentResults(session, player.playerId))}</p>
+              <MyStats session={session} playerId={player.playerId} />
               <MyGamesList games={gamesOf(session, player.playerId)} />
             </>
           )}
