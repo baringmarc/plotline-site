@@ -11,7 +11,7 @@ import { Sheet } from '../Sheet'
 import { saveImages, shareOrDownloadMany } from '../shareImage'
 import { Tabs } from '../Tabs'
 import type { Session } from '../types'
-import { BACKGROUNDS, DEFAULT_DARKNESS, loadPhoto, releasePhoto, type CardBackground } from './backgrounds'
+import { BACKGROUNDS, cardTheme, DEFAULT_DARKNESS, loadPhoto, releasePhoto, type CardBackground } from './backgrounds'
 import { groupCardPages, playerCardData, type CardSize } from './cardData'
 import { CardPreview } from './CardPreview'
 import { drawGroupCard, drawPlayerCard } from './drawCard'
@@ -39,9 +39,12 @@ interface Choices {
 
 const sameChoices = (a: Choices, b: Choices) => (Object.keys(a) as (keyof Choices)[]).every((k) => a[k] === b[k])
 
+const backgroundOf = (choice: string, photo: CanvasImageSource | null): CardBackground =>
+  choice === PHOTO && photo ? { kind: 'photo', image: photo } : { kind: 'builtin', id: choice }
+
 /** Draws the player's card (with `playerId`), or the standings card's images (T9.1: more than one for a long list), dated now. */
 function drawFor({ session, playerId, size, choice, photo, darkness, layout }: Choices): Promise<Blob[]> {
-  const background: CardBackground = choice === PHOTO && photo ? { kind: 'photo', image: photo } : { kind: 'builtin', id: choice }
+  const background = backgroundOf(choice, photo)
   const date = new Date()
   if (playerId) {
     const data = playerCardData(session, playerId, { date })
@@ -183,7 +186,11 @@ export function ShareCardDialog({ session, playerId, onClose }: { session: Sessi
     >
       <CardPreview
         blobs={drawn?.blobs ?? null}
-        drawnAs={{ size: drawn?.key.size ?? size, look: player ? (drawn?.key.layout.look ?? layout.look) : null }}
+        drawnAs={{
+          size: drawn?.key.size ?? size,
+          look: player ? (drawn?.key.layout.look ?? layout.look) : null,
+          dark: cardTheme(backgroundOf(drawn?.key.choice ?? picked, drawn?.key.photo ?? photo)).dark,
+        }}
         failed={failed}
         size={size}
         layout={player ? shown : null}

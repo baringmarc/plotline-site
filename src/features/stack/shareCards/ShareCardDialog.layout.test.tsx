@@ -1,7 +1,8 @@
 // The share dialog's font, layout and parts (T8.7b; rebuilt by T10.7a, TASKS.md Milestone 10, the user's calls,
 // 2026-12-23): "four card fonts … Three layouts for the player card … Tiles and Strip can be dragged and resized";
 // "Goes: the Compact and List looks, the Sunset background and the card background slider." So the tests of the looks,
-// the panel's opacity slider, the item buttons and the ✕ and Removed chips went, each replaced by the new control.
+// the panel's opacity slider, the item buttons and the ✕ and Removed chips went, each replaced by the new control. The
+// slider came back with T12.1 (the user's call, 2026-12-30), on the Layout tab: ShareCardDialog.t121.test.tsx.
 //
 // T10.7b (the card studio) put the controls in tabs and added a fourth layout, the Sticker (its own tests are in
 // ShareCardDialog.studio.t107b.test.tsx). The box over the preview shows "once the picture showing is the picked layout

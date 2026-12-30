@@ -680,6 +680,9 @@ html:has(.stack-start) { scroll-padding-bottom: calc(120px + env(safe-area-inset
 .sc-clear img { box-shadow: none; }
 .sc-clear, .sc-picture.clear { background: repeating-conic-gradient(var(--panel) 0 25%, var(--surface) 0 50%) 0 0 / 24px 24px; }
 .sc-clear { border-radius: 14px; }
+/* A see-through sticker's text stands on the checks themselves (T12.1), so they follow the card's colours, not the theme. */
+.sc-clear.sc-checks-dark { background-image: repeating-conic-gradient(#5c4c43 0 25%, #6a584e 0 50%); }
+.sc-clear.sc-checks-light { background-image: repeating-conic-gradient(var(--sand) 0 25%, var(--warm-white) 0 50%); }
 .sc-pages { display: flex; gap: 12px; width: 100cqw; height: calc(100cqh - var(--sc-hold, 0px)); padding: 0 4px 12px; overflow-x: auto; scroll-snap-type: x mandatory; border-radius: 14px; }
 .sc-pages img { height: 100%; width: auto; aspect-ratio: var(--sc-w) / var(--sc-h); scroll-snap-align: center; }
 .sc-hold { margin: 0; padding-top: 8px; font-size: 13px; line-height: 20px; }
@@ -706,6 +709,7 @@ html:has(.stack-start) { scroll-padding-bottom: calc(120px + env(safe-area-inset
 .sc-picture.clear { background-size: 10px 10px; }
 .sc-range { display: grid; gap: 4px; font-weight: 700; font-size: 14px; }
 .sc-studio .sc-range input { width: 100%; height: 32px; min-height: 0; margin: 0; padding: 0; border: 0; accent-color: var(--highlight); }
+.sc-sliders { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 16px; }
 .sc-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .sc-link { flex: none; display: grid; place-items: center; min-height: 44px; padding: 0 4px; border: 0; background: transparent; color: var(--text); font: 700 14px var(--sans); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .sc-parts { display: flex; flex-wrap: wrap; gap: 8px; }

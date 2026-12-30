@@ -439,6 +439,9 @@ export const paddleStack = {
     layout: {
       hint: "Drag the card in the preview to move it.",
       size: "Card size",
+      /** How solid the panel behind the text is, and the slider's value read out (T12.1). */
+      opacity: "Card background",
+      opacityValue: (n: number) => `${n}%`,
       lookLabel: "Layout",
       looks: {
         big: "Big score",

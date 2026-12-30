@@ -18,7 +18,9 @@ export const BACKGROUNDS: BuiltinBackground[] = BACKGROUND_IDS.map((id) => ({ id
 
 /** One card's colours. Every text colour reads at 4.5:1 or more on `bg` and on `court`, where small text goes. */
 export interface CardTheme {
-  /** Around the court, and every solid panel and band. */
+  /** Light text on dark colours, or the other way round. */
+  dark: boolean
+  /** Around the court, and every panel and band. */
   bg: string
   court: string
   line: string
@@ -36,6 +38,7 @@ export interface CardTheme {
 }
 
 const onDark = {
+  dark: true,
   paddles: [
     { fill: '#b7c4a8', edge: '#7f9170', text: '#3b2f2a' },
     { fill: '#e6d9c6', edge: '#b59f7f', text: '#3b2f2a' },
@@ -44,6 +47,7 @@ const onDark = {
   grip: { fill: '#fffaf3', wrap: '#c9b8a6' },
 }
 const onLight = {
+  dark: false,
   paddles: [
     { fill: '#7a3f2c', edge: '#4d2417', text: '#fffaf3' },
     { fill: '#3b2f2a', edge: '#7d6a5f', text: '#fffaf3' },

@@ -228,6 +228,16 @@ function box(ctx: Ctx, x: number, y: number, w: number, h: number, top: number, 
   ctx.closePath()
 }
 
+/** The player card's panel, or a tile on it, `opacity` percent solid (T12.1): only this fades, never what's on it. */
+function panel(ctx: Ctx, colour: string, opacity: number, w: number, h: number, corner: number, x = 0, y = 0) {
+  if (opacity <= 0) return
+  ctx.globalAlpha = opacity / 100
+  ctx.fillStyle = colour
+  box(ctx, x, y, w, h, corner)
+  ctx.fill()
+  ctx.globalAlpha = 1
+}
+
 /** The Plotline logo (public/logo.svg) drawn as shapes: the blush tile, the brown line through four dots, "km" on the green one. */
 function logo(ctx: Ctx, x: number, y: number, size: number) {
   const brown = '#3b2f2a'
@@ -319,7 +329,7 @@ export async function drawPlayerCard(data: PlayerCardData, opts: DrawOptions): P
   const { canvas, ctx, theme, W, H } = await start(opts, font, `${data.name}${data.title}0123456789–+−%`, layout.look === 'sticker')
   const shown: Shown = (part) => partShown(layout, part, { hasTitle: data.title !== '' })
   const rect = cardBox(layout, opts.size)
-  if (layout.look === 'sticker') sticker(ctx, data, font, shown, theme)
+  if (layout.look === 'sticker') sticker(ctx, data, font, shown, theme, layout.opacity)
   else if (!rect) bigScore(ctx, data, opts.size, font, shown, theme, W, H)
   else {
     ctx.save()
@@ -327,8 +337,8 @@ export async function drawPlayerCard(data: PlayerCardData, opts: DrawOptions): P
     const k = layout.spots[opts.size][layout.look as 'tiles' | 'strip'].scale
     ctx.scale(k, k)
     const at = { x: 0, y: 0, w: rect.w / k, h: rect.h / k }
-    if (layout.look === 'tiles') tiles(ctx, data, opts.size, font, shown, theme, at)
-    else strip(ctx, data, font, shown, theme, at, k < 1)
+    if (layout.look === 'tiles') tiles(ctx, data, opts.size, font, shown, theme, at, layout.opacity)
+    else strip(ctx, data, font, shown, theme, at, k < 1, layout.opacity)
     ctx.restore()
   }
   return toPng(canvas)
@@ -386,13 +396,11 @@ function bigScore(ctx: Ctx, data: PlayerCardData, size: CardSize, font: CardFont
   }
 }
 
-/** Tiles: everything on one solid panel, the numbers in two columns. */
-function tiles(ctx: Ctx, data: PlayerCardData, size: CardSize, font: CardFont, shown: Shown, theme: CardTheme, at: Rect) {
+/** Tiles: everything on one panel, the numbers in two columns. */
+function tiles(ctx: Ctx, data: PlayerCardData, size: CardSize, font: CardFont, shown: Shown, theme: CardTheme, at: Rect, opacity: number) {
   const { pad, gap, tileGap } = TILES
   const w = at.w - 2 * pad
-  ctx.fillStyle = theme.bg
-  box(ctx, 0, 0, at.w, at.h, 54)
-  ctx.fill()
+  panel(ctx, theme.bg, opacity, at.w, at.h, 54)
 
   topRow(ctx, shown('title') ? data.title : '', 700, pad, pad, TILES.logo, 40, w, theme.text)
   let y = pad + TILES.logo + gap
@@ -409,9 +417,7 @@ function tiles(ctx: Ctx, data: PlayerCardData, size: CardSize, font: CardFont, s
     const tw = wide ? w : (w - tileGap) / 2
     const tx = pad + (i % 2) * (tw + tileGap)
     const ty = y + Math.floor(i / 2) * (tileH + tileGap)
-    ctx.fillStyle = theme.court
-    box(ctx, tx, ty, tw, tileH, 36)
-    ctx.fill()
+    panel(ctx, theme.court, opacity, tw, tileH, 36, tx, ty)
     line(ctx, s.label, sans(700), 34, { x: tx + inset, y: ty + 52, width: tw - 2 * inset, colour: theme.small, min: 28 })
     const big = Math.min((font.stat / 32) * 148, (tileH - 100) / font.cap)
     line(ctx, s.value, font, big, { x: tx + inset, y: ty + tileH - 24, width: tw - 2 * inset, colour: theme.accent, min: 48 })
@@ -425,13 +431,11 @@ function tiles(ctx: Ctx, data: PlayerCardData, size: CardSize, font: CardFont, s
   foot(ctx, shown('date') ? data.date : '', data.footer, pad, w, y + TILES.foot * 0.75, 0.95, theme.small)
 }
 
-/** Strip: a solid band across the card, for a photo. */
-function strip(ctx: Ctx, data: PlayerCardData, font: CardFont, shown: Shown, theme: CardTheme, at: Rect, rounded: boolean) {
+/** Strip: a band across the card, for a photo. */
+function strip(ctx: Ctx, data: PlayerCardData, font: CardFont, shown: Shown, theme: CardTheme, at: Rect, rounded: boolean, opacity: number) {
   const { padX, top, main } = STRIP
   const w = at.w - 2 * padX
-  ctx.fillStyle = theme.bg
-  box(ctx, 0, 0, at.w, at.h, rounded ? 48 : 0)
-  ctx.fill()
+  panel(ctx, theme.bg, opacity, at.w, at.h, rounded ? 48 : 0)
 
   const heroSize = Math.min(font.hero * 0.372 * U, main / font.cap)
   const hero = fitSize(ctx, data.record, font, heroSize, w * 0.5, 40)
@@ -461,7 +465,7 @@ function strip(ctx: Ctx, data: PlayerCardData, font: CardFont, shown: Shown, the
 // ---------- the sticker ----------
 
 /** The card alone, tilted, on a clear background, to lay over a photo in another app (T10.7b). */
-function sticker(ctx: Ctx, data: PlayerCardData, font: CardFont, shown: Shown, theme: CardTheme) {
+function sticker(ctx: Ctx, data: PlayerCardData, font: CardFont, shown: Shown, theme: CardTheme, opacity: number) {
   const w = 900
   const pad = 72
   const inner = w - 2 * pad
@@ -472,9 +476,7 @@ function sticker(ctx: Ctx, data: PlayerCardData, font: CardFont, shown: Shown, t
   ctx.translate(STICKER_SIZE.width / 2, STICKER_SIZE.height / 2)
   ctx.rotate((-4 * Math.PI) / 180)
   ctx.translate(-w / 2, -h / 2)
-  ctx.fillStyle = theme.bg
-  box(ctx, 0, 0, w, h, 90)
-  ctx.fill()
+  panel(ctx, theme.bg, opacity, w, h, 90)
 
   let y = 66
   if (named) {

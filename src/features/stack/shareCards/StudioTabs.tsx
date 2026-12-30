@@ -10,12 +10,15 @@ import {
   LOOK_PARTS,
   MAX_SCALE,
   MIN_SCALE,
+  OPACITY_STEP,
   cardScale,
+  hasPanel,
   isMovable,
   resetCard,
   resizeCard,
   setFont,
   setLook,
+  setOpacity,
   showPart,
   type CardLayout,
   type CardLook,
@@ -174,26 +177,42 @@ export function LayoutTab({ layout, size, onChange }: LayoutProps & { size: Card
         ))}
       </div>
       {layout.look === 'sticker' && <p className="hint">{L.stickerHint}</p>}
-      {isMovable(layout.look) && (
-        <>
+      {hasPanel(layout.look) && (
+        <div className="sc-sliders">
+          {isMovable(layout.look) && (
+            <label className="sc-range">
+              {L.size}
+              <input
+                type="range"
+                min={MIN_SCALE}
+                max={MAX_SCALE[layout.look]}
+                step={0.05}
+                value={cardScale(layout, layout.look, size)}
+                onChange={(e) => onChange(resizeCard(layout, size, Number(e.target.value)))}
+              />
+            </label>
+          )}
           <label className="sc-range">
-            {L.size}
+            {L.opacity}
             <input
               type="range"
-              min={MIN_SCALE}
-              max={MAX_SCALE[layout.look]}
-              step={0.05}
-              value={cardScale(layout, layout.look, size)}
-              onChange={(e) => onChange(resizeCard(layout, size, Number(e.target.value)))}
+              min={0}
+              max={100}
+              step={OPACITY_STEP}
+              value={layout.opacity}
+              aria-valuetext={L.opacityValue(layout.opacity)}
+              onChange={(e) => onChange(setOpacity(layout, Number(e.target.value)))}
             />
           </label>
-          <div className="sc-foot">
-            <p className="hint">{L.hint}</p>
-            <button type="button" className="sc-link" onClick={() => onChange(resetCard(layout, size))}>
-              {L.reset}
-            </button>
-          </div>
-        </>
+        </div>
+      )}
+      {isMovable(layout.look) && (
+        <div className="sc-foot">
+          <p className="hint">{L.hint}</p>
+          <button type="button" className="sc-link" onClick={() => onChange(resetCard(layout, size))}>
+            {L.reset}
+          </button>
+        </div>
       )}
     </>
   )
