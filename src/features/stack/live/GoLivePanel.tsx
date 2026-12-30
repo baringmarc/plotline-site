@@ -1,25 +1,31 @@
 /**
- * "Go live" on the board (T6.2): asks for a fresh human check, then shows the players' link and QR with the
- * status line. Copy comes from `paddleStack.live`.
+ * "Go live" on the board (T6.2): asks for a fresh human check, then shows the status line, the players' link with its QR
+ * and the co-hosts' link (T12.6). Copy comes from `paddleStack.live`.
  */
 import QrCreator from 'qr-creator'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { Turnstile } from '../../../components/Turnstile'
 import { paddleStack } from '../../../config/site'
 import { turnstileSiteKey } from '../../../lib/turnstile'
 import type { Session } from '../types'
-import { joinUrl } from './joinLink'
+import { cohostUrl, joinUrl } from './joinLink'
+import { ShareLink } from './ShareLink'
 import type { LiveController } from './useLiveStack'
 
 const { live: copy } = paddleStack
 
 export function GoLivePanel({ session, live }: { session: Session; live: LiveController }) {
   if (!live.key) return <StartLive session={session} live={live} />
+  const { code, secret } = live.key
+  const stopped = live.status?.state === 'stopped'
   // A stack that stopped for a reason other than ending can't be updated any more: Go live again starts a new one.
   const dead = live.status?.state === 'stopped' && live.status.reason !== 'ended'
+  const title = session.title || paddleStack.title
   return (
     <>
-      <LiveShare code={live.key.code} status={live.status} />
+      <StatusLine status={live.status} />
+      <PlayersPart link={joinUrl(code)} title={title} />
+      {!stopped && <CohostPart link={cohostUrl(code, secret)} title={title} />}
       {dead && <StartLive session={session} live={live} />}
     </>
   )
@@ -77,45 +83,60 @@ function StartLive({ session, live }: { session: Session; live: LiveController }
   )
 }
 
-function LiveShare({ code, status }: { code: string; status: LiveController['status'] }) {
-  const link = joinUrl(code)
+/** The players' link and its QR, view-only. */
+function PlayersPart({ link, title }: { link: string; title: string }) {
+  const titleId = useId()
   const canvas = useRef<HTMLCanvasElement>(null)
-  const [copied, setCopied] = useState<'yes' | 'no' | null>(null)
-
-  const copyLink = async () => {
-    try {
-      await navigator.clipboard.writeText(link)
-      setCopied('yes')
-    } catch {
-      // No clipboard here (plain http, an old browser): the link field can still be selected by hand.
-      setCopied('no')
-    }
-  }
 
   useEffect(() => {
     if (canvas.current) QrCreator.render({ text: link, size: 180, ecLevel: 'M', fill: '#000', background: '#fff' }, canvas.current)
   }, [link])
 
-  const reason = status?.state === 'stopped' ? (copy.stopped as Partial<Record<string, string>>)[status.reason] : undefined
-  const label = status?.state === 'live' ? copy.status.live : status?.state === 'reconnecting' ? copy.status.reconnecting : status?.state === 'stopped' ? copy.status.stopped : null
+  return (
+    <section className="stack-live" aria-labelledby={titleId}>
+      <h3 id={titleId}>{copy.playersTitle}</h3>
+      <ShareLink label={copy.linkLabel} link={link} title={title}>
+        <canvas ref={canvas} className="stack-live-qr" width={180} height={180} aria-label={copy.qrLabel} />
+      </ShareLink>
+    </section>
+  )
+}
+
+/** The co-hosts' link (T12.6), behind its button and with no QR, so no player opens it by mistake. */
+function CohostPart({ link, title }: { link: string; title: string }) {
+  const titleId = useId()
+  const [open, setOpen] = useState(false)
+  const field = useRef<HTMLInputElement>(null)
+
+  // The button that had the focus is gone.
+  useEffect(() => {
+    if (open) field.current?.focus()
+  }, [open])
 
   return (
-    <section className="stack-live">
-      <label className="stack-live-link">
-        <span>{copy.linkLabel}</span>
-        <input type="text" readOnly value={link} onFocus={(e) => e.currentTarget.select()} />
-      </label>
-      <canvas ref={canvas} className="stack-live-qr" width={180} height={180} aria-label={copy.qrLabel} />
-      <button type="button" className="chipbtn" onClick={() => void copyLink()}>
-        {copy.copyLink}
-      </button>
-      {copied && <p className="hint" role="status">{copied === 'yes' ? copy.copied : copy.copyFailed}</p>}
-      {label && (
-        <div className="stack-status" role="status" aria-label={copy.status.label}>
-          <p>{label}</p>
-          {reason && <p className="hint">{reason}</p>}
-        </div>
+    <section className="stack-live cohost-part" aria-labelledby={titleId}>
+      <h3 id={titleId}>{copy.cohost.title}</h3>
+      {open ? (
+        <>
+          <p className="hint">{copy.cohost.note}</p>
+          <ShareLink label={copy.cohost.linkLabel} link={link} title={title} fieldRef={field} />
+        </>
+      ) : (
+        <button type="button" className="chipbtn" onClick={() => setOpen(true)}>
+          {copy.cohost.add}
+        </button>
       )}
     </section>
+  )
+}
+
+function StatusLine({ status }: { status: LiveController['status'] }) {
+  if (!status) return null
+  const reason = status.state === 'stopped' ? (copy.stopped as Partial<Record<string, string>>)[status.reason] : undefined
+  return (
+    <div className="stack-status" role="status" aria-label={copy.status.label}>
+      <p>{copy.status[status.state]}</p>
+      {reason && <p className="hint">{reason}</p>}
+    </div>
   )
 }

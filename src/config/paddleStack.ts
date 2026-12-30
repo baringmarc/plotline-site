@@ -269,10 +269,12 @@ export const paddleStack = {
       stopped: "Stopped",
       title: "Live link",
     },
+    /** T12.6: this device came in with a co-host link. */
+    cohost: "You’re a co-host",
     undoHint: "Takes back the last change",
     tvHint: "Full screen, for a TV or tablet by the courts",
     windowHint: "For a second screen",
-    liveHint: "A link and QR code for players to follow on their phones",
+    liveHint: "Links for players to follow and for co-hosts to help",
     endHint: "Shows the final standings",
     restartHint: "Clears the players and the scores",
   },
@@ -508,6 +510,31 @@ export const paddleStack = {
     keep: "Keep my session",
     venueOf: (name: string) => `Open play at ${name}`,
   },
+  /** T12.6: opening a co-host link. */
+  cohost: {
+    opening: "Opening the live session…",
+    bad: "This co-host link doesn’t work. Ask for a new one.",
+    ended:
+      "This live session has ended or expired. Ask the organizer for a new link.",
+    notStarted:
+      "This session isn’t online yet. Wait a minute, then open the link again.",
+    cannotHost:
+      "This session can’t be run from a second device. It’s too long, or the organizer’s page is out of date: ask them to reload it, then open the link again.",
+    failed:
+      "Couldn’t open the live session. Check your connection, then open the link again.",
+    ask: "A session is already running on this device. Open the live one in its place?",
+    askNote: "The session on this device will be cleared.",
+    askLiveNote:
+      "The session on this device is live too. Its players’ link stays up, but this device can’t update it any more.",
+    replace: "Open the live session",
+    keep: "Keep my session",
+    /** Inside Messenger, Facebook or Instagram (the user's call, 2026-12-31). */
+    inApp: {
+      label: "Open in Safari or Chrome",
+      note: "You’re in this app’s own browser, and the session stays in it. To run it in Safari or Chrome, copy the link and paste it there.",
+      close: "Close",
+    },
+  },
   live: {
     goLive: "Go live",
     goLiveIntro:
@@ -515,11 +542,22 @@ export const paddleStack = {
     checking: "Quick check that you’re a person, then the link appears.",
     checkFailed:
       "The check didn’t load. Turn off anything that blocks it, then try again.",
+    playersTitle: "For players",
     linkLabel: "Link for players",
     qrLabel: "QR code for the link",
     copyLink: "Copy link",
     copied: "Link copied.",
     copyFailed: "Couldn’t copy. Select the link and copy it by hand.",
+    /** Opens the phone's share sheet (T12.6). */
+    sendLink: "Send link",
+    sendFailed: "Couldn’t open the share sheet. Copy the link instead.",
+    /** T12.6: the second link, for someone who helps run the session. */
+    cohost: {
+      title: "For a co-host",
+      add: "Add a co-host",
+      note: "Anyone with this link can run the session with you: keep score, change the line, even end it. It works until the session ends and can’t be taken back, so send it only to people you trust.",
+      linkLabel: "Link for a co-host",
+    },
     sending: "Going live…",
     status: {
       label: "Live status",
@@ -661,7 +699,7 @@ export const paddleStack = {
       },
       {
         title: "Let players follow, and share the results",
-        body: "Go live gives you a link: players pick their name on their own phone and see which court they’re on or where they stand while they wait. End session shows the top three, the highlights and every game, on your screen and on the link. Tap a name in the standings to make that player a card for their story, with a choice of four fonts.",
+        body: "Go live gives you a link: players pick their name on their own phone and see which court they’re on or where they stand while they wait. To share the work, open Live and tap Add a co-host: whoever has that second link can run the session with you, from their own phone, until it ends. End session shows the top three, the highlights and every game, on your screen and on the link. Tap a name in the standings to make that player a card for their story, with a choice of four fonts.",
       },
       {
         title: "Put the courts on a TV",
@@ -674,7 +712,7 @@ export const paddleStack = {
     items: [
       {
         q: "Is it free? Do players need an account?",
-        a: "It’s free, and nobody needs an account or an app. Only the organizer uses it; players watch the board, listen for their names or follow the live link.",
+        a: "It’s free, and nobody needs an account or an app. The organizer runs it, alone or with co-hosts; players watch the board, listen for their names or follow the live link.",
       },
       {
         q: "Which rotation should I pick?",
@@ -682,7 +720,7 @@ export const paddleStack = {
       },
       {
         q: "Where is my session saved? Can I use more than one phone?",
-        a: "In this browser on this device: a refresh or a closed tab picks up where you left off, and nothing is sent to us unless you go live or a venue opens the stack for you, which puts the board online for a day so players can follow it. One device runs the session; a TV window on the same device follows it.",
+        a: "In this browser on this device: a refresh or a closed tab picks up where you left off, and nothing is sent to us unless you go live or a venue opens the stack for you, which puts the board online for a day so players can follow it. To run it from more than one phone, go live and add a co-host: every phone then changes the same board. A TV window on the same device follows it.",
       },
       {
         q: "What if someone takes a break or leaves early?",

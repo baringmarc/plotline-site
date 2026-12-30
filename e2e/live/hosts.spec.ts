@@ -1,13 +1,12 @@
 // Two hosts on one live session (TASKS.md T12.5), in Chromium against court-booking-system's local stack: the real
-// `publish_live_stack` and Realtime between two browsers. The organizer goes live; the second host's device is given
-// the live key by hand (the co-host link that hands it over is T12.6).
+// `publish_live_stack` and Realtime between two browsers. The organizer goes live and adds a co-host, whose phone opens the
+// link they were sent (T12.6).
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Browser, type Page } from '@playwright/test'
 
 const STUB_TURNSTILE = `window.turnstile = { render(el, o) { setTimeout(() => o.callback('local-token'), 0); return 'w' }, reset() {}, remove() {} };`
 const PHONE = { viewport: { width: 360, height: 740 }, isMobile: true, hasTouch: true }
 const SESSION = 'plotline.paddle-stack'
-const KEY = 'plotline.paddle-stack.live'
 const NAMES = ['Ana', 'Ben', 'Cy', 'Dee', 'Eli', 'Fay', 'Gus', 'Hal', 'Ida', 'Jo', 'Kim', 'Leo']
 
 /** What this device has saved: the whole session as text, and whether it ended. */
@@ -26,8 +25,8 @@ async function expectSameBoard(a: Page, b: Page) {
   await expect.poll(async () => (await saved(b)).session === (await saved(a)).session, { timeout: 20_000 }).toBe(true)
 }
 
-/** The organizer goes live on two courts, on a phone, and a second phone opens the same session with the key. */
-async function twoHosts(browser: Browser, names = NAMES): Promise<{ a: Page; b: Page }> {
+/** The organizer goes live on two courts, on a phone, and a second phone opens the co-host link. */
+async function twoHosts(browser: Browser, names = NAMES): Promise<{ a: Page; b: Page; link: string }> {
   const a = await (await browser.newContext(PHONE)).newPage()
   await a.route('https://challenges.cloudflare.com/**', (route) =>
     route.fulfill({ contentType: 'application/javascript', body: STUB_TURNSTILE }),
@@ -38,17 +37,17 @@ async function twoHosts(browser: Browser, names = NAMES): Promise<{ a: Page; b: 
   await a.getByRole('button', { name: 'Go live', exact: true }).click()
   await a.getByRole('dialog', { name: 'Live link' }).getByRole('button', { name: 'Go live', exact: true }).click()
   await expect(a.getByLabel('Live status')).toHaveText('Live')
+  await a.getByRole('button', { name: 'Add a co-host' }).click()
+  const link = await a.getByRole('textbox', { name: 'Link for a co-host' }).inputValue()
   await a.keyboard.press('Escape')
 
-  const key = await a.evaluate((k) => localStorage.getItem(k)!, KEY)
   const b = await (await browser.newContext(PHONE)).newPage()
-  await b.goto('/privacy')
-  await b.evaluate(([k, v]) => localStorage.setItem(k, v), [KEY, JSON.stringify({ ...JSON.parse(key), version: 0 })])
-  await b.goto('/paddle-stack')
-  // The board opens as it stands, not a start screen.
-  await expect(b.getByRole('region', { name: 'Court 2' })).toBeVisible()
+  await b.goto(link)
+  // The board opens as it stands, not a start screen, and the key is out of the address bar.
+  await expect(b.getByText('You’re a co-host')).toBeVisible()
+  await expect(b).toHaveURL(/\/paddle-stack$/)
   await expectSameBoard(a, b)
-  return { a, b }
+  return { a, b, link }
 }
 
 /** Taps the first side on this court and picks the loser's score. */
@@ -58,7 +57,7 @@ async function score(page: Page, court: number, loser: number) {
 }
 
 test('two hosts run one session: each sees the other’s changes, and either ends it for both', async ({ browser }) => {
-  const { a, b } = await twoHosts(browser)
+  const { a, b, link } = await twoHosts(browser)
 
   await score(a, 1, 4)
   await expect.poll(async () => (await scored(b)).length, { timeout: 8_000 }).toBe(1)
@@ -82,6 +81,29 @@ test('two hosts run one session: each sees the other’s changes, and either end
   await b.getByRole('button', { name: 'Yes, end it' }).click()
   await expect(a.getByRole('heading', { name: 'Final standings' })).toBeVisible({ timeout: 8_000 })
   expect(await saved(a)).toEqual(await saved(b))
+
+  // The link stopped working with it.
+  const late = await (await browser.newContext(PHONE)).newPage()
+  await late.goto(link)
+  await expect(late.getByRole('alert')).toHaveText(/ended or expired/)
+})
+
+test('a made-up key for the organizer’s own code changes nothing on their phone, and a co-host can add another', async ({ browser }) => {
+  const { a, b, link } = await twoHosts(browser)
+  await a.goto(link.replace(/key=.*/, 'key=made-up'))
+  await expect(a.getByRole('alert')).toHaveText(/doesn’t work/)
+  await score(a, 1, 4)
+  await expect.poll(async () => (await scored(b)).length, { timeout: 8_000 }).toBe(1)
+
+  await b.getByRole('button', { name: 'Live', exact: true }).click()
+  await b.getByRole('button', { name: 'Add a co-host' }).click()
+  await expect(b.getByRole('textbox', { name: 'Link for a co-host' })).toHaveValue(link)
+  const c = await (await browser.newContext(PHONE)).newPage()
+  await c.goto(link)
+  await expect(c.getByText('You’re a co-host')).toBeVisible()
+  await score(c, 2, 6)
+  await expect.poll(async () => (await scored(a)).length, { timeout: 8_000 }).toBe(2)
+  await expectSameBoard(a, c)
 })
 
 test('the same game scored on both phones: the first is kept, the second is told', async ({ browser }) => {

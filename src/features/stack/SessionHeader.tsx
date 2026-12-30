@@ -46,6 +46,7 @@ export function SessionHeader({ session, live, headingRef, speakable, voiceOn, o
           {session.title || paddleStack.title}
         </h1>
         <p>{[format, copy.players(players)].filter(Boolean).join(', ')}</p>
+        {live.key?.cohost && <p className="cohost-you">{copy.cohost}</p>}
       </div>
       <button type="button" className={`sb-live-btn ${liveState}`} onClick={() => setOpen('live')}>
         {copy.live[liveState]}

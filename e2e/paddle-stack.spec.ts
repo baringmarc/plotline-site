@@ -496,7 +496,7 @@ for (const theme of themes) {
       await page.evaluate(() => localStorage.setItem('plotline.paddle-stack.live', JSON.stringify({ code: 'k7m2q9', secret: 's', version: 0 })))
       await page.goto('/paddle-stack')
       await page.getByRole('button', { name: 'Live', exact: true }).click()
-      await expect(page.locator('.sb-sheet .chipbtn')).toBeVisible()
+      await expect(page.locator('.sb-sheet').getByRole('button', { name: 'Copy link' })).toBeVisible()
       await checkControls(page, '.sb-sheet')
       await checkPage(page, testInfo, { name: `stack-live-sheet-${theme}`, cards: '.sb-sheet > *' })
     })

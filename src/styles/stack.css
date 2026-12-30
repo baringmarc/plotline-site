@@ -401,6 +401,16 @@
 .sb-sheet .chipbtn { min-height: 44px; }
 .sb-menu-voice .hint { grid-column: 2 / -1; margin: -4px 0 0; }
 .sb-sheet .stack-live { margin: 0; padding: 0; }
+/* T12.6: the co-hosts' link under the players' one, who this device is in the header, and the note inside Messenger. */
+.stack-live h3 { margin: 0; font: 800 17px/1.2 var(--stack-display); }
+.sb-sheet .cohost-part { margin-top: 6px; border-top: 1px solid var(--line); padding-top: 16px; }
+.cohost-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.cohost-actions .chipbtn { min-height: 44px; }
+.sb-heading .cohost-you { font-weight: 700; color: var(--text); }
+.paddle-stack .cohost-inapp { display: grid; gap: 10px; background: var(--surface); border-radius: 20px; padding: 16px; }
+.cohost-inapp p { margin: 0; max-width: 62ch; }
+/* A hand-off or a co-host link that couldn't be used: above the start form, or a phone would show the form alone. */
+.link-note { margin: 0; background: var(--panel); border-radius: 16px; padding: 14px 16px; font-weight: 700; }
 
 /* T10.3b: the line, the standings, the phone's tabs and the wide layout. */
 .paddle-stack :is(.sb-line, .sb-standings) { background: var(--surface); border-radius: 20px; padding: 16px; margin: 0; }

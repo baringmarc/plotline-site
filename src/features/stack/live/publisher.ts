@@ -49,7 +49,8 @@ type Options = {
   onStatus: (status: LiveStatus) => void
   /** The version the server last confirmed, so the next publish continues from it. */
   onVersion: (version: number) => void
-  onBoard?: (board: HostBoard) => void
+  /** `first`: until now, nothing had shown whether the board on this device was the newest. */
+  onBoard?: (board: HostBoard, first: boolean) => void
 }
 
 /** Answers that end publishing for good. */
@@ -160,6 +161,7 @@ export function createLivePublisher({ key, saved = null, onStatus, onVersion, on
       published(own, board.version)
       return
     }
+    const first = !checked
     version = board.version
     checked = true
     earliest = Math.max(earliest, Date.now() + OTHERS_GAP_MS)
@@ -179,7 +181,7 @@ export function createLivePublisher({ key, saved = null, onStatus, onVersion, on
     // Another window of this device may have shown it already.
     if (!shown || dropped.length > 0 || (board.ended && !ending) || serialize(session) !== serialize(shown)) {
       shown = session
-      onBoard({ session, ended: board.ended || ending, dropped })
+      onBoard({ session, ended: board.ended || ending, dropped }, first)
     }
     onVersion(version)
     if (board.ended) finish('ended')
@@ -190,7 +192,7 @@ export function createLivePublisher({ key, saved = null, onStatus, onVersion, on
   const check = ({ snapshot, ended }: LiveBroadcast) => {
     checked = true
     if (ended) {
-      if (shown && !ending) onBoard({ session: shown, ended: true, dropped: [] })
+      if (shown && !ending) onBoard({ session: shown, ended: true, dropped: [] }, true)
       finish('ended')
     } else if (shown && (ending || !snapshot || !sameBoard(buildSnapshot(shown), snapshot))) unsent = true
   }

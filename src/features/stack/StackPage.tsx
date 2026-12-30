@@ -9,13 +9,18 @@ import { loadStackFonts } from './fonts'
 import { Guide, VenuePitch } from './Guide'
 import { getLiveStack, type LiveStackView } from './live/api'
 import { findGame, sameId, type Change } from './live/changes'
-import { HANDOFF_QUERY, parseHandoff, venueLogoUrl } from './live/handoff'
+import { openCohostLink, type Opened } from './live/cohostLink'
+import { HANDOFF_QUERY, HOST_QUERY, parseCohostLink, parseHandoff, venueLogoUrl, type KeyLink } from './live/handoff'
+import { InAppNote } from './live/InAppNote'
+import { cohostUrl } from './live/joinLink'
 import { LIVE_KEY_STORAGE_KEY, loadLiveKey } from './live/liveKey'
 import type { HostBoard } from './live/publisher'
 import { useLiveStack } from './live/useLiveStack'
 import { Message, type BoardMessage } from './Message'
 import { DEFAULT_TARGET, type ScoreTarget } from './score'
 import { SessionHeader } from './SessionHeader'
+import { isInAppBrowser } from './shareCards/inApp'
+import { Sheet } from './Sheet'
 import { Recap } from './Recap'
 import { StartForm } from './StartForm'
 import { clearStack, loadStack, loadVoicePref, saveStack, saveVoicePref, STACK_STORAGE_KEY, type StackState } from './storage'
@@ -25,7 +30,7 @@ import { pushStep } from './undo'
 import { announce, callOutText, canSpeak, requestWakeLock, swapText } from './voice'
 import '../../styles/stack.css'
 
-const { board, ended: endedCopy, handoff: handoffCopy } = paddleStack
+const { board, cohost: cohostCopy, ended: endedCopy, handoff: handoffCopy } = paddleStack
 
 /** The day a session was played: when its last game went on (T10.2); today for one saved without times. */
 const playedOn = (s: Session) => new Date(Math.max(0, ...s.games.map((g) => g.startedAt ?? 0)) || Date.now())
@@ -45,6 +50,19 @@ const newGames = (prev: Session, next: Session): Game[] => {
   })
 }
 
+/** The co-host link this page was opened with (T12.6): null without one, 'bad' when it doesn't parse. */
+const cohostLinkHere = (): KeyLink | 'bad' | null => {
+  const { search, hash } = window.location
+  const query = new URLSearchParams(search)
+  return !query.has(HOST_QUERY) || query.has(HANDOFF_QUERY) ? null : (parseCohostLink(search, hash) ?? 'bad')
+}
+/** Whether this device holds that very session: the same code and the same key. */
+const isHeld = ({ code, secret }: KeyLink) => {
+  const key = loadLiveKey()
+  return key?.code === code && key.secret === secret
+}
+const inApp = () => isInAppBrowser(navigator.userAgent ?? '')
+
 /** `/paddle-stack`: a free open-play queue on one device (SPEC §4 "PaddleLine rules"). */
 export function StackPage() {
   const [state, setState] = useState<StackState | null>(() => loadStack())
@@ -60,16 +78,24 @@ export function StackPage() {
   const [tvOpen, setTvOpen] = useState(false)
   const [tab, setTab] = useState<BoardTab>('courts')
   const [nowOn, setNowOn] = useState<number | null>(null)
-  /** A hand-off link that couldn't be used (T6.3), and a hand-off waiting for the organizer's answer. */
-  const [handoffNote, setHandoffNote] = useState<string | null>(null)
-  const [asking, setAsking] = useState<{ code: string; secret: string; view: LiveStackView } | null>(null)
-  const handoffTaken = useRef(false)
-  const release = useRef<Promise<() => void> | null>(null)
-  const askedFullscreen = useRef(false)
   const [params] = useSearchParams()
   const navigate = useNavigate()
   /** The `?tv=1` window opened by "Open TV in a new window": the TV board alone, following the organizer's window. */
   const tvWindow = params.get('tv') === '1'
+  /** Read once: the effect that opens it takes it out of the address bar. The `?tv=1` window never takes one. */
+  const [cohostLink] = useState(() => (tvWindow ? null : cohostLinkHere()))
+  const [cohostHeld] = useState(() => cohostLink !== null && cohostLink !== 'bad' && isHeld(cohostLink))
+  const [opening, setOpening] = useState(cohostLink !== null && cohostLink !== 'bad' && !cohostHeld)
+  /** A co-host link waiting for an answer: this device has a session of its own. */
+  const [invite, setInvite] = useState<Opened | null>(null)
+  /** The co-host link to take along to Safari or Chrome, when it was just opened inside another app. */
+  const [inAppLink, setInAppLink] = useState(() => (cohostHeld && inApp() ? (cohostLink as KeyLink) : null))
+  /** A hand-off (T6.3) or a co-host link that couldn't be used, and a hand-off waiting for the organizer's answer. */
+  const [handoffNote, setHandoffNote] = useState<string | null>(cohostLink === 'bad' ? cohostCopy.bad : null)
+  const [asking, setAsking] = useState<{ code: string; secret: string; view: LiveStackView } | null>(null)
+  const handoffTaken = useRef(false)
+  const release = useRef<Promise<() => void> | null>(null)
+  const askedFullscreen = useRef(false)
   /** The session shown now, ahead of the next render: another host's board can come at any moment (T12.5). */
   const current = useRef(state)
   const show = (next: StackState | null) => {
@@ -78,7 +104,7 @@ export function StackPage() {
     setNow(epoch())
   }
   // The ?tv=1 window never publishes, so it doesn't hold a channel of its own (T6.9).
-  const live = useLiveStack({ joinChannel: !tvWindow, saved: () => current.current, onBoard: (b) => follow(b) })
+  const live = useLiveStack({ joinChannel: !tvWindow, saved: () => current.current, onBoard: (b, joining) => follow(b, joining) })
   const { sync } = live
   /** The `?tv=1` window is showing the TV board (not the start screen or the final standings). */
   const tvWindowBoard = tvWindow && !!state && !state.ended
@@ -149,10 +175,13 @@ export function StackPage() {
   const notKept = (dropped: Change[]) =>
     setMessage({ text: board.notKept(dropped.length, dropped.length === 1 ? dropped[0].text : undefined), undo: false })
 
-  /** Another host's board, with this device's unpublished changes on top (T12.5; SPEC §4 "Several hosts"). */
-  const follow = ({ session, ended, dropped }: HostBoard) => {
+  /**
+   * Another host's board, with this device's unpublished changes on top (T12.5; SPEC §4 "Several hosts"). When joining
+   * (T12.6) it only brings the board up to date: what went on while the link's question waited isn't called out.
+   */
+  const follow = ({ session, ended, dropped }: HostBoard, joining: boolean) => {
     const prev = current.current
-    if (prev && !ended) {
+    if (prev && !ended && !joining) {
       callOut(prev.session, session)
       // They went back a change: no court was just called.
       if (session.games.length < prev.session.games.length) setNowOn(null)
@@ -278,13 +307,34 @@ export function StackPage() {
   }
   /** Starts a session (or a venue's): the courts fill now, and there is nothing to undo yet. */
   const begin = (session: Session) => {
+    setHandoffNote(null)
     setSteps([])
     setMessage(null)
     setTab('courts')
     commit({ session: fillCourts(session, Date.now()), ended: false })
     started.current = true
   }
-  // From the start form, which was scrolled down to its button: the board starts at the top, with focus on its title.
+  /** Runs somebody else's live session from here too (T12.6): their board as it stands, with nothing published or called out. */
+  const join = ({ link, view, session }: Opened) => {
+    live.adopt({
+      ...link,
+      version: view.version,
+      cohost: true,
+      ...(view.venue ? { venue: { name: view.venue.name, logoPath: view.venue.logoPath } } : {}),
+    })
+    setInvite(null)
+    setHandoffNote(null)
+    setSteps([])
+    setMessage(null)
+    setNowOn(null)
+    setTab('courts')
+    const next = { session, ended: false }
+    show(next)
+    save(next)
+    started.current = true
+    if (inApp()) setInAppLink(link)
+  }
+  // From the start form, which was scrolled down to its button, or a link: the board starts at the top, with focus on its title.
   const started = useRef(false)
   useEffect(() => {
     if (!running || !started.current) return
@@ -315,17 +365,28 @@ export function StackPage() {
       version: view.version,
       ...(view.venue ? { venue: { name: view.venue.name, logoPath: view.venue.logoPath } } : {}),
     })
-    setHandoffNote(null)
     setAsking(null)
     begin(createSession({ format: 'fair', courts: view.courts, title: view.title }))
   }
 
-  // A hand-off link from a venue (T6.3). The secret leaves the address bar at once, whatever the outcome; this runs
-  // once, since React's development mode mounts twice and the first run already took the link.
+  // A link with a live key: a venue's hand-off (T6.3) or a co-host's (T12.6). The secret leaves the address bar at once,
+  // whatever the outcome; this runs once, since React's development mode mounts twice and the first run already took the link.
   useEffect(() => {
     if (handoffTaken.current) return
-    if (!new URLSearchParams(window.location.search).has(HANDOFF_QUERY)) return
+    const query = new URLSearchParams(window.location.search)
+    if (!query.has(HANDOFF_QUERY) && !query.has(HOST_QUERY)) return
     handoffTaken.current = true
+    if (!query.has(HANDOFF_QUERY)) {
+      window.history.replaceState(null, '', '/paddle-stack')
+      if (!cohostLink || cohostLink === 'bad' || cohostHeld) return
+      void openCohostLink(cohostLink).then((opened) => {
+        setOpening(false)
+        if (typeof opened === 'string') setHandoffNote(cohostCopy[opened])
+        else if (current.current && !current.current.ended) setInvite(opened)
+        else join(opened)
+      })
+      return
+    }
     const link = parseHandoff(window.location.search, window.location.hash)
     window.history.replaceState(null, '', '/paddle-stack')
     // The `?tv=1` window never takes a hand-off; it only loses the link from its address bar.
@@ -370,6 +431,8 @@ export function StackPage() {
   const canUndo = steps.length > 0 ? undo : undefined
   /** The live stack this device still changes. */
   const sharing = live.status?.state !== 'stopped' ? live.key : null
+  /** Only while that very key works here: on a session of its own it would hand out somebody else's. */
+  const takeAlong = inAppLink && sharing?.code === inAppLink.code && sharing.secret === inAppLink.secret ? inAppLink : null
   return (
     <div className={running ? 'page paddle-stack sb-page' : 'page paddle-stack'}>
       {running && !tvOpen ? (
@@ -398,7 +461,7 @@ export function StackPage() {
         !running && (
           <>
             <h1>{(state?.ended && state.session.title) || paddleStack.title}</h1>
-            {!state && <p className="lead">{paddleStack.lead}</p>}
+            {!state && !opening && <p className="lead">{paddleStack.lead}</p>}
           </>
         )
       )}
@@ -407,7 +470,17 @@ export function StackPage() {
           {paddleStack.storageNote}
         </p>
       )}
-      {!state && <StartForm onStart={begin} />}
+      {opening && !tvOpen && (
+        <p className="hint stack-note" role="status">
+          {cohostCopy.opening}
+        </p>
+      )}
+      {handoffNote && (
+        <p className="link-note" role="alert">
+          {handoffNote}
+        </p>
+      )}
+      {!state && !opening && <StartForm onStart={begin} />}
       {running && tvOpen && (
         <TvBoard
           session={state.session}
@@ -418,7 +491,6 @@ export function StackPage() {
           venue={live.key?.venue}
         />
       )}
-      {handoffNote && <p className="hint stack-note" role="alert">{handoffNote}</p>}
       {asking && (
         <section className="stack-ask" role="alertdialog" aria-labelledby="stack-ask-title">
           <p id="stack-ask-title">{handoffCopy.ask}</p>
@@ -429,6 +501,33 @@ export function StackPage() {
             {handoffCopy.keep}
           </button>
         </section>
+      )}
+      {invite && (
+        <Sheet
+          role="alertdialog"
+          title={cohostCopy.ask}
+          note={running && sharing ? cohostCopy.askLiveNote : cohostCopy.askNote}
+          onClose={() => setInvite(null)}
+          fallbackFocus={() => heading.current}
+        >
+          <div className="sb-confirm">
+            <button type="button" className="btn main" onClick={() => join(invite)}>
+              {cohostCopy.replace}
+            </button>
+            <button type="button" className="btn ghost" onClick={() => setInvite(null)}>
+              {cohostCopy.keep}
+            </button>
+          </div>
+        </Sheet>
+      )}
+      {running && !tvOpen && takeAlong && (
+        <InAppNote
+          link={cohostUrl(takeAlong.code, takeAlong.secret)}
+          onClose={() => {
+            setInAppLink(null)
+            heading.current?.focus({ preventScroll: true })
+          }}
+        />
       )}
       {running && !tvOpen && live.key?.venue && (
         <p className="stack-handoff-venue">
@@ -452,7 +551,7 @@ export function StackPage() {
           </button>
         </Recap>
       )}
-      {!running && (
+      {!running && !opening && (
         <>
           <Guide />
           <VenuePitch />

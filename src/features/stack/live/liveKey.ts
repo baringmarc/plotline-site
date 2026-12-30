@@ -1,14 +1,16 @@
 /**
- * The organizer's live key on this device: the stack's code, its secret and the last version published. It sits in
- * localStorage next to the session. The secret never goes in a URL and goes only to `publish_live_stack`
- * (court-booking-system docs/PLATFORM.md §4 "Live stacks"). Storage can be missing or throw: nothing here throws.
+ * A host's live key on this device: the stack's code, its secret and the last version published. It sits in
+ * localStorage next to the session. The secret goes only to `publish_live_stack`, and in a URL only in the fragment of a
+ * link that hands it over (./handoff; court-booking-system docs/PLATFORM.md §4 "Live stacks"). Storage can be missing or
+ * throw: nothing here throws.
  */
 export const LIVE_KEY_STORAGE_KEY = 'plotline.paddle-stack.live'
 
 /** The venue a hand-off stack belongs to, for the board's header. */
 export type LiveVenue = { name: string; logoPath: string | null }
 
-export type LiveKey = { code: string; secret: string; version: number; venue?: LiveVenue }
+/** `cohost`: it came from a co-host link (T12.6). */
+export type LiveKey = { code: string; secret: string; version: number; venue?: LiveVenue; cohost?: true }
 
 function venueOf(v: unknown): LiveVenue | undefined {
   if (typeof v !== 'object' || v === null || Array.isArray(v)) return undefined
@@ -23,10 +25,10 @@ export function loadLiveKey(): LiveKey | null {
     if (!raw) return null
     const data: unknown = JSON.parse(raw)
     if (typeof data !== 'object' || data === null || Array.isArray(data)) return null
-    const { code, secret, version, venue } = data as Record<string, unknown>
+    const { code, secret, version, venue, cohost } = data as Record<string, unknown>
     if (typeof code !== 'string' || typeof secret !== 'string' || !Number.isInteger(version)) return null
     const known = venueOf(venue)
-    return known ? { code, secret, version: version as number, venue: known } : { code, secret, version: version as number }
+    return { code, secret, version: version as number, ...(known && { venue: known }), ...(cohost === true && { cohost }) }
   } catch {
     return null
   }
