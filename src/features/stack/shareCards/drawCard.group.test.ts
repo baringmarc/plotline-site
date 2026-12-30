@@ -7,6 +7,9 @@
 //
 // Contract: `drawGroupCard(page, { size, background, darkness, font? })` for a page of `groupCardPages`; each text is
 // drawn whole with one `fillText`. A podium paddle has the W–L and `share.place(n)` on it, the name by it.
+// T12.2 (the user's call, 2026-12-30): the place comes with the Win %, as `share.placeAndRate(place, winRate)` in one text
+// on a story and with the Win % on a line of its own on a post. More on it, and on the rows' Win %, in
+// drawCard.group.t122.test.ts.
 //
 // The fake canvas is drawCard.layout.test.ts's: it follows the transform and measures text with the real fonts'
 // metrics (from Google's files, 2026-12-23). Colours must be hex or rgb(), and shapes drawn on the context.
@@ -396,7 +399,11 @@ describe('drawGroupCard: every player, each drawn once (T9.1, T10.7a)', () => {
 
 // ---------- the podium ----------
 
-const row = (place: number, name: string, record: string, diff = '+6'): GroupCardRow => ({ place, name, record, diff })
+/** Its Win % is worked out from the W–L. */
+function row(place: number, name: string, record: string, diff = '+6'): GroupCardRow {
+  const [won, lost] = record.split('–').map(Number)
+  return { place, name, record, winRate: won + lost > 0 ? Math.round((won / (won + lost)) * 100) : null, diff }
+}
 const card = (podium: GroupCardRow[], rows: GroupCardRow[] = [], over: Partial<GroupCardData> = {}): GroupCardData => ({
   title: 'Sunday Open Play',
   date: 'Wed, 23 Dec 2026',
@@ -412,6 +419,9 @@ const card = (podium: GroupCardRow[], rows: GroupCardRow[] = [], over: Partial<G
 })
 const TOP = [row(1, '01 Maximo Wenceslao Mañalac', '12–0'), row(2, '02 Maria Clara de los Sant…', '10–12'), row(3, '03 Ma. Concepción Peña', '9–3')]
 
+/** What stands under a paddle's W–L: "1st, 100%" on a story, "1st" on a post, whose Win % is under that (T12.2). */
+const under = (size: CardSize, r: GroupCardRow) => (size === 'story' ? share.placeAndRate(r.place, r.winRate!) : share.place(r.place))
+
 describe('drawGroupCard: the podium (T10.7a)', () => {
   for (const font of CARD_FONT_IDS) {
     it(`${font}: the paddles’ W–L and the names in it, "1st", "2nd" and "3rd" under each W–L, over the rows`, async () => {
@@ -419,8 +429,9 @@ describe('drawGroupCard: the podium (T10.7a)', () => {
         const { texts } = await draw(card(TOP, [row(4, '04 Ng', '8–4'), row(5, '05 Andrew Santos', '7–5')]), size, font)
         expectClean(texts, size, size)
         const firstRow = onceName(texts, '04 Ng')
-        for (const { place, name, record } of TOP) {
-          const [score, label, who] = [once(texts, record), once(texts, share.place(place)), onceName(texts, name)]
+        for (const r of TOP) {
+          const { name, record } = r
+          const [score, label, who] = [once(texts, record), once(texts, under(size, r)), onceName(texts, name)]
           expect(label.y0, `${label.text} under ${record}`).toBeGreaterThanOrEqual(score.y1 - 1)
           expect(Math.abs((label.x0 + label.x1) / 2 - (score.x0 + score.x1) / 2), `${label.text} centred under ${record}`).toBeLessThan(2)
           expect(Math.abs((who.x0 + who.x1) / 2 - (score.x0 + score.x1) / 2), `${name} with their paddle`).toBeLessThan(40)
@@ -440,16 +451,19 @@ describe('drawGroupCard: the podium (T10.7a)', () => {
         const { texts } = await draw(card(TOP.slice(0, n), waiting), size, 'wide')
         expectClean(texts, size, `${n} on a ${size}`)
         for (const r of [...TOP.slice(0, n), ...waiting]) onceName(texts, r.name)
-        expect(texts.map((t) => t.text)).not.toContain(share.place(3))
+        expect(texts.filter((t) => t.text.startsWith(share.place(3))).map((t) => t.text)).toEqual([])
       }
     }
   })
 
   it('players sharing a place have the same one under their W–L', async () => {
     const tied = TOP.map((r) => ({ ...r, place: 1 }))
-    const { texts } = await draw(card(tied), 'story')
-    expect(texts.filter((t) => t.text === share.place(1))).toHaveLength(3)
-    expectClean(texts, 'story', 'tied')
+    for (const size of SIZES) {
+      const { texts } = await draw(card(tied), size)
+      expect(texts.filter((t) => t.text.startsWith(share.place(1))), size).toHaveLength(3)
+      for (const r of tied) once(texts, size === 'story' ? under(size, r) : r.record)
+      expectClean(texts, size, `tied, ${size}`)
+    }
   })
 
   it('is only on the first image: the next has rows, and no paddles', async () => {

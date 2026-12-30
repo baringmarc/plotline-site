@@ -1,7 +1,7 @@
 // Shared checks for the device-matrix specs (TASKS.md, Milestone 8 "Device matrix").
 // The callbacks passed to page.evaluate run in the browser, so this file needs the DOM types (tsconfig.node has none).
 /// <reference lib="dom" />
-import { expect, type Page, type TestInfo } from '@playwright/test'
+import { expect, type Locator, type Page, type TestInfo } from '@playwright/test'
 import { findOverlaps, type Box } from './overlap.ts'
 import type { Theme } from './matrix.ts'
 
@@ -148,4 +148,48 @@ export async function cutText(page: Page, root: string): Promise<string[]> {
   return page
     .locator(`${root} .hp-cut`)
     .evaluateAll((els) => els.filter((el) => el.scrollWidth > el.clientWidth).map((el) => el.textContent ?? ''))
+}
+
+/** The width a standings table needs before Win % has a column of its own (`st-table` in stack.css). */
+const WIN_COLUMN_FROM = 520
+
+/**
+ * The standings table's Win % (T12.2): under W–L where the table is narrow, a column of its own where it isn't, never
+ * both; a screen reader hears "Win %" with the number either way; no cell's text leaves its cell. `rows` are some of
+ * its players' records and percents; `points` is false in a Winner only session.
+ */
+export async function checkWinPercent(table: Locator, rows: [record: string, percent: string][], points = true): Promise<void> {
+  const width = await table.evaluate((el) => el.parentElement!.clientWidth)
+  const own = width >= WIN_COLUMN_FROM
+  const headers = ['#', 'Player', 'Last games', 'W–L', ...(own ? ['Win %'] : []), ...(points ? ['+/−'] : [])]
+  await expect(table.getByRole('columnheader')).toHaveCount(headers.length)
+  for (const name of headers) await expect(table.getByRole('columnheader', { name, exact: true }), `${name} at ${width} px`).toBeVisible()
+  for (const [record, percent] of rows) {
+    const row = table.getByRole('row').filter({ has: table.page().getByRole('cell', { name: own ? record : `${record} Win % ${percent}`, exact: true }) })
+    await expect(row.first(), `${record}, ${percent} at ${width} px`).toBeVisible()
+    if (own) await expect(row.first().getByRole('cell', { name: percent, exact: true })).toBeVisible()
+  }
+  const wrong = await table.evaluate((el) => {
+    const out: string[] = []
+    if (el.scrollWidth > el.parentElement!.clientWidth) out.push(`the table is ${el.scrollWidth} px wide`)
+    for (const row of el.querySelectorAll('tr')) {
+      const last = [...row.children].filter((c) => c.getBoundingClientRect().width > 0).at(-1)!
+      if (getComputedStyle(last).paddingRight !== '0px') out.push('the last column stops short of the edge')
+    }
+    for (const cell of el.querySelectorAll('th, td')) {
+      const box = cell.getBoundingClientRect()
+      if (box.width === 0) continue
+      const walk = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT)
+      for (let t = walk.nextNode(); t; t = walk.nextNode()) {
+        if (t.parentElement!.closest('.sr-only')) continue
+        const range = document.createRange()
+        range.selectNodeContents(t)
+        for (const r of range.getClientRects()) {
+          if (r.width > 0 && (r.left < box.left - 1 || r.right > box.right + 1 || r.top < box.top - 1 || r.bottom > box.bottom + 1)) out.push(`"${t.textContent}" leaves its cell`)
+        }
+      }
+    }
+    return [...new Set(out)]
+  })
+  expect(wrong, `at ${width} px`).toEqual([])
 }

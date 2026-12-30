@@ -350,7 +350,7 @@ const player = (title: string): PlayerCardData => ({
   results: ['W', 'L', 'W', 'W', 'W', 'W', 'W', 'L'],
 })
 
-const row = (place: number, name: string): GroupCardRow => ({ place, name, record: '8–4', diff: '+6' })
+const row = (place: number, name: string): GroupCardRow => ({ place, name, record: '8–4', winRate: 67, diff: '+6' })
 const PODIUM = [row(1, 'Maximo Wenceslao Mañalac'), row(2, 'Ng'), row(3, 'Ma. Concepción Peña')]
 /** One image, the first of two, or the last (with no podium, and a few rows or a full page of them). */
 function group(size: CardSize, which: 'only' | 'first' | 'last' | 'last, full'): GroupCardData {
@@ -366,6 +366,8 @@ function group(size: CardSize, which: 'only' | 'first' | 'last' | 'last, full'):
     page: which === 'only' || which === 'first' ? 1 : 2,
     pages: which === 'only' ? 1 : 2,
     points: true,
+    // T12.2: Win % in the rows of a card with one column.
+    rates: which === 'only',
     footer: share.footer,
   }
 }

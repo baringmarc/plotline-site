@@ -1276,6 +1276,9 @@ export function standings(session: Session): StandingRow[] {
   return list
 }
 
+/** Win %: wins out of scored games as a whole percent, or null with none (T12.2). The table and both cards read it here. */
+export const winPercent = (row: Pick<StandingRow, 'wins' | 'games'>): number | null => (row.games > 0 ? Math.round((row.wins / row.games) * 100) : null)
+
 // ---------- saving ----------
 
 export function serialize(session: Session): string {

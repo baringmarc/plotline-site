@@ -281,6 +281,9 @@ export const paddleStack = {
     tip: "Tap a player for their card.",
     last: "Last games",
     record: "W–L",
+    /** T12.2: wins out of scored games. */
+    winRate: "Win %",
+    percent: (n: number | null) => (n === null ? "—" : `${n}%`),
     recent: (results: ("W" | "L")[]) => {
       const words = results.map((r) => (r === "W" ? "won" : "lost")).join(", ");
       return words.charAt(0).toUpperCase() + words.slice(1);
@@ -431,8 +434,9 @@ export const paddleStack = {
     noResults: "No games yet",
     winsPercent: (n: number) => `${n}% wins`,
     lastResults: (n: number) => `Last ${n} games`,
-    /** Under a podium paddle's W–L. */
+    /** Under a podium paddle's W–L, with Win % where one line has room for both (T12.2). */
     place: (n: number) => ordinal(n),
+    placeAndRate: (n: number, rate: number) => `${ordinal(n)}, ${rate}%`,
     /** On the group card when the standings take more than one image (T9.1). */
     pageOf: (n: number, of: number) => `${n} of ${of}`,
     /** Arranging the player card (T8.7b, T10.7a). */

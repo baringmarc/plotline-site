@@ -6,8 +6,9 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
 import { addPlayers, createSession, fillCourts, serialize } from '../src/features/stack/engine.ts'
-import { checkPage, setTheme, stubNetwork, watch } from './helpers.ts'
+import { checkPage, checkWinPercent, setTheme, stubNetwork, watch } from './helpers.ts'
 import { themes, tvViewport } from './matrix.ts'
+import { worstStandings } from './worstStandings.ts'
 
 const NAMES = ['Ana', 'Ben', 'Carla', 'Dante', 'Ella', 'Felix', 'Gia', 'Hugo', 'Ines', 'Jun'].join('\n')
 
@@ -449,6 +450,31 @@ for (const theme of themes) {
       await tab(page, 'Line')
       await checkPage(page, testInfo, { name: `stack-line-40-${theme}`, cards: boardCards })
     })
+
+    // T12.2: long names, "10–12", "100%" and "+105" in one table, on the board and in the recap's sheet.
+    for (const scoring of [undefined, 'winner'] as const) {
+      test(`Win % in the standings${scoring ? ', Winner only' : ''} (T12.2)`, async ({ page }, testInfo) => {
+        const session = serialize(worstStandings(20, scoring))
+        const save = (ended: boolean) => page.evaluate((saved) => localStorage.setItem('plotline.paddle-stack', saved), JSON.stringify({ ended, session, target: null }))
+        const rows: [string, string][] = [['10–0', '100%'], ['12–10', '55%'], ['10–12', '45%'], ['0–10', '0%']]
+        const shot = `stack-win-percent${scoring ? '-winner' : ''}`
+        await open(page, theme)
+        await save(false)
+        await page.goto('/paddle-stack')
+        await page.evaluate(() => document.fonts.ready)
+        await tab(page, 'Standings')
+        await checkWinPercent(page.getByRole('table', { name: 'Standings' }), rows, !scoring)
+        await checkControls(page, '.sb-standings')
+        await checkPage(page, testInfo, { name: `${shot}-${theme}`, cards: boardCards })
+
+        await save(true)
+        await page.goto('/paddle-stack')
+        await page.getByRole('button', { name: 'Full standings', exact: true }).click()
+        await checkWinPercent(page.getByRole('dialog', { name: 'Full standings' }).getByRole('table'), rows, !scoring)
+        await checkControls(page, '.sb-sheet')
+        await checkPage(page, testInfo, { name: `${shot}-recap-${theme}`, cards: '.sb-sheet > *' })
+      })
+    }
 
     test('the menus (T10.3a)', async ({ page }, testInfo) => {
       test.slow() // many axe runs: about 10 s alone, over 30 s on a busy machine

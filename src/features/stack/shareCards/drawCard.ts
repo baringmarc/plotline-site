@@ -20,7 +20,7 @@ import {
 } from './cardData'
 import { cardBox, defaultLayout, fitLayout, partShown, STRIP, TILES, type CardLayout, type CardPartId, type Rect } from './layout'
 
-const { share } = paddleStack
+const { share, standings: table } = paddleStack
 
 const SANS = "'DM Sans', -apple-system, 'Segoe UI', Roboto, sans-serif"
 /** Card pixels to a design unit: the cards are designed 360 wide. */
@@ -318,7 +318,7 @@ type Shown = (part: CardPartId) => boolean
 
 /** The number tiles after the W–L, with their labels. */
 const statsOf = (data: PlayerCardData, shown: Shown): { value: string; label: string }[] => [
-  ...(shown('winRate') ? [{ value: data.winRate === null ? '—' : `${data.winRate}%`, label: share.winRateLabel }] : []),
+  ...(shown('winRate') ? [{ value: table.percent(data.winRate), label: share.winRateLabel }] : []),
   ...(shown('streak') ? [{ value: String(data.streak), label: share.streakLabel }] : []),
   ...(shown('diff') ? [{ value: data.diff, label: share.points }] : []),
 ]
@@ -599,15 +599,21 @@ function podium(ctx: Ctx, rows: GroupCardRow[], font: CardFont, theme: CardTheme
     const y = at.podiumBottom - PADDLE.height * unit
     const tone = theme.paddles[i]
     paddle(ctx, cx, y, unit, tone, theme.grip)
-    const inside = pw - 30 * unit
-    const score = Math.min(35 * U * k * (font.stat / 32), (PADDLE.face * unit * 0.44) / font.cap)
-    const drawn = fitSize(ctx, row.record, font, score, inside, 24)
+    const inside = pw - 20 * unit
+    // The place with Win % (T12.2): "1st, 83%" on a story; a post's paddles are too narrow for that, so two lines.
+    const under =
+      row.winRate === null ? [share.place(row.place)] : size === 'story' ? [share.placeAndRate(row.place, row.winRate)] : [share.place(row.place), table.percent(row.winRate)]
+    const score = Math.min(35 * U * k * (font.stat / 32), (PADDLE.face * unit * (under.length > 1 ? 0.36 : 0.44)) / font.cap)
+    const drawn = fitSize(ctx, row.record, font, score, inside, 20)
     const label = Math.max(12.5 * U * k * (PADDLE_SIZES[i] / PADDLE_SIZES[0]), 28)
     const gap = 9 * unit
-    const block = drawn * font.cap + gap + label * 0.75
+    const step = label * 0.75 + 7 * unit
+    const block = drawn * font.cap + gap + label * 0.75 + (under.length - 1) * step
     const base = y + (PADDLE.face * unit - block) / 2 + drawn * font.cap
     line(ctx, row.record, font, drawn, { x: cx, y: base, width: inside, align: 'center', colour: tone.text })
-    line(ctx, share.place(row.place), sans(700), label, { x: cx, y: base + gap + label * 0.75, width: inside, align: 'center', colour: tone.text })
+    under.forEach((text, n) =>
+      line(ctx, text, sans(700), label, { x: cx, y: base + gap + label * 0.75 + n * step, width: inside, align: 'center', colour: tone.text, min: 24 }),
+    )
     const nameSize = (font.name / 56) * 54 * Math.max(k, 0.85)
     const width = colW - 24 - (onPhoto ? 32 : 0)
     // On a photo the name gets a label, as the photo may be as bright as the letters; on a court, the court's own
@@ -639,9 +645,11 @@ function groupRows(ctx: Ctx, data: GroupCardData, font: CardFont, theme: CardThe
   const between = 48
   const colW = two ? (w - 2 * inset - between) / 2 : w - 2 * inset
   const points = data.points !== false
-  // Columns from the right: +/−, W–L, then the name takes what's left after the place.
+  // Columns from the right: +/−, Win % (T12.2), W–L, then the name takes what's left after the place.
   // As wide as the longest one needs: a number is never cut.
-  const diffW = points ? Math.max((two ? 88 : 114) * k, ...data.rows.map((r) => widthOf(ctx, r.diff, sans(500), 36 * k) + 16)) : 0
+  const numbers = (texts: string[], gap: number) => Math.max((two ? 88 : 114) * k, ...texts.map((t) => widthOf(ctx, t, sans(500), 36 * k) + gap))
+  const diffW = points ? numbers(data.rows.map((r) => r.diff), 16) : 0
+  const rateW = data.rates ? numbers(data.rows.map((r) => table.percent(r.winRate)), 28) : 0
   const recordW = 118 * k
   const placeW = (two ? 58 : 72) * k
   data.rows.forEach((row, n) => {
@@ -654,8 +662,9 @@ function groupRows(ctx: Ctx, data: GroupCardData, font: CardFont, theme: CardThe
       ctx.fillRect(x, y - 1, colW, 3)
     }
     line(ctx, String(row.place), sans(500), 36 * k, { x, y: base, width: placeW, colour: theme.small, min: 24 })
-    line(ctx, row.name, font, Math.sqrt(font.name / 56) * 44 * k, { x: x + placeW, y: base, width: colW - placeW - recordW - diffW - 12, colour: theme.text, min: 24 })
-    line(ctx, row.record, sans(700), 39 * k, { x: x + colW - diffW, y: base, width: recordW, align: 'right', colour: theme.text, min: 24 })
+    line(ctx, row.name, font, Math.sqrt(font.name / 56) * 44 * k, { x: x + placeW, y: base, width: colW - placeW - recordW - rateW - diffW - 12, colour: theme.text, min: 24 })
+    line(ctx, row.record, sans(700), 39 * k, { x: x + colW - diffW - rateW, y: base, width: recordW, align: 'right', colour: theme.text, min: 24 })
+    if (data.rates) line(ctx, table.percent(row.winRate), sans(500), 36 * k, { x: x + colW - diffW, y: base, width: rateW, align: 'right', colour: theme.small, min: 22 })
     if (points) line(ctx, row.diff, sans(500), 36 * k, { x: x + colW, y: base, width: diffW - 8, align: 'right', colour: theme.small, min: 22 })
   })
 }

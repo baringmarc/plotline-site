@@ -149,17 +149,22 @@ async function finalTable(user: User) {
   return within(screen.getByRole('dialog', { name })).getByRole('table')
 }
 
+/** A cell's text without the Win % under W–L (T12.2; StackPage.standings.t122.test.tsx has it). */
+function own(cell: Element): string {
+  const clone = cell.cloneNode(true) as Element
+  clone.querySelectorAll('.st-rate-under').forEach((el) => el.remove())
+  return clone.textContent!.trim()
+}
+
 /** Reads a standings row as { column header → cell text }. */
 function rowFor(table: HTMLElement, player: string): Record<string, string> {
-  const headers = within(table)
-    .getAllByRole('columnheader')
-    .map((h) => h.textContent?.trim() ?? '')
+  const headers = within(table).getAllByRole('columnheader').map(own)
   const row = within(table)
     .getAllByRole('row')
     .find((r) => r.querySelector('td, th:not([scope="col"])') && (r.textContent ?? '').includes(player))
   expect(row, `standings row for ${player}`).toBeDefined()
   const cells = Array.from(row!.querySelectorAll('td, th'))
-  return Object.fromEntries(headers.map((h, i) => [h, cells[i]?.textContent?.trim() ?? '']))
+  return Object.fromEntries(headers.map((h, i) => [h, cells[i] ? own(cells[i]) : '']))
 }
 
 // Node 25's own (file-less) `localStorage` global shadows jsdom's in this test environment and has no methods,

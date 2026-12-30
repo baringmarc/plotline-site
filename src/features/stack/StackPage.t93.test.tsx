@@ -70,7 +70,13 @@ async function courtMenu(user: ReturnType<typeof userEvent.setup>) {
 }
 const saved = () => loadStack()!.session
 const standingsTable = () => screen.getByRole('table', { name: st.title })
-const headers = (table: HTMLElement) => within(table).getAllByRole('columnheader').map((h) => h.textContent?.trim() ?? '')
+/** A cell's text without the Win % under W–L (T12.2; StackPage.standings.t122.test.tsx has it). */
+function own(cell: Element): string {
+  const clone = cell.cloneNode(true) as Element
+  clone.querySelectorAll('.st-rate-under').forEach((el) => el.remove())
+  return clone.textContent!.trim()
+}
+const headers = (table: HTMLElement) => within(table).getAllByRole('columnheader').map(own)
 
 describe('the team-won copy (T9.3)', () => {
   it('board.teamWon puts the team name first: "Ana & Ben won"', () => {
@@ -142,19 +148,19 @@ describe('the board’s standings in a Winner only session (T9.3)', () => {
     const table = standingsTable()
     expect(headers(table)).not.toContain(st.diff)
     expect(within(table).queryByRole('columnheader', { name: st.diff })).toBeNull()
-    // T10.3b: the last games as dots, and one W–L column.
-    expect(headers(table)).toEqual([st.place, st.player, st.last, st.record])
+    // T10.3b: the last games as dots, and one W–L column. T12.2: Win % after it.
+    expect(headers(table)).toEqual([st.place, st.player, st.last, st.record, st.winRate])
     const cells = within(table)
       .getAllByRole('row')
       .slice(1)
-      .map((r) => [...r.querySelectorAll('td, th')].map((c) => c.textContent?.trim() ?? ''))
-    expect(cells.map(([place, name, , record]) => [place, name, record])).toEqual([
-      ['1', 'Ben', '1–0'],
-      ['1', 'Dee', '1–0'],
-      ['3', 'Ana', '0–1'],
-      ['3', 'Cy', '0–1'],
-      ['3', 'Eli', '0–0'],
-      ['3', 'Fay', '0–0'],
+      .map((r) => [...r.querySelectorAll('td, th')].map(own))
+    expect(cells.map(([place, name, , record, rate]) => [place, name, record, rate])).toEqual([
+      ['1', 'Ben', '1–0', '100%'],
+      ['1', 'Dee', '1–0', '100%'],
+      ['3', 'Ana', '0–1', '0%'],
+      ['3', 'Cy', '0–1', '0%'],
+      ['3', 'Eli', '0–0', '—'],
+      ['3', 'Fay', '0–0', '—'],
     ])
     // No cell holds a signed point difference.
     for (const cell of cells.flat()) expect(cell).not.toMatch(/^[+−]\d+$/)
@@ -168,7 +174,7 @@ describe('the board’s standings in a Winner only session (T9.3)', () => {
     const name = paddleStack.recap.standings
     await user.click(within(screen.getByRole('region', { name: paddleStack.ended.title })).getByRole('button', { name }))
     const table = within(screen.getByRole('dialog', { name })).getByRole('table')
-    expect(headers(table)).toEqual([st.place, st.player, st.last, st.record])
+    expect(headers(table)).toEqual([st.place, st.player, st.last, st.record, st.winRate])
     expect(headers(table)).not.toContain(st.diff)
   })
 

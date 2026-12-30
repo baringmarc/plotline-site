@@ -22,6 +22,7 @@
 // - T9.1: `groupCardPages(session, { date, size })` → `GroupCardData[]`, one per image, in order; each
 //   `{ title, date, rows: { place, name, record, diff }[], columns: 1 | 2, rowHeight, page, pages, footer }` (no
 //   `more`); `title` falls back to `share.defaultTitle`; `page` is 1-based, `pages` the number of images;
+// - T12.2: each of those rows has a `winRate` too, as the player card's; `rates` is in cardData.t122.test.ts.
 //
 // T10.7a (TASKS.md Milestone 10, the user's calls, 2026-12-23): "A row of dots shows the last games." and "the top three
 // as a podium of paddles, everyone else in rows under it, … with every player still on the card and the T9.1 rules for
@@ -651,7 +652,7 @@ describe('groupCardPages: every player on the group card (T9.1)', () => {
     }
   })
 
-  it('maps each standings row to place, name, W–L record and signed difference, in standings order', () => {
+  it('maps each standings row to place, name, W–L record, Win % (T12.2) and signed difference, in standings order', () => {
     const s = session([player('p1', 'Andrew'), player('p2', 'Maria'), player('p3', 'Juan'), player('p4', 'Jose')], [
       scored(['p1'], ['p4'], 11, 7),
       scored(['p2'], ['p3'], 11, 0),
@@ -664,10 +665,11 @@ describe('groupCardPages: every player on the group card (T9.1)', () => {
         place: r.place,
         name: r.name,
         record: `${r.wins}${EN_DASH}${r.losses}`,
+        winRate: ['p1', 'p2'].includes(r.playerId) ? 100 : 0,
         diff: r.pointsFor - r.pointsAgainst > 0 ? `+${r.pointsFor - r.pointsAgainst}` : r.pointsFor === r.pointsAgainst ? '0' : `${MINUS}${r.pointsAgainst - r.pointsFor}`,
       })),
     )
-    expect(pages[0].podium[0]).toEqual({ place: 1, name: 'Andrew', record: `2${EN_DASH}0`, diff: '+6' })
+    expect(pages[0].podium[0]).toEqual({ place: 1, name: 'Andrew', record: `2${EN_DASH}0`, winRate: 100, diff: '+6' })
   })
 
   it('keeps shared places for tied players across the page break', () => {
@@ -700,7 +702,7 @@ describe('groupCardPages: every player on the group card (T9.1)', () => {
   it('lists players with no scored games too (they are in the standings)', () => {
     const s = run('W', [player('p3', 'Late Arrival')])
     const late = groupCardPages(s, { date: NOON_UTC, size: 'post' })[0].rows.find((r) => r.name === 'Late Arrival')
-    expect(late).toEqual({ place: expect.any(Number), name: 'Late Arrival', record: `0${EN_DASH}0`, diff: '0' })
+    expect(late).toEqual({ place: expect.any(Number), name: 'Late Arrival', record: `0${EN_DASH}0`, winRate: null, diff: '0' })
   })
 
   describe('long names still cut with "…"', () => {

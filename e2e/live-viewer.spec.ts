@@ -5,8 +5,10 @@ import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
 import { addPlayers, createSession, fillCourts, recordScore, timeOut } from '../src/features/stack/engine.ts'
 import { buildSnapshot } from '../src/features/stack/live/snapshot.ts'
-import { checkPage, setTheme, stubNetwork, watch } from './helpers.ts'
+import type { Session } from '../src/features/stack/types.ts'
+import { checkPage, checkWinPercent, setTheme, stubNetwork, watch } from './helpers.ts'
 import { themes } from './matrix.ts'
+import { worstStandings } from './worstStandings.ts'
 
 const NAMES = ['Ana', 'Ben', 'Carla', 'Dante', 'Ella', 'Felix', 'Gia', 'Hugo', 'Ines', 'Jun', 'Kiko', 'Lea']
 const cards = '.lv-header, .stack-viewer-venue, .lv-me, .lv-court, .lv-panel, .lv-actions, .rc-hero, .rc-find, .rc-panel, .rc-actions, aside.stack-venue'
@@ -22,8 +24,7 @@ function hardStack() {
   return timeOut(s, s.line[s.line.length - 1])
 }
 
-function stack(ended: boolean, hard = false) {
-  const s = hard ? hardStack() : midStack()
+function stack(ended: boolean, hard = false, s = hard ? hardStack() : midStack()) {
   return {
     title: s.title,
     courts: s.courts,
@@ -70,12 +71,12 @@ async function checkHard(page: Page, scope: string) {
   expect(wrong).toEqual([])
 }
 
-async function open(page: Page, theme: (typeof themes)[number], ended: boolean, hard = false) {
+async function open(page: Page, theme: (typeof themes)[number], ended: boolean, hard = false, session?: Session) {
   watch(page)
   await stubNetwork(page)
   await page.route(
     (url) => url.pathname.endsWith('/rest/v1/rpc/get_live_stack'),
-    (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(stack(ended, hard)) }),
+    (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(stack(ended, hard, session)) }),
   )
   await page.routeWebSocket(/\/realtime\//, () => {})
   await setTheme(page, theme)
@@ -134,6 +135,16 @@ for (const theme of themes) {
       await page.getByRole('button', { name: 'Full standings' }).click()
       await checkHard(page, '.sb-sheet')
       await checkPage(page, testInfo, { name: `live-viewer-hard-standings-${theme}`, cards: '.sb-sheet > *' })
+    })
+
+    // T12.2: long names, "10–12", "100%" and "+105" in one table, on a player's phone.
+    test('Win % in the full standings (T12.2)', async ({ page }, testInfo) => {
+      await open(page, theme, false, false, worstStandings(20))
+      await page.getByRole('button', { name: 'Full standings' }).click()
+      await page.evaluate(() => document.fonts.ready)
+      await checkWinPercent(page.getByRole('dialog', { name: 'Standings' }).getByRole('table'), [['10–0', '100%'], ['12–10', '55%'], ['10–12', '45%'], ['0–10', '0%']])
+      await checkHard(page, '.sb-sheet')
+      await checkPage(page, testInfo, { name: `live-viewer-win-percent-${theme}`, cards: '.sb-sheet > *' })
     })
 
     // T10.6a: a player says who they are once, and the page says where they stand, also after a reload.

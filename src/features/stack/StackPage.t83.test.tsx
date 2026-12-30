@@ -300,6 +300,8 @@ describe('a singles board (T8.3: one name a side)', () => {
     expect(court(1)).toHaveTextContent('Jose')
     const table = screen.getByRole('table', { name: standings.title })
     const andrew = within(table).getAllByRole('row').find((r) => r.textContent?.includes('Andrew'))!
+    // Without the Win % under W–L (T12.2; StackPage.standings.t122.test.tsx has it).
+    table.querySelectorAll('.st-rate-under').forEach((el) => el.remove())
     const column = within(table).getAllByRole('columnheader').findIndex((h) => h.textContent?.trim() === standings.record)
     expect(andrew.querySelectorAll('td, th')[column]).toHaveTextContent(/^1–0$/)
   })

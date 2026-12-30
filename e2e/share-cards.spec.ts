@@ -4,8 +4,11 @@
 import { fileURLToPath } from 'node:url'
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page, type Request } from '@playwright/test'
+import { serialize } from '../src/features/stack/engine.ts'
 import { checkPage, setTheme, stubNetwork, watch } from './helpers.ts'
 import { themes } from './matrix.ts'
+import { findOverlaps, type Box } from './overlap.ts'
+import { worstStandings } from './worstStandings.ts'
 
 const NAMES = ['Ana', 'Ben', 'Carla', 'Dante', 'Ella', 'Felix', 'Gia', 'Hugo', 'Ines', 'Jun'].join('\n')
 const PHOTO = fileURLToPath(new URL('../public/demo/court-1.webp', import.meta.url))
@@ -322,3 +325,99 @@ for (const theme of themes) {
     }
   })
 }
+
+/** Remembers every text a canvas draws, with its box in card pixels in the font it really got (T12.2). */
+function recordCanvasText(page: Page) {
+  return page.addInitScript(() => {
+    const cards: { width: number; height: number; done: boolean; texts: { text: string; font: string; x: number; y: number; width: number; height: number }[] }[] = []
+    const of = new WeakMap<HTMLCanvasElement, (typeof cards)[number]>()
+    Object.assign(window, { drawnCards: cards })
+    const { fillText } = CanvasRenderingContext2D.prototype
+    CanvasRenderingContext2D.prototype.fillText = function (text, x, y, ...rest) {
+      let card = of.get(this.canvas)
+      if (!card) {
+        card = { width: this.canvas.width, height: this.canvas.height, done: false, texts: [] }
+        of.set(this.canvas, card)
+        cards.push(card)
+      }
+      const m = this.getTransform()
+      const box = this.measureText(text)
+      card.texts.push({
+        text,
+        font: this.font,
+        x: m.e + (x - box.actualBoundingBoxLeft) * m.a,
+        y: m.f + (y - box.actualBoundingBoxAscent) * m.d,
+        width: (box.actualBoundingBoxLeft + box.actualBoundingBoxRight) * m.a,
+        height: (box.actualBoundingBoxAscent + box.actualBoundingBoxDescent) * m.d,
+      })
+      return fillText.call(this, text, x, y, ...rest)
+    }
+    const { toBlob } = HTMLCanvasElement.prototype
+    HTMLCanvasElement.prototype.toBlob = function (...args) {
+      const card = of.get(this)
+      if (card) card.done = true
+      return toBlob.apply(this, args)
+    }
+  })
+}
+type DrawnCard = { width: number; height: number; done: boolean; texts: { text: string; font: string; x: number; y: number; width: number; height: number }[] }
+/** The last finished card, once it's in this font and size. */
+async function lastCard(page: Page, family: string, height: number): Promise<DrawnCard> {
+  const read = () => page.evaluate(() => (window as unknown as { drawnCards: DrawnCard[] }).drawnCards.at(-1))
+  await expect
+    .poll(async () => {
+      const card = await read()
+      return card?.done && card.height === height && card.texts.some((t) => t.font.includes(family))
+    }, { message: `${family} at ${height}`, timeout: 20_000 })
+    .toBe(true)
+  return (await read())!
+}
+
+// T12.2: the standings card with long names, "10–12", "100%" and "+105", drawn with the real fonts: Win % in the rows up
+// to the most players one column holds, only on the paddles past it, and in +/−'s place in a Winner only session.
+const FAMILIES = { Stadium: 'Anton', Wide: 'Unbounded', Speed: 'Kanit', Marker: 'Permanent Marker' } as const
+test('Win % on the standings card, in every font', async ({ page }, testInfo) => {
+  test.slow() // twenty redraws
+  const errors = watch(page)
+  await stubNetwork(page)
+  await recordCanvasText(page)
+  await setTheme(page, 'light')
+  await page.goto('/paddle-stack')
+  const dialog = page.getByRole('dialog', { name: 'Share a card' })
+  for (const [size, height, players, scoring] of [
+    ['Story', 1920, 19, undefined],
+    ['Story', 1920, 20, undefined],
+    ['Post', 1350, 16, undefined],
+    ['Post', 1350, 17, undefined],
+    ['Post', 1350, 17, 'winner'],
+  ] as const) {
+    const session = serialize(worstStandings(players, scoring))
+    await page.evaluate((saved) => localStorage.setItem('plotline.paddle-stack', saved), JSON.stringify({ ended: true, session, target: null }))
+    await page.goto('/paddle-stack')
+    await page.getByRole('button', { name: 'Share standings' }).click()
+    await dialog.getByRole('radio', { name: size }).check()
+    for (const [name, family] of Object.entries(FAMILIES)) {
+      await openTab(page, 'Font')
+      await dialog.getByRole('radio', { name }).check()
+      const what = `${players} players${scoring ? ', Winner only' : ''}, ${size}, ${name}`
+      const card = await lastCard(page, family, height)
+      const texts = card.texts.filter((t) => t.text !== 'km')
+      const words = texts.map((t) => t.text)
+      const boxes: Box[] = texts.map((t) => ({ ...t, label: t.text }))
+      expect(findOverlaps(boxes).map(([a, b]) => `"${a.label}" × "${b.label}"`), `${what}: text over text`).toEqual([])
+      expect(texts.filter((t) => t.x < 0 || t.y < 0 || t.x + t.width > card.width || t.y + t.height > card.height).map((t) => t.text), `${what}: off the card`).toEqual([])
+      const rows = players - 3
+      const oneColumn = players === (size === 'Story' ? 19 : 16)
+      // "—" for the odd one out, who hasn't played.
+      const percents = words.filter((w) => /^(\d+%|—)$/.test(w)).length
+      expect(percents, `${what}: Win %`).toBe((oneColumn || scoring ? rows : 0) + (size === 'Post' ? 3 : 0))
+      expect(words.filter((w) => /^(1st|2nd|3rd), \d+%$/.test(w)), `${what}: the paddles`).toHaveLength(size === 'Story' ? 3 : 0)
+      expect(words.includes('+105'), `${what}: +/−`).toBe(!scoring)
+      expect(words, what).toEqual(expect.arrayContaining(['10–0', '10–12']))
+      if (oneColumn || scoring) expect(words, what).toContain('100%')
+      await previewReady(page)
+      await dialog.getByRole('img', { name: 'Preview of the card' }).screenshot({ path: testInfo.outputPath(`win-percent-${size}-${players}${scoring ? '-winner' : ''}-${name}.png`) })
+    }
+  }
+  expect(errors()).toEqual([])
+})

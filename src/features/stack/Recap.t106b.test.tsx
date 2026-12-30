@@ -108,6 +108,15 @@ const gameEntries = () => {
   const el = within(dialog(copy().games))
   return [...el.queryAllByRole('listitem'), ...el.queryAllByRole('row')].filter((x) => /beat/i.test(x.textContent!))
 }
+/** The column headers, without the Win % under W–L (T12.2; StackPage.standings.t122.test.tsx has it). */
+const headers = (el: HTMLElement) =>
+  within(el)
+    .getAllByRole('columnheader')
+    .map((h) => {
+      const clone = h.cloneNode(true) as Element
+      clone.querySelectorAll('.st-rate-under').forEach((x) => x.remove())
+      return clone.textContent!.trim()
+    })
 
 // ---------- the top ----------
 
@@ -437,7 +446,7 @@ describe('Full standings (T10.6b)', () => {
     expect(within(region()).queryByRole('table')).toBeNull()
     await user.click(button(copy().standings))
     const table = within(dialog(copy().standings)).getByRole('table')
-    expect(within(table).getAllByRole('columnheader').map((h) => h.textContent!.trim())).toEqual([st.place, st.player, st.last, st.record, st.diff])
+    expect(headers(table)).toEqual([st.place, st.player, st.last, st.record, st.winRate, st.diff])
     const names = within(table).getAllByRole('button').map((b) => b.textContent!.trim())
     expect(names).toEqual(SIX)
     await user.keyboard('{Escape}')
@@ -449,8 +458,7 @@ describe('Full standings (T10.6b)', () => {
     const user = userEvent.setup()
     show(singlesWinnerOnly())
     await user.click(button(copy().standings))
-    const headers = within(dialog(copy().standings)).getAllByRole('columnheader').map((h) => h.textContent!.trim())
-    expect(headers).toEqual([st.place, st.player, st.last, st.record])
+    expect(headers(dialog(copy().standings))).toEqual([st.place, st.player, st.last, st.record, st.winRate])
   })
 
   it('a name opens that player’s card', async () => {

@@ -443,8 +443,18 @@
 .sb-table td:nth-child(4) { font-weight: 700; font-size: 16px; }
 :is(.paddle-stack, .stack-sheet) .sb-table td button { width: 100%; min-height: 46px; padding: 4px 0; border: 0; background: transparent; color: var(--text); text-align: left; font: 800 16px/1.15 var(--stack-display); overflow-wrap: anywhere; cursor: pointer; }
 .sb-table td button:hover { text-decoration: underline; text-underline-offset: 3px; }
-.sb-table .top td:first-child { color: var(--highlight); font-size: 18px; }
+.sb-table .top td:first-child { width: 1.4em; color: var(--highlight); font-size: 18px; }
 :is(.paddle-stack, .stack-sheet) .sb-table .top td button { font-size: 19px; min-height: 56px; }
+/* Win % (T12.2): under W–L where the table is narrow, a column of its own where it has the room. The table's width decides, not the screen's. */
+.sb-table { container: st-table / inline-size; }
+.sb-table .st-rate-col { display: none; }
+.sb-table :is(th, td):has(+ .st-rate-col:last-child) { padding-right: 0; }
+.sb-table .st-rate-under { display: block; font-size: 13px; font-weight: 500; line-height: 1.2; color: var(--text-soft); }
+@container st-table (min-width: 520px) {
+  .sb-table .st-rate-col { display: table-cell; }
+  .sb-table :is(th, td):has(+ .st-rate-col:last-child) { padding-right: 6px; }
+  .sb-table .st-rate-under { display: none; }
+}
 .sb-dots { display: flex; gap: 4px; }
 .sb-dots i { width: 9px; height: 9px; box-sizing: border-box; border: 1.5px solid var(--ok); border-radius: 50%; }
 .sb-dots .won { background: var(--ok); }

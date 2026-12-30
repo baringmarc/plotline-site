@@ -108,11 +108,18 @@ function spoken(cell: Element): string {
   clone.querySelectorAll('[aria-hidden="true"]').forEach((el) => el.remove())
   return clone.textContent!.trim()
 }
+/** A cell without the Win % under W–L (T12.2; PlayerView.standings.t122.test.tsx has it). */
+function own(cell: Element): Element {
+  const clone = cell.cloneNode(true) as Element
+  clone.querySelectorAll('.st-rate-under').forEach((el) => el.remove())
+  return clone
+}
+const headers = (el: HTMLElement) => within(el).getAllByRole('columnheader').map((h) => own(h).textContent!.trim())
 const rows = (el: HTMLElement) =>
   within(within(el).getByRole('table'))
     .getAllByRole('row')
     .slice(1)
-    .map((r) => within(r).getAllByRole('cell').map(spoken))
+    .map((r) => within(r).getAllByRole('cell').map((c) => spoken(own(c))))
 
 // ---------- the site's menu and footer ----------
 
@@ -306,18 +313,18 @@ describe('Full standings (T10.6a)', () => {
     expect(within(openStandings()).getByRole('table')).toBeInTheDocument()
   })
 
-  it('show place, player, last games, W–L and +/−, with nothing to tap in the table', () => {
+  it('show place, player, last games, W–L, Win % (T12.2) and +/−, with nothing to tap in the table', () => {
     // Singles: Ana beats Ben 11–5, Cy beats Ana 11–8, Ben beats Cy 11–4.
     let s = start(3, { play: 'singles' })
     s = score(score(score(s, 11, 5), 11, 8), 11, 4)
     open(ready(s))
     const sheet = openStandings()
     const table = within(sheet).getByRole('table')
-    expect(within(table).getAllByRole('columnheader').map((h) => h.textContent!.trim())).toEqual([st.place, st.player, st.last, st.record, st.diff])
+    expect(headers(table)).toEqual([st.place, st.player, st.last, st.record, st.winRate, st.diff])
     expect(rows(sheet)).toEqual([
-      ['1', 'Ana', st.recent(['W', 'L']), '1–1', '+3'],
-      ['2', 'Ben', st.recent(['L', 'W']), '1–1', '+1'],
-      ['3', 'Cy', st.recent(['W', 'L']), '1–1', '−4'],
+      ['1', 'Ana', st.recent(['W', 'L']), '1–1', '50%', '+3'],
+      ['2', 'Ben', st.recent(['L', 'W']), '1–1', '50%', '+1'],
+      ['3', 'Cy', st.recent(['W', 'L']), '1–1', '50%', '−4'],
     ])
     expect(within(table).queryByRole('button')).toBeNull()
     expect(sheet).not.toHaveTextContent(st.tip)
@@ -336,12 +343,12 @@ describe('Full standings (T10.6a)', () => {
     const { rerender } = open(ready(s))
     fullStandings().focus()
     // No game yet, so behind the two winners and ahead of the two who lost.
-    expect(rows(openStandings()).find((r) => r[1] === 'Eli')).toEqual(['3', 'Eli', '', '0–0', '0'])
+    expect(rows(openStandings()).find((r) => r[1] === 'Eli')).toEqual(['3', 'Eli', '', '0–0', '—', '0'])
     s = score(s, 11, 2)
     useLiveViewer.mockReturnValue(ready(s, { version: 6 }))
     rerender(tree())
     const sheet = screen.getByRole('dialog', { name: st.title })
-    expect(rows(sheet)[0]).toEqual(['1', 'Eli', st.recent(['W']), '1–0', '+9'])
+    expect(rows(sheet)[0]).toEqual(['1', 'Eli', st.recent(['W']), '1–0', '100%', '+9'])
     fireEvent.keyDown(sheet, { key: 'Escape' })
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(fullStandings()).toHaveFocus()
@@ -355,7 +362,7 @@ describe('Full standings (T10.6a)', () => {
     fireEvent.click(within(screen.getByRole('region', { name: paddleStack.ended.title })).getByRole('button', { name }))
     const sheet = screen.getByRole('dialog', { name })
     const table = within(sheet).getByRole('table')
-    expect(within(table).getAllByRole('columnheader').map((h) => h.textContent!.trim())).toEqual([st.place, st.player, st.last, st.record, st.diff])
+    expect(headers(table)).toEqual([st.place, st.player, st.last, st.record, st.winRate, st.diff])
     expect(rows(sheet).map((r) => r[1])).toEqual(standings(s).map((r) => r.name))
     for (const r of standings(s)) expect(within(table).getByRole('button', { name: share.cardButtonFor(r.name) })).toBeInTheDocument()
   })
