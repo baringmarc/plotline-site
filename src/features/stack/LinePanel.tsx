@@ -4,20 +4,37 @@ import type { Act } from './act'
 import { addMatch, addPairs, addPlayers, backInLine, locksOffered, matchesOffered, nextGame } from './engine'
 import { FixedMatchDialog } from './FixedMatchDialog'
 import { Icon } from './Icon'
+import { findPlayer, isSameMatch } from './live/changes'
+import { useCarried } from './live/useCarried'
 import { Paddle } from './Paddle'
 import { parseNames } from './parseNames'
 import { MatchMenu, PlayerMenu } from './PlayerMenu'
 import { lineEntries, sideLabel, sidesOf, teamLabel, type LineEntry } from './sides'
-import type { FixedMatch, Player, Session } from './types'
+import type { FixedMatch, Player, Session, Team } from './types'
 
 const { board } = paddleStack
 
 type Open = { side: Player[]; inMatch?: boolean } | { match: FixedMatch }
 
+/** An open menu on a newer board: whose it is, or closed when they are no longer where it found them (T12.5). */
+function carryMenu(open: Open | null, from: Session, to: Session): Open | null {
+  if (!open) return null
+  if ('match' in open) {
+    const match = to.matches?.find((m) => isSameMatch(from, open.match, to, m))
+    return match ? { match } : null
+  }
+  const side = open.side.flatMap((was) => {
+    const p = findPlayer(from, was.id, to)
+    const partner = was.partner && findPlayer(from, was.partner, to)?.id
+    return p && p.status === was.status && p.partner === partner ? [p] : []
+  })
+  return side.length === open.side.length ? { ...open, side } : null
+}
+
 /** Up next, who is on a break, and adding players: everything about the line (T10.3b). */
 export function LinePanel({ session, act }: { session: Session; act: Act }) {
   const [settingMatch, setSettingMatch] = useState(false)
-  const [open, setOpen] = useState<Open | null>(null)
+  const [open, setOpen] = useCarried<Open | null>(session, null, carryMenu)
   const [adding, setAdding] = useState('')
   const [first, setFirst] = useState('')
   const [second, setSecond] = useState('')
@@ -151,7 +168,7 @@ export function LinePanel({ session, act }: { session: Session; act: Act }) {
             session={session}
             onCreate={(teamA, teamB) => {
               setSettingMatch(false)
-              act((s) => addMatch(s, teamA, teamB))
+              act((s, _, idOf) => addMatch(s, teamA.map(idOf) as Team, teamB.map(idOf) as Team))
             }}
             onClose={() => setSettingMatch(false)}
           />
@@ -216,7 +233,7 @@ export function LinePanel({ session, act }: { session: Session; act: Act }) {
                   type="button"
                   className="sb-outline-btn sb-row-back"
                   aria-label={`${board.backInLine} ${sideLabel(side)}`}
-                  onClick={() => act((s) => backInLine(s, side[0].id))}
+                  onClick={() => act((s, _, idOf) => backInLine(s, idOf(side[0].id)))}
                 >
                   {board.backInLine}
                 </button>
@@ -228,7 +245,7 @@ export function LinePanel({ session, act }: { session: Session; act: Act }) {
       )}
       {open && 'side' in open && (
         <PlayerMenu
-          key={open.side[0].id}
+          key={open.side[0].name}
           side={open.side}
           status={statusOf(open.side)}
           partners={locks && !open.inMatch && open.side.length === 1 && open.side[0].status === 'waiting' ? candidates(open.side[0]) : []}

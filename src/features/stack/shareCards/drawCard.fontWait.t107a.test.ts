@@ -26,8 +26,8 @@ const player: PlayerCardData = {
 const group: GroupCardData = {
   title: 'Saturday open play',
   date: 'Wed, 23 Dec 2026',
-  podium: [{ place: 1, name: 'Andrew Santos', record: '1–0', diff: '+6' }],
-  rows: [{ place: 2, name: 'Ng', record: '0–1', diff: '−6' }],
+  podium: [{ place: 1, name: 'Andrew Santos', record: '1–0', winRate: 100, diff: '+6' }],
+  rows: [{ place: 2, name: 'Ng', record: '0–1', winRate: 0, diff: '−6' }],
   columns: 1,
   rowHeight: 60,
   page: 1,

@@ -8,7 +8,8 @@
 // the picked font; the stats' labels `share.winRateLabel`, `share.streakLabel`, `share.points`; on Tiles the W–L's label
 // `share.results`; the last games as circles (`arc` or `ellipse`) in one row, labelled `share.results` on Big score and
 // `share.lastGames` on Tiles, `share.lastResults(8)` when there were more games than dots, `share.noResults` with none;
-// the title, the date and the link. Tiles and Strip stay inside `cardBox(layout, size)`, on solid panels.
+// the title, the date and the link. Tiles and Strip stay inside `cardBox(layout, size)`, on panels that are solid unless
+// the layout's `opacity` says otherwise (T12.1; drawCard.opacity.t121.test.ts): every layout here has the default, 100.
 //
 // The fake canvas follows the transform and measures text with the real fonts' metrics (widths by kind of character,
 // heights by whether there are accents or tails), read from Google's files on 2026-12-23. Colours must be hex or rgb(),

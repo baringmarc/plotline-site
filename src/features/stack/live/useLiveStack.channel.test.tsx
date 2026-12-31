@@ -4,7 +4,7 @@
 // `subscribeLiveStack(code, handlers)` from ./api, which returns the function that leaves the channel.
 // While this device holds a live key (after Go live, a hand-off, or a reload with a saved key) and the stack hasn't
 // stopped, exactly one channel is open, for the key's code. It is left on Start over (forget), when publishing stops
-// for good (status `stopped`), and on unmount. What arrives on it is ignored.
+// for good (status `stopped`), and on unmount. What arrives on it was ignored until T12.5; now it is followed.
 // The API is mocked (never the network, never a real socket); the publisher and the key storage are the real ones.
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest'
@@ -13,6 +13,7 @@ import { createSession, fillCourts } from '../engine'
 import type { Session } from '../types'
 import { LiveError, type LiveErrorCode, type LiveHandlers } from './api'
 import { loadLiveKey, saveLiveKey, type LiveKey } from './liveKey'
+import { buildSnapshot } from './snapshot'
 import { useLiveStack } from './useLiveStack'
 
 const goLive = vi.fn()
@@ -350,37 +351,42 @@ describe('useLiveStack channel: left on unmount (T6.9)', () => {
   })
 })
 
-describe('useLiveStack channel: the organizer ignores what arrives on it (T6.9)', () => {
-  it('a snapshot broadcast or a channel status changes nothing: no status, same key, nothing read or published, no re-join', async () => {
+// T12.5: until then the organizer ignored what arrives on its channel; now every device with the key is a host and
+// follows it. What a host does with a board is in useLiveStack.hosts.t125.test.tsx.
+describe('useLiveStack channel: the organizer follows what arrives on it (T6.9, T12.5)', () => {
+  const change = { version: 99, snapshot: buildSnapshot(session('Changed elsewhere')) }
+
+  it('a newer board moves the key’s version, in the hook and in storage; nothing is published, and there is no re-join', async () => {
     saveLiveKey({ code: 'OLD', secret: 'OLDSECRET', version: 4 })
+    getLiveStack.mockImplementation(async () => ({ ...change, title: '', courts: 2, ended: false, expiresAt: '2026-11-20T10:00:00Z', venue: null }))
     const { result } = mount()
     const { handlers } = joins[0]
-    act(() => {
-      handlers.onSnapshot({ version: 99, snapshot: null, ended: true })
+    await act(async () => {
       handlers.onStatus('SUBSCRIBED')
+      handlers.onSnapshot({ ...change, ended: false })
       handlers.onStatus('CHANNEL_ERROR')
       handlers.onStatus('CLOSED')
       handlers.onStatus('TIMED_OUT')
+      await new Promise((r) => setTimeout(r, 20))
     })
-    await new Promise((r) => setTimeout(r, 20))
-    expect(result.current.status).toBeNull()
+    expect(result.current.status?.state).not.toBe('stopped')
     expect(result.current.error).toBeNull()
-    expect(result.current.key).toEqual({ code: 'OLD', secret: 'OLDSECRET', version: 4 })
-    expect(loadLiveKey()).toEqual({ code: 'OLD', secret: 'OLDSECRET', version: 4 })
-    expect(getLiveStack).not.toHaveBeenCalled()
+    expect(result.current.key).toEqual({ code: 'OLD', secret: 'OLDSECRET', version: 99 })
+    expect(loadLiveKey()).toEqual({ code: 'OLD', secret: 'OLDSECRET', version: 99 })
     expect(publishLiveStack).not.toHaveBeenCalled()
     expect(subscribeLiveStack).toHaveBeenCalledTimes(1)
     expect(openChannels()).toEqual(['OLD'])
   })
 
-  it('an ended broadcast does not stop publishing: the next change still publishes from the key’s version + 1', async () => {
+  it('an ended board stops publishing and leaves the channel: another host ended the session', async () => {
     saveLiveKey({ code: 'OLD', secret: 'OLDSECRET', version: 4 })
     const { result } = mount()
-    act(() => joins[0].handlers.onSnapshot({ version: 50, snapshot: null, ended: true }))
+    act(() => joins[0].handlers.onSnapshot({ ...change, ended: true }))
+    await waitFor(() => expect(result.current.status).toEqual({ state: 'stopped', reason: 'ended' }))
+    await waitFor(() => expect(openChannels()).toEqual([]))
     act(() => result.current.submit(session()))
-    await waitFor(() => expect(publishLiveStack).toHaveBeenCalledTimes(1))
-    expect(publishLiveStack.mock.calls[0][0]).toMatchObject({ code: 'OLD', version: 5 })
-    await waitFor(() => expect(result.current.status).toEqual({ state: 'live' }))
-    expect(openChannels()).toEqual(['OLD'])
+    await new Promise((r) => setTimeout(r, 20))
+    expect(publishLiveStack).not.toHaveBeenCalled()
+    expect(result.current.key).toMatchObject({ code: 'OLD' })
   })
 })

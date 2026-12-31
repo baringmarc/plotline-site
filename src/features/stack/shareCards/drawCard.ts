@@ -20,7 +20,7 @@ import {
 } from './cardData'
 import { cardBox, defaultLayout, fitLayout, partShown, STRIP, TILES, type CardLayout, type CardPartId, type Rect } from './layout'
 
-const { share } = paddleStack
+const { share, standings: table } = paddleStack
 
 const SANS = "'DM Sans', -apple-system, 'Segoe UI', Roboto, sans-serif"
 /** Card pixels to a design unit: the cards are designed 360 wide. */
@@ -228,6 +228,16 @@ function box(ctx: Ctx, x: number, y: number, w: number, h: number, top: number, 
   ctx.closePath()
 }
 
+/** The player card's panel, or a tile on it, `opacity` percent solid (T12.1): only this fades, never what's on it. */
+function panel(ctx: Ctx, colour: string, opacity: number, w: number, h: number, corner: number, x = 0, y = 0) {
+  if (opacity <= 0) return
+  ctx.globalAlpha = opacity / 100
+  ctx.fillStyle = colour
+  box(ctx, x, y, w, h, corner)
+  ctx.fill()
+  ctx.globalAlpha = 1
+}
+
 /** The Plotline logo (public/logo.svg) drawn as shapes: the blush tile, the brown line through four dots, "km" on the green one. */
 function logo(ctx: Ctx, x: number, y: number, size: number) {
   const brown = '#3b2f2a'
@@ -308,7 +318,7 @@ type Shown = (part: CardPartId) => boolean
 
 /** The number tiles after the W–L, with their labels. */
 const statsOf = (data: PlayerCardData, shown: Shown): { value: string; label: string }[] => [
-  ...(shown('winRate') ? [{ value: data.winRate === null ? '—' : `${data.winRate}%`, label: share.winRateLabel }] : []),
+  ...(shown('winRate') ? [{ value: table.percent(data.winRate), label: share.winRateLabel }] : []),
   ...(shown('streak') ? [{ value: String(data.streak), label: share.streakLabel }] : []),
   ...(shown('diff') ? [{ value: data.diff, label: share.points }] : []),
 ]
@@ -319,7 +329,7 @@ export async function drawPlayerCard(data: PlayerCardData, opts: DrawOptions): P
   const { canvas, ctx, theme, W, H } = await start(opts, font, `${data.name}${data.title}0123456789–+−%`, layout.look === 'sticker')
   const shown: Shown = (part) => partShown(layout, part, { hasTitle: data.title !== '' })
   const rect = cardBox(layout, opts.size)
-  if (layout.look === 'sticker') sticker(ctx, data, font, shown, theme)
+  if (layout.look === 'sticker') sticker(ctx, data, font, shown, theme, layout.opacity)
   else if (!rect) bigScore(ctx, data, opts.size, font, shown, theme, W, H)
   else {
     ctx.save()
@@ -327,8 +337,8 @@ export async function drawPlayerCard(data: PlayerCardData, opts: DrawOptions): P
     const k = layout.spots[opts.size][layout.look as 'tiles' | 'strip'].scale
     ctx.scale(k, k)
     const at = { x: 0, y: 0, w: rect.w / k, h: rect.h / k }
-    if (layout.look === 'tiles') tiles(ctx, data, opts.size, font, shown, theme, at)
-    else strip(ctx, data, font, shown, theme, at, k < 1)
+    if (layout.look === 'tiles') tiles(ctx, data, opts.size, font, shown, theme, at, layout.opacity)
+    else strip(ctx, data, font, shown, theme, at, k < 1, layout.opacity)
     ctx.restore()
   }
   return toPng(canvas)
@@ -386,13 +396,11 @@ function bigScore(ctx: Ctx, data: PlayerCardData, size: CardSize, font: CardFont
   }
 }
 
-/** Tiles: everything on one solid panel, the numbers in two columns. */
-function tiles(ctx: Ctx, data: PlayerCardData, size: CardSize, font: CardFont, shown: Shown, theme: CardTheme, at: Rect) {
+/** Tiles: everything on one panel, the numbers in two columns. */
+function tiles(ctx: Ctx, data: PlayerCardData, size: CardSize, font: CardFont, shown: Shown, theme: CardTheme, at: Rect, opacity: number) {
   const { pad, gap, tileGap } = TILES
   const w = at.w - 2 * pad
-  ctx.fillStyle = theme.bg
-  box(ctx, 0, 0, at.w, at.h, 54)
-  ctx.fill()
+  panel(ctx, theme.bg, opacity, at.w, at.h, 54)
 
   topRow(ctx, shown('title') ? data.title : '', 700, pad, pad, TILES.logo, 40, w, theme.text)
   let y = pad + TILES.logo + gap
@@ -409,9 +417,7 @@ function tiles(ctx: Ctx, data: PlayerCardData, size: CardSize, font: CardFont, s
     const tw = wide ? w : (w - tileGap) / 2
     const tx = pad + (i % 2) * (tw + tileGap)
     const ty = y + Math.floor(i / 2) * (tileH + tileGap)
-    ctx.fillStyle = theme.court
-    box(ctx, tx, ty, tw, tileH, 36)
-    ctx.fill()
+    panel(ctx, theme.court, opacity, tw, tileH, 36, tx, ty)
     line(ctx, s.label, sans(700), 34, { x: tx + inset, y: ty + 52, width: tw - 2 * inset, colour: theme.small, min: 28 })
     const big = Math.min((font.stat / 32) * 148, (tileH - 100) / font.cap)
     line(ctx, s.value, font, big, { x: tx + inset, y: ty + tileH - 24, width: tw - 2 * inset, colour: theme.accent, min: 48 })
@@ -425,13 +431,11 @@ function tiles(ctx: Ctx, data: PlayerCardData, size: CardSize, font: CardFont, s
   foot(ctx, shown('date') ? data.date : '', data.footer, pad, w, y + TILES.foot * 0.75, 0.95, theme.small)
 }
 
-/** Strip: a solid band across the card, for a photo. */
-function strip(ctx: Ctx, data: PlayerCardData, font: CardFont, shown: Shown, theme: CardTheme, at: Rect, rounded: boolean) {
+/** Strip: a band across the card, for a photo. */
+function strip(ctx: Ctx, data: PlayerCardData, font: CardFont, shown: Shown, theme: CardTheme, at: Rect, rounded: boolean, opacity: number) {
   const { padX, top, main } = STRIP
   const w = at.w - 2 * padX
-  ctx.fillStyle = theme.bg
-  box(ctx, 0, 0, at.w, at.h, rounded ? 48 : 0)
-  ctx.fill()
+  panel(ctx, theme.bg, opacity, at.w, at.h, rounded ? 48 : 0)
 
   const heroSize = Math.min(font.hero * 0.372 * U, main / font.cap)
   const hero = fitSize(ctx, data.record, font, heroSize, w * 0.5, 40)
@@ -461,7 +465,7 @@ function strip(ctx: Ctx, data: PlayerCardData, font: CardFont, shown: Shown, the
 // ---------- the sticker ----------
 
 /** The card alone, tilted, on a clear background, to lay over a photo in another app (T10.7b). */
-function sticker(ctx: Ctx, data: PlayerCardData, font: CardFont, shown: Shown, theme: CardTheme) {
+function sticker(ctx: Ctx, data: PlayerCardData, font: CardFont, shown: Shown, theme: CardTheme, opacity: number) {
   const w = 900
   const pad = 72
   const inner = w - 2 * pad
@@ -472,9 +476,7 @@ function sticker(ctx: Ctx, data: PlayerCardData, font: CardFont, shown: Shown, t
   ctx.translate(STICKER_SIZE.width / 2, STICKER_SIZE.height / 2)
   ctx.rotate((-4 * Math.PI) / 180)
   ctx.translate(-w / 2, -h / 2)
-  ctx.fillStyle = theme.bg
-  box(ctx, 0, 0, w, h, 90)
-  ctx.fill()
+  panel(ctx, theme.bg, opacity, w, h, 90)
 
   let y = 66
   if (named) {
@@ -597,15 +599,21 @@ function podium(ctx: Ctx, rows: GroupCardRow[], font: CardFont, theme: CardTheme
     const y = at.podiumBottom - PADDLE.height * unit
     const tone = theme.paddles[i]
     paddle(ctx, cx, y, unit, tone, theme.grip)
-    const inside = pw - 30 * unit
-    const score = Math.min(35 * U * k * (font.stat / 32), (PADDLE.face * unit * 0.44) / font.cap)
-    const drawn = fitSize(ctx, row.record, font, score, inside, 24)
+    const inside = pw - 20 * unit
+    // The place with Win % (T12.2): "1st, 83%" on a story; a post's paddles are too narrow for that, so two lines.
+    const under =
+      row.winRate === null ? [share.place(row.place)] : size === 'story' ? [share.placeAndRate(row.place, row.winRate)] : [share.place(row.place), table.percent(row.winRate)]
+    const score = Math.min(35 * U * k * (font.stat / 32), (PADDLE.face * unit * (under.length > 1 ? 0.36 : 0.44)) / font.cap)
+    const drawn = fitSize(ctx, row.record, font, score, inside, 20)
     const label = Math.max(12.5 * U * k * (PADDLE_SIZES[i] / PADDLE_SIZES[0]), 28)
     const gap = 9 * unit
-    const block = drawn * font.cap + gap + label * 0.75
+    const step = label * 0.75 + 7 * unit
+    const block = drawn * font.cap + gap + label * 0.75 + (under.length - 1) * step
     const base = y + (PADDLE.face * unit - block) / 2 + drawn * font.cap
     line(ctx, row.record, font, drawn, { x: cx, y: base, width: inside, align: 'center', colour: tone.text })
-    line(ctx, share.place(row.place), sans(700), label, { x: cx, y: base + gap + label * 0.75, width: inside, align: 'center', colour: tone.text })
+    under.forEach((text, n) =>
+      line(ctx, text, sans(700), label, { x: cx, y: base + gap + label * 0.75 + n * step, width: inside, align: 'center', colour: tone.text, min: 24 }),
+    )
     const nameSize = (font.name / 56) * 54 * Math.max(k, 0.85)
     const width = colW - 24 - (onPhoto ? 32 : 0)
     // On a photo the name gets a label, as the photo may be as bright as the letters; on a court, the court's own
@@ -637,9 +645,11 @@ function groupRows(ctx: Ctx, data: GroupCardData, font: CardFont, theme: CardThe
   const between = 48
   const colW = two ? (w - 2 * inset - between) / 2 : w - 2 * inset
   const points = data.points !== false
-  // Columns from the right: +/−, W–L, then the name takes what's left after the place.
+  // Columns from the right: +/−, Win % (T12.2), W–L, then the name takes what's left after the place.
   // As wide as the longest one needs: a number is never cut.
-  const diffW = points ? Math.max((two ? 88 : 114) * k, ...data.rows.map((r) => widthOf(ctx, r.diff, sans(500), 36 * k) + 16)) : 0
+  const numbers = (texts: string[], gap: number) => Math.max((two ? 88 : 114) * k, ...texts.map((t) => widthOf(ctx, t, sans(500), 36 * k) + gap))
+  const diffW = points ? numbers(data.rows.map((r) => r.diff), 16) : 0
+  const rateW = data.rates ? numbers(data.rows.map((r) => table.percent(r.winRate)), 28) : 0
   const recordW = 118 * k
   const placeW = (two ? 58 : 72) * k
   data.rows.forEach((row, n) => {
@@ -652,8 +662,9 @@ function groupRows(ctx: Ctx, data: GroupCardData, font: CardFont, theme: CardThe
       ctx.fillRect(x, y - 1, colW, 3)
     }
     line(ctx, String(row.place), sans(500), 36 * k, { x, y: base, width: placeW, colour: theme.small, min: 24 })
-    line(ctx, row.name, font, Math.sqrt(font.name / 56) * 44 * k, { x: x + placeW, y: base, width: colW - placeW - recordW - diffW - 12, colour: theme.text, min: 24 })
-    line(ctx, row.record, sans(700), 39 * k, { x: x + colW - diffW, y: base, width: recordW, align: 'right', colour: theme.text, min: 24 })
+    line(ctx, row.name, font, Math.sqrt(font.name / 56) * 44 * k, { x: x + placeW, y: base, width: colW - placeW - recordW - rateW - diffW - 12, colour: theme.text, min: 24 })
+    line(ctx, row.record, sans(700), 39 * k, { x: x + colW - diffW - rateW, y: base, width: recordW, align: 'right', colour: theme.text, min: 24 })
+    if (data.rates) line(ctx, table.percent(row.winRate), sans(500), 36 * k, { x: x + colW - diffW, y: base, width: rateW, align: 'right', colour: theme.small, min: 22 })
     if (points) line(ctx, row.diff, sans(500), 36 * k, { x: x + colW, y: base, width: diffW - 8, align: 'right', colour: theme.small, min: 22 })
   })
 }

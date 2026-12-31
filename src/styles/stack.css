@@ -22,7 +22,7 @@
 .faq details[open] .chev { transform: rotate(180deg); }
 @media (prefers-reduced-motion: reduce) { .chev { transition: none; } }
 
-/* PaddleLine (/paddle-stack): the organizer's queue on one device. Wider than the text pages for the courts. */
+/* PaddleLine (/paddle-stack): the organizer's queue. Wider than the text pages for the courts. */
 .paddle-stack { max-width: 1040px; display: flex; flex-direction: column; gap: 24px; }
 /* PaddleLine's own display face (T8.2, the user's pick): loaded by features/stack/fonts.ts on this page only.
    Keep this list the same as STACK_DISPLAY there. Body text stays DM Sans; the rest of the site keeps Fraunces. */
@@ -350,6 +350,8 @@
 @media (min-width: 640px) {
   .sb-backdrop { align-items: center; padding: 16px; }
   .sb-sheet { max-width: 440px; max-height: calc(100dvh - 32px); border-radius: 26px; padding: 20px; box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3); }
+  /* Full standings (T12.7): room for the table's Win % column. */
+  .sb-sheet.st-full { max-width: 720px; }
 }
 .sb-sheet-head { display: flex; align-items: center; gap: 12px; }
 .stack-sheet .sb-sheet-head h2 { flex: 1; min-width: 0; margin: 0; font: 800 20px/1.2 var(--stack-display); letter-spacing: -0.01em; overflow-wrap: anywhere; }
@@ -401,6 +403,16 @@
 .sb-sheet .chipbtn { min-height: 44px; }
 .sb-menu-voice .hint { grid-column: 2 / -1; margin: -4px 0 0; }
 .sb-sheet .stack-live { margin: 0; padding: 0; }
+/* T12.6: the co-hosts' link under the players' one, who this device is in the header, and the note inside Messenger. */
+.stack-live h3 { margin: 0; font: 800 17px/1.2 var(--stack-display); }
+.sb-sheet .cohost-part { margin-top: 6px; border-top: 1px solid var(--line); padding-top: 16px; }
+.cohost-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.cohost-actions .chipbtn { min-height: 44px; }
+.sb-heading .cohost-you { font-weight: 700; color: var(--text); }
+.paddle-stack .cohost-inapp { display: grid; gap: 10px; background: var(--surface); border-radius: 20px; padding: 16px; }
+.cohost-inapp p { margin: 0; max-width: 62ch; }
+/* A hand-off or a co-host link that couldn't be used: above the start form, or a phone would show the form alone. */
+.link-note { margin: 0; background: var(--panel); border-radius: 16px; padding: 14px 16px; font-weight: 700; }
 
 /* T10.3b: the line, the standings, the phone's tabs and the wide layout. */
 .paddle-stack :is(.sb-line, .sb-standings) { background: var(--surface); border-radius: 20px; padding: 16px; margin: 0; }
@@ -443,8 +455,18 @@
 .sb-table td:nth-child(4) { font-weight: 700; font-size: 16px; }
 :is(.paddle-stack, .stack-sheet) .sb-table td button { width: 100%; min-height: 46px; padding: 4px 0; border: 0; background: transparent; color: var(--text); text-align: left; font: 800 16px/1.15 var(--stack-display); overflow-wrap: anywhere; cursor: pointer; }
 .sb-table td button:hover { text-decoration: underline; text-underline-offset: 3px; }
-.sb-table .top td:first-child { color: var(--highlight); font-size: 18px; }
+.sb-table .top td:first-child { width: 1.4em; color: var(--highlight); font-size: 18px; }
 :is(.paddle-stack, .stack-sheet) .sb-table .top td button { font-size: 19px; min-height: 56px; }
+/* Win % (T12.2): under W–L where the table is narrow, a column of its own where it has the room. The table's width decides, not the screen's. */
+.sb-table { container: st-table / inline-size; }
+.sb-table .st-rate-col { display: none; }
+.sb-table :is(th, td):has(+ .st-rate-col:last-child) { padding-right: 0; }
+.sb-table .st-rate-under { display: block; font-size: 13px; font-weight: 500; line-height: 1.3; color: var(--text-soft); }
+@container st-table (min-width: 520px) {
+  .sb-table .st-rate-col { display: table-cell; }
+  .sb-table :is(th, td):has(+ .st-rate-col:last-child) { padding-right: 6px; }
+  .sb-table .st-rate-under { display: none; }
+}
 .sb-dots { display: flex; gap: 4px; }
 .sb-dots i { width: 9px; height: 9px; box-sizing: border-box; border: 1.5px solid var(--ok); border-radius: 50%; }
 .sb-dots .won { background: var(--ok); }
@@ -580,6 +602,11 @@ html:has(.stack-start) { scroll-padding-bottom: calc(120px + env(safe-area-inset
 .paddle-stack .lv-panel { min-width: 0; padding: 14px 16px; border-radius: 20px; background: var(--surface); }
 .lv-panel .hint { margin: 8px 0 0; }
 .paddle-stack .lv-panel-head b { font: 800 20px var(--stack-display); white-space: nowrap; }
+/* T12.3: a stat's words stand beside its label, or under it where they don't fit. */
+.lv-stats { margin: 8px 0 0; font-size: 14px; line-height: 1.35; }
+.lv-stats > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 12px; padding: 8px 0; border-top: 1px solid var(--line); }
+.lv-stats dt { color: var(--text-soft); }
+.lv-stats dd { min-width: 0; margin: 0; font-weight: 700; overflow-wrap: anywhere; }
 .lv-games { margin: 8px 0 -6px; padding: 0; list-style: none; }
 .lv-games li { display: flex; align-items: center; gap: 12px; padding: 8px 0; border-top: 1px solid var(--line); font-size: 14px; line-height: 1.35; }
 :is(.paddle-stack, .stack-sheet) .lv-games b { flex: none; width: 58px; font: 800 18px var(--stack-display); }
@@ -680,6 +707,9 @@ html:has(.stack-start) { scroll-padding-bottom: calc(120px + env(safe-area-inset
 .sc-clear img { box-shadow: none; }
 .sc-clear, .sc-picture.clear { background: repeating-conic-gradient(var(--panel) 0 25%, var(--surface) 0 50%) 0 0 / 24px 24px; }
 .sc-clear { border-radius: 14px; }
+/* A see-through sticker's text stands on the checks themselves (T12.1), so they follow the card's colours, not the theme. */
+.sc-clear.sc-checks-dark { background-image: repeating-conic-gradient(#5c4c43 0 25%, #6a584e 0 50%); }
+.sc-clear.sc-checks-light { background-image: repeating-conic-gradient(var(--sand) 0 25%, var(--warm-white) 0 50%); }
 .sc-pages { display: flex; gap: 12px; width: 100cqw; height: calc(100cqh - var(--sc-hold, 0px)); padding: 0 4px 12px; overflow-x: auto; scroll-snap-type: x mandatory; border-radius: 14px; }
 .sc-pages img { height: 100%; width: auto; aspect-ratio: var(--sc-w) / var(--sc-h); scroll-snap-align: center; }
 .sc-hold { margin: 0; padding-top: 8px; font-size: 13px; line-height: 20px; }
@@ -706,6 +736,7 @@ html:has(.stack-start) { scroll-padding-bottom: calc(120px + env(safe-area-inset
 .sc-picture.clear { background-size: 10px 10px; }
 .sc-range { display: grid; gap: 4px; font-weight: 700; font-size: 14px; }
 .sc-studio .sc-range input { width: 100%; height: 32px; min-height: 0; margin: 0; padding: 0; border: 0; accent-color: var(--highlight); }
+.sc-sliders { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 16px; }
 .sc-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .sc-link { flex: none; display: grid; place-items: center; min-height: 44px; padding: 0 4px; border: 0; background: transparent; color: var(--text); font: 700 14px var(--sans); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .sc-parts { display: flex; flex-wrap: wrap; gap: 8px; }

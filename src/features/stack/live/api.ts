@@ -179,7 +179,7 @@ export function subscribeLiveStack(code: string, handlers: LiveHandlers): () => 
   }
 }
 
-// ---------- publishing (the organizer's device, with its secret) ----------
+// ---------- publishing (a host's device, with the secret) ----------
 
 export type PublishInput = { code: string; secret: string; version: number; snapshot: LiveSnapshot; end?: boolean }
 export type PublishReply = { version: number; expiresAt: string }
@@ -199,4 +199,19 @@ export async function publishLiveStack(input: PublishInput): Promise<PublishRepl
     throw new LiveError('unknown')
   }
   return { version: data.version, expiresAt: data.expires_at }
+}
+
+/**
+ * Whether a key can publish to a stack, without publishing (T12.6): version 0 is never above the stored one, so the
+ * server stores nothing, and by the order of its checks a good key is refused for its version alone.
+ */
+export async function checkLiveKey({ code, secret }: LiveKey): Promise<'ok' | 'forbidden' | 'ended' | 'not_found'> {
+  try {
+    await run(() => supabase.rpc('publish_live_stack', { p_code: code, p_secret: secret, p_version: 0, p_snapshot: {}, p_end: false }))
+  } catch (err) {
+    const hint = err instanceof LiveError ? err.code : 'unknown'
+    if (hint === 'forbidden' || hint === 'ended' || hint === 'not_found') return hint
+    if (hint !== 'stale_version') throw err
+  }
+  return 'ok'
 }

@@ -7,7 +7,7 @@
 // player's spot going to whoever came in. Pairs, fixed matches and singles are unchanged.
 //
 // Plan names: `Game.order?: string[]` (the four player ids as they stood in line), set only when that isn't A1, B1, A2,
-// B2; saved from version 5 (versions 5 and 6 since T10.2); not in the live snapshot.
+// B2; saved from version 5 (versions 5 and 6 since T10.2); in the live snapshot for another host only (T12.4).
 //
 // A playing game's partners also count, but the engine can't show it: both would have to be waiting at the same time.
 import { describe, expect, it } from 'vitest'
@@ -25,7 +25,7 @@ import {
   skipGame,
   timeOut,
 } from './engine'
-import { buildSnapshot } from './live/snapshot'
+import { buildSnapshot, sessionFromSnapshot } from './live/snapshot'
 import type { Format, Game, GameStatus, Session } from './types'
 
 // ---------- helpers ----------
@@ -612,12 +612,13 @@ describe('saving a game\'s order (SPEC §4 "Saving": versions 5 and 6)', () => {
 })
 
 describe('the live snapshot', () => {
-  it("doesn't carry the order", () => {
+  it('carries the order for another host, and the players’ board has none (T12.4)', () => {
     const s = reordered()
     expect(onCourt(s)).toHaveProperty('order')
     const snapshot = buildSnapshot(s)
     expect(snapshot.v).toBe(1)
-    expect(snapshot.games.filter((g) => 'order' in g)).toEqual([])
+    expect(snapshot.games.map((g) => g.order)).toEqual(s.games.map((g) => g.order))
+    expect(sessionFromSnapshot(snapshot).games.filter((g) => 'order' in g)).toEqual([])
     expect(snapshot.games[snapshot.games.length - 1]).toMatchObject({ teamA: onCourt(s).teamA, teamB: onCourt(s).teamB })
   })
 })

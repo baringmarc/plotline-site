@@ -198,13 +198,13 @@ const groupData = (over: Partial<GroupCardData> = {}): GroupCardData => ({
   title: 'Saturday open play',
   date: 'Thu, 12 Nov 2026',
   podium: [
-    { place: 1, name: 'Andrew Santos', record: '4–0', diff: '+18' },
-    { place: 2, name: 'Maria Clara', record: '3–1', diff: '+6' },
-    { place: 2, name: 'Juan dela Cruz', record: '3–1', diff: '+6' },
+    { place: 1, name: 'Andrew Santos', record: '4–0', winRate: 100, diff: '+18' },
+    { place: 2, name: 'Maria Clara', record: '3–1', winRate: 75, diff: '+6' },
+    { place: 2, name: 'Juan dela Cruz', record: '3–1', winRate: 75, diff: '+6' },
   ],
   rows: [
-    { place: 4, name: 'Jose Rizal', record: '1–3', diff: '−9' },
-    { place: 5, name: 'Ana Reyes', record: '0–4', diff: '−21' },
+    { place: 4, name: 'Jose Rizal', record: '1–3', winRate: 25, diff: '−9' },
+    { place: 5, name: 'Ana Reyes', record: '0–4', winRate: 0, diff: '−21' },
   ],
   columns: 1,
   rowHeight: 62,
@@ -340,7 +340,7 @@ describe('drawGroupCard', () => {
   })
 
   it('never draws a "+N more" line, even on a full two-column image that has a next image (T9.1)', async () => {
-    const rows = Array.from({ length: 36 }, (_, i) => ({ place: i + 1, name: `Player ${i + 1}`, record: '1–1', diff: '0' }))
+    const rows = Array.from({ length: 36 }, (_, i) => ({ place: i + 1, name: `Player ${i + 1}`, record: '1–1', winRate: 50, diff: '0' }))
     const fake = fakeCanvas()
     await drawGroupCard(groupData({ podium: [], rows, columns: 2, rowHeight: 40, page: 1, pages: 2 }), { size: 'post', background: builtin(), darkness: 50 })
     expect(joined(fake)).not.toMatch(/\+\s?\d+\s+more/i)

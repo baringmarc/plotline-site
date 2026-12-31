@@ -2,11 +2,13 @@
 // and its final standings. The build points at production, so `get_live_stack` is answered here with a stack made
 // by the engine, and the Realtime WebSocket is held open without answering (the page stays on its first read).
 import AxeBuilder from '@axe-core/playwright'
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 import { addPlayers, createSession, fillCourts, recordScore, timeOut } from '../src/features/stack/engine.ts'
 import { buildSnapshot } from '../src/features/stack/live/snapshot.ts'
-import { checkPage, setTheme, stubNetwork, watch } from './helpers.ts'
+import type { Game, Session } from '../src/features/stack/types.ts'
+import { checkPage, checkWinPercent, setTheme, stubNetwork, watch } from './helpers.ts'
 import { themes } from './matrix.ts'
+import { worstStandings } from './worstStandings.ts'
 
 const NAMES = ['Ana', 'Ben', 'Carla', 'Dante', 'Ella', 'Felix', 'Gia', 'Hugo', 'Ines', 'Jun', 'Kiko', 'Lea']
 const cards = '.lv-header, .stack-viewer-venue, .lv-me, .lv-court, .lv-panel, .lv-actions, .rc-hero, .rc-find, .rc-panel, .rc-actions, aside.stack-venue'
@@ -22,8 +24,7 @@ function hardStack() {
   return timeOut(s, s.line[s.line.length - 1])
 }
 
-function stack(ended: boolean, hard = false) {
-  const s = hard ? hardStack() : midStack()
+function stack(ended: boolean, hard = false, s = hard ? hardStack() : midStack()) {
   return {
     title: s.title,
     courts: s.courts,
@@ -43,6 +44,29 @@ function midStack() {
   s = timeOut(s, s.line[s.line.length - 1])
   return s
 }
+
+/** T12.3 at its worst (L7): the longest name with three long-named partners tied at 2–0, uneven averages, and a game on court. */
+function statsStack(): Session {
+  const s = fillCourts(addPlayers(createSession({ format: 'fair', courts: 1, title: 'Sunday Open Play (ALL LEVELS)' }), [...HARD, 'Kiko', 'Lea']))
+  const id = (i: number) => s.players[i].id
+  const game = (n: number, partner: number, scoreA: number, scoreB: number): Game => ({
+    id: `s${n}`,
+    court: 1,
+    teamA: [id(0), id(partner)],
+    teamB: [id(4), id(5)],
+    status: 'scored',
+    scoreA,
+    scoreB,
+  })
+  const played = [1, 1, 2, 2, 3, 3].map((partner, i) => game(i, partner, 11, i % 2 ? 9 : 7))
+  return { ...s, games: [...played, game(6, 6, 5, 11), ...s.games] }
+}
+const STATS = [
+  ['Average points', '10.1 scored, 8.4 given up'],
+  ['Best partner', `${HARD[1]}, ${HARD[2]}, ${HARD[3]}, 2–0 together`],
+  ['Best win streak', '6 in a row'],
+]
+const statsIn = (scope: Locator) => scope.locator('dl > div').evaluateAll((rows) => rows.map((r) => [...r.children].map((c) => c.textContent)))
 
 /** Words that a line break cuts in two, no accessibility violations, and every control at least 44 px (T10.6a). */
 async function checkHard(page: Page, scope: string) {
@@ -70,12 +94,12 @@ async function checkHard(page: Page, scope: string) {
   expect(wrong).toEqual([])
 }
 
-async function open(page: Page, theme: (typeof themes)[number], ended: boolean, hard = false) {
+async function open(page: Page, theme: (typeof themes)[number], ended: boolean, hard = false, session?: Session) {
   watch(page)
   await stubNetwork(page)
   await page.route(
     (url) => url.pathname.endsWith('/rest/v1/rpc/get_live_stack'),
-    (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(stack(ended, hard)) }),
+    (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(stack(ended, hard, session)) }),
   )
   await page.routeWebSocket(/\/realtime\//, () => {})
   await setTheme(page, theme)
@@ -134,6 +158,65 @@ for (const theme of themes) {
       await page.getByRole('button', { name: 'Full standings' }).click()
       await checkHard(page, '.sb-sheet')
       await checkPage(page, testInfo, { name: `live-viewer-hard-standings-${theme}`, cards: '.sb-sheet > *' })
+    })
+
+    // T12.2: long names, "10–12", "100%" and "+105" in one table, on a player's phone.
+    test('Win % in the full standings (T12.2)', async ({ page }, testInfo) => {
+      await open(page, theme, false, false, worstStandings(20))
+      await page.getByRole('button', { name: 'Full standings' }).click()
+      await page.evaluate(() => document.fonts.ready)
+      await checkWinPercent(page.getByRole('dialog', { name: 'Standings' }).getByRole('table'), [['10–0', '100%'], ['12–10', '55%'], ['10–12', '45%'], ['0–10', '0%']])
+      await checkHard(page, '.sb-sheet')
+      await checkPage(page, testInfo, { name: `live-viewer-win-percent-${theme}`, cards: '.sb-sheet > *' })
+    })
+
+    // T12.7: the Full standings popup uses the room a wide screen has, so Win % gets its own column; on a phone, and in
+    // every other popup, nothing changes.
+    test('the Full standings popup is wide on a wide screen (T12.7)', async ({ page }, testInfo) => {
+      test.skip(!testInfo.project.name.endsWith('-laptop'), 'sets its own width, so once per engine')
+      const rows: [string, string][] = [['10–0', '100%'], ['12–10', '55%'], ['10–12', '45%'], ['0–10', '0%']]
+      const width = () => page.locator('.sb-sheet').evaluate((el) => (el as HTMLElement).offsetWidth)
+      for (const ended of [false, true]) {
+        await open(page, theme, ended, false, worstStandings(20))
+        await page.evaluate(() => document.fonts.ready)
+        const full = page.getByRole('button', { name: /^Full standings/ })
+        await full.click()
+        const table = page.getByRole('dialog', { name: /standings$/i }).getByRole('table')
+        for (const [screen, sheet, ownColumn] of [[360, 360, false], [551, 551, false], [639, 560, true], [640, 608, true], [820, 720, true], [1280, 720, true]] as const) {
+          await page.setViewportSize({ width: screen, height: 800 })
+          expect(await width(), `at ${screen} px`).toBe(sheet)
+          expect(await table.locator('th.st-rate-col').isVisible(), `Win % in a column at ${screen} px`).toBe(ownColumn)
+          await checkWinPercent(table, rows)
+          await checkPage(page, testInfo, { name: `full-standings-${ended ? 'recap' : 'live'}-${screen}-${theme}`, cards: '.sb-sheet > *' })
+        }
+        await checkHard(page, '.sb-sheet')
+        await page.keyboard.press('Escape')
+        await expect(full).toBeFocused()
+        if (!ended) continue
+        await page.getByRole('button', { name: /^All games/ }).click()
+        expect(await width(), 'All games keeps its width').toBe(440)
+      }
+    })
+
+    // T12.3: the same three stats on the player's phone and in the recap, for the same games.
+    test('more about each player (T12.3)', async ({ page }, testInfo) => {
+      await open(page, theme, false, false, statsStack())
+      const place = page.getByRole('region', { name: 'Your place' })
+      await place.getByRole('combobox', { name: 'Your name' }).selectOption({ label: HARD[0] })
+      await place.getByRole('button', { name: 'Show my place' }).click()
+      const mine = page.getByRole('region', { name: 'Your games today' })
+      expect(await statsIn(mine)).toEqual(STATS)
+      await checkHard(page, '.stack-viewer')
+      await checkPage(page, testInfo, { name: `live-viewer-stats-${theme}`, cards })
+
+      await open(page, theme, true, false, statsStack())
+      const recap = page.getByRole('region', { name: 'Final standings' })
+      await recap.getByRole('searchbox', { name: 'Find your name' }).fill(HARD[0])
+      await recap.getByRole('listitem').getByRole('button', { name: HARD[0], exact: true }).click()
+      const sheet = page.getByRole('dialog', { name: HARD[0], exact: true })
+      expect(await statsIn(sheet)).toEqual(STATS)
+      await checkHard(page, '.sb-sheet')
+      await checkPage(page, testInfo, { name: `live-recap-stats-${theme}`, cards: '.sb-sheet > *' })
     })
 
     // T10.6a: a player says who they are once, and the page says where they stand, also after a reload.

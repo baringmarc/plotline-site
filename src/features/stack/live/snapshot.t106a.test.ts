@@ -1,5 +1,6 @@
 // T10.6a Players' live view: the games ahead in the snapshot (TASKS.md Milestone 10, T10.6a; SPEC §4 "Snapshot").
-// The snapshot carries no pairs or fixed matches, so a phone can't work out who goes on whole. Plan: `buildSnapshot` adds
+// The players' board has no pairs or fixed matches (the snapshot carries them for another host since T12.4, and
+// `sessionFromSnapshot` leaves them out), so a phone doesn't work out who goes on whole. Plan: `buildSnapshot` adds
 // `ahead` (`gamesAhead`, one number per place in the line) in Fair rotation only, and only when it differs from counting
 // the line by the courtful; no new `v`, and a snapshot without it (an older organizer page) reads as before. SPEC: null is
 // "a player the line doesn't settle: a lone solo among pairs, who waits until another solo is free"; "a list of another
@@ -58,10 +59,11 @@ describe('buildSnapshot: ahead (T10.6a)', () => {
     expect(buildSnapshot(paired({ format }))).not.toHaveProperty('ahead')
   })
 
-  it('still carries no pairs', () => {
-    const json = JSON.stringify(buildSnapshot(paired()))
-    expect(json).toContain('"ahead"')
-    expect(json).not.toContain('partner')
+  it('is still there beside the pairs, which are for another host: the players’ board has none (T12.4)', () => {
+    const snap = buildSnapshot(paired())
+    expect(snap).toHaveProperty('ahead')
+    expect(snap.players.filter((p) => p.partner).map((p) => p.name)).toEqual(['Eli', 'Fay', 'Hal', 'Ida'])
+    expect(JSON.stringify(sessionFromSnapshot(snap))).not.toContain('partner')
   })
 })
 

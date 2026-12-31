@@ -11,8 +11,8 @@ const ARROWS: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRigh
 
 interface CardPreviewProps {
   blobs: Blob[] | null
-  /** The size and layout the pictures were drawn with, which trail the picked ones by a moment. */
-  drawnAs: { size: CardSize; look: CardLook | null }
+  /** The size, the layout and the kind of court the pictures were drawn with, which trail the picked ones by a moment. */
+  drawnAs: { size: CardSize; look: CardLook | null; dark: boolean }
   failed: boolean
   size: CardSize
   /** The player card's layout; null for the standings card, which has none. */
@@ -86,7 +86,7 @@ export function CardPreview({ blobs, drawnAs, failed, size, layout, onLayout, on
           ))}
         </div>
       ) : (
-        <div ref={area} className={sticker ? 'sc-frame sc-clear' : 'sc-frame'}>
+        <div ref={area} className={sticker ? `sc-frame sc-clear ${drawnAs.dark ? 'sc-checks-dark' : 'sc-checks-light'}` : 'sc-frame'}>
           <img src={urls[0]} alt={share.previewAlt} />
           {box && (
             <button

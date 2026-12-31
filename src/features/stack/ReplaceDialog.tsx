@@ -1,7 +1,9 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useId, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { paddleStack } from '../../config/site'
 import { nextIn, replaceCandidates } from './engine'
+import { findPlayer } from './live/changes'
+import { useCarried } from './live/useCarried'
 import type { Session } from './types'
 
 const { board } = paddleStack
@@ -28,11 +30,12 @@ export function ReplaceDialog({ session, gameId, outId, outNames, onReplace, onC
   const titleId = useId()
   const selectId = useId()
   const dialogRef = useRef<HTMLDivElement>(null)
-  const [pick, setPick] = useState('')
+  const [pick, setPick] = useCarried(session, '', (id, from, to) => findPlayer(from, id, to)?.id ?? '')
   const nameOf = (id: string) => session.players.find((p) => p.id === id)?.name ?? ''
   const label = (side: string[]) => side.map(nameOf).join(' & ')
   const candidates = replaceCandidates(session, gameId, outId)
   const next = nextIn(session, gameId, outId)
+  const picked = candidates.some((side) => side[0] === pick) ? pick : ''
 
   // Focus moves into the dialog and returns to the name that opened it (or, once replaced, the court's heading);
   // Escape closes; Tab stays inside.
@@ -66,7 +69,8 @@ export function ReplaceDialog({ session, gameId, outId, outNames, onReplace, onC
     return () => window.removeEventListener('keydown', onKey)
   }, [onClose])
 
-  const replace = (to: 'front' | 'out') => onReplace(pick || undefined, to)
+  // Whoever was picked may have gone on court since, on another host's board (T12.5): then it's the next in line.
+  const replace = (to: 'front' | 'out') => onReplace(picked || undefined, to)
 
   // On the body, so the court card's styles (its heading band, overflow) don't reach the dialog.
   return createPortal(
@@ -76,7 +80,7 @@ export function ReplaceDialog({ session, gameId, outId, outNames, onReplace, onC
         {next ? (
           <>
             <label htmlFor={selectId}>{board.replaceIn}</label>
-            <select id={selectId} value={pick} onChange={(e) => setPick(e.target.value)}>
+            <select id={selectId} value={picked} onChange={(e) => setPick(e.target.value)}>
               <option value="">{board.replaceNext(next.map(nameOf))}</option>
               {candidates.map((side) => (
                 <option key={side[0]} value={side[0]}>

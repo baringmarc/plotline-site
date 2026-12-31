@@ -1,9 +1,11 @@
-import { Fragment, useId, useRef, useState } from 'react'
+import { Fragment, useId, useRef } from 'react'
 import { paddleStack } from '../../config/paddleStack'
 import { CourtLines } from './CourtLines'
 import { canClose, closeCourt, isClosing, keepCourt, recordScore, recordWinner, replacePlayer, scoringOf, skipGame } from './engine'
 import { minutesOnCourt } from './gameTime'
 import { Icon } from './Icon'
+import { findPlayer, isSameGame } from './live/changes'
+import { useCarried } from './live/useCarried'
 import { MenuItem } from './MenuItem'
 import { ReplaceDialog } from './ReplaceDialog'
 import type { ScoreTarget } from './score'
@@ -41,7 +43,16 @@ interface CourtCardProps {
  * One court, drawn as a court (T10.3a): tap the side that won to score the game; everything else is in its menu.
  */
 export function CourtCard({ number, game, session, now, target, onTarget, act, focusWhenGone }: CourtCardProps) {
-  const [open, setOpen] = useState<Open | null>(null)
+  // Another game on this court (a result, or an undo; T10.2): whatever was open was for the last one. So is a Replace
+  // for a player another host replaced (T12.5).
+  const [open, setOpen] = useCarried<Open | null>(session, null, (was, from, to) => {
+    const before = from.games.find((g) => g.court === number && g.status === 'playing')
+    if (!was || (before ? !game || !isSameGame(from, before, to, game) : game)) return null
+    if (was.what !== 'replace') return was
+    const side = was.side.flatMap((p) => findPlayer(from, p.id, to) ?? [])
+    const on = game ? [...game.teamA, ...game.teamB] : []
+    return side.length === was.side.length && side.every((p) => on.includes(p.id)) ? { ...was, side } : null
+  })
   const id = useId()
   const heading = useRef<HTMLHeadingElement>(null)
   const nameOf = namer(session)
@@ -50,20 +61,13 @@ export function CourtCard({ number, game, session, now, target, onTarget, act, f
   const closable = canClose(session, number)
   const minutes = game ? minutesOnCourt(game, now) : null
 
-  // Another game on this court (a result, or an undo; T10.2): whatever was open was for the last one.
-  const [shownGame, setShownGame] = useState(game?.id)
-  if (shownGame !== game?.id) {
-    setShownGame(game?.id)
-    setOpen(null)
-  }
-
   const close = () => setOpen(null)
   const focusHeading = () => heading.current ?? focusWhenGone?.() ?? null
 
   const sideWon = (side: 'A' | 'B') => {
     if (!game) return
     if (!winnerOnly) return setOpen({ what: 'score', side })
-    act((s, at) => recordWinner(s, game.id, side, at), board.teamWon(teamLabel(session, side === 'A' ? game.teamA : game.teamB)))
+    act((s, at, idOf) => recordWinner(s, idOf(game.id), side, at), board.teamWon(teamLabel(session, side === 'A' ? game.teamA : game.teamB)))
   }
 
   const streaks = game ? { A: teamStreak(session, game.teamA), B: teamStreak(session, game.teamB) } : { A: 0, B: 0 }
@@ -129,11 +133,11 @@ export function CourtCard({ number, game, session, now, target, onTarget, act, f
           onScore={(a, b) => {
             close()
             const won = teamLabel(session, a > b ? game.teamA : game.teamB)
-            act((s, at) => recordScore(s, game.id, a, b, at), board.score.won(won, Math.max(a, b), Math.min(a, b)))
+            act((s, at, idOf) => recordScore(s, idOf(game.id), a, b, at), board.score.won(won, Math.max(a, b), Math.min(a, b)))
           }}
           onNone={() => {
             close()
-            act((s) => skipGame(s, game.id), board.score.noneDone(number))
+            act((s, _, idOf) => skipGame(s, idOf(game.id)), board.score.noneDone(number))
           }}
           onClose={close}
           fallbackFocus={focusHeading}
@@ -161,7 +165,7 @@ export function CourtCard({ number, game, session, now, target, onTarget, act, f
                     hint={board.score.noneHint}
                     onClick={() => {
                       close()
-                      act((s) => skipGame(s, game.id), board.score.noneDone(number))
+                      act((s, _, idOf) => skipGame(s, idOf(game.id)), board.score.noneDone(number))
                     }}
                   />
                 </>
@@ -200,7 +204,7 @@ export function CourtCard({ number, game, session, now, target, onTarget, act, f
           outNames={open.side.map((p) => p.name)}
           onReplace={(inId, to) => {
             close()
-            act((s) => replacePlayer(s, game.id, open.side[0].id, inId, to))
+            act((s, _, idOf) => replacePlayer(s, idOf(game.id), idOf(open.side[0].id), inId && idOf(inId), to))
           }}
           onClose={close}
           fallbackFocus={focusHeading}

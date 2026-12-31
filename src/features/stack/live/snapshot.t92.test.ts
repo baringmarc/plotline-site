@@ -50,8 +50,8 @@ describe('readSnapshot with a game won under 11 (T9.2)', () => {
     for (const p of ['p2', 'p4']) expect([rows.get(p)?.losses, rows.get(p)?.pointsFor, rows.get(p)?.pointsAgainst], p).toEqual([1, 5, 7])
   })
 
-  it('a session rebuilt from it builds the same snapshot again', () => {
+  it('a session rebuilt from it builds the same snapshot again, now with `save` (T12.4)', () => {
     const snap = readSnapshot(v1WithLowScore())!
-    expect(buildSnapshot(sessionFromSnapshot(snap))).toEqual(snap)
+    expect(buildSnapshot(sessionFromSnapshot(snap))).toEqual({ ...snap, save: 6 })
   })
 })

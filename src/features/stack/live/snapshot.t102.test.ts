@@ -2,11 +2,12 @@
 // Do: "The snapshot carries `startedAt` on playing games only, with no new `v`". Acceptance: "a snapshot with and without
 // times, a bad `startedAt` refused".
 // Plan: `SnapshotGame.startedAt?: number`; `readSnapshot` refuses one that isn't a non-negative whole number, and one on a
-// game that isn't playing; `sessionFromSnapshot` keeps it.
+// game that isn't playing; `sessionFromSnapshot` keeps it. Since T12.4 an ended game's start time travels as `wentOnAt`, for
+// another host only (snapshot.t124.test.ts); `startedAt` stays on playing games.
 import { describe, expect, it } from 'vitest'
 import { createSession, fillCourts, recordScore, recordWinner, removePlayer, skipGame } from '../engine'
 import type { Scoring, Session } from '../types'
-import { buildSnapshot, readSnapshot, sessionFromSnapshot } from './snapshot'
+import { buildSnapshot, hostSession, readSnapshot, sessionFromSnapshot } from './snapshot'
 
 const T1 = Date.parse('2026-12-23T23:40:00+08:00')
 const T2 = Date.parse('2026-12-23T23:55:00+08:00')
@@ -104,7 +105,15 @@ describe('sessionFromSnapshot: start times (T10.2)', () => {
     const s = sessionFromSnapshot(snap)
     expect(s.games.map((g) => g.startedAt)).toEqual([undefined, undefined, undefined, T2, T3, T3])
     expect(s.games.filter((g) => 'startedAt' in g)).toHaveLength(3)
-    expect(buildSnapshot(s)).toEqual(snap)
+    // The ended games' times are on the board for another host only (T12.4), who builds the same board from it.
+    expect(snap.games.map((g) => g.wentOnAt)).toEqual([T1, T1, T1, undefined, undefined, undefined])
+    const games = snap.games.map((g) => {
+      const rest = { ...g }
+      delete rest.wentOnAt
+      return rest
+    })
+    expect(buildSnapshot(s)).toEqual({ ...snap, games })
+    expect(buildSnapshot(hostSession(snap)!)).toEqual(snap)
   })
 
   it('a snapshot without times gives games without them', () => {

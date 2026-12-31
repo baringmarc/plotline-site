@@ -129,7 +129,7 @@ const bg = (): CardBackground => ({ kind: 'builtin', id: BACKGROUNDS[0].id })
 function rows(n: number): GroupCardRow[] {
   return Array.from({ length: n }, (_, k) => {
     const i = k + 1
-    return { place: i, name: `Player ${i}`, record: `${20 - i}–${i}`, diff: i % 2 ? `+${30 + i}` : `−${40 + i}` }
+    return { place: i, name: `Player ${i}`, record: `${20 - i}–${i}`, winRate: (20 - i) * 5, diff: i % 2 ? `+${30 + i}` : `−${40 + i}` }
   })
 }
 

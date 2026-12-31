@@ -1,9 +1,10 @@
 // The player card's layout (T8.7b, T8.7c; replaced by T10.7a, TASKS.md Milestone 10, the user's calls, 2026-12-23):
 // "Three layouts for the player card: Big score (W–L across the card, the default, fixed in place), Tiles (today's
-// Default) and Strip (a band for photos). Tiles and Strip can be dragged and resized." The Compact and List looks and
-// the card background's opacity are gone, so their tests went with them.
+// Default) and Strip (a band for photos). Tiles and Strip can be dragged and resized." The Compact and List looks are
+// gone, so their tests went with them. The card background's opacity went too and came back with T12.1 (the user's call,
+// 2026-12-30): its tests are in layout.t121.test.ts.
 //
-// Contract (the plan's names, `./layout`): one layout for both sizes, `CardLayout { look, font, hidden, spots }`;
+// Contract (the plan's names, `./layout`): one layout for both sizes, `CardLayout { look, font, hidden, spots, opacity }`;
 // `cardBox(layout, size)` = { x, y, w, h } in card pixels, null for Big score; `moveCard(layout, size, dx, dy)`,
 // `resizeCard(layout, size, scale)`, `resetCard(layout, size)`, `setLook`, `setFont`, `showPart(layout, part, show)`
 // return a new layout and never mutate; one with no effect gives back the same layout. The W–L, the logo and the link
@@ -85,9 +86,9 @@ describe('the card’s layouts and parts (T10.7a)', () => {
     expect([...LOOK_PARTS.sticker].sort()).toEqual(['name', 'results', 'winRate'])
   })
 
-  it('has no opacity any more', async () => {
-    expect(defaultLayout()).not.toHaveProperty('opacity')
-    expect(await import('./layout')).not.toHaveProperty('setOpacity')
+  it('has the card background’s opacity again, solid to start with (T12.1)', async () => {
+    expect(defaultLayout()).toHaveProperty('opacity', 100)
+    expect(await import('./layout')).toHaveProperty('setOpacity')
   })
 })
 

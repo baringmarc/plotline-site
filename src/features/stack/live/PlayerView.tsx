@@ -22,6 +22,7 @@ import { venueBookUrl, venueLogoUrl } from './handoff'
 import { clearMyName, loadMyName, saveMyName } from './myName'
 import { MyGamesList } from './MyGamesList'
 import { MyPlace } from './MyPlace'
+import { MyStats } from './MyStats'
 import { ShareMyCard } from './ShareMyCard'
 import { sessionFromSnapshot } from './snapshot'
 import { useLiveViewer } from './useLiveViewer'
@@ -198,7 +199,11 @@ function MyGames({ session, playerId }: { session: Session; playerId: string }) 
       {games.length === 0 ? (
         <p className="hint">{copy.games.empty}</p>
       ) : (
-        <MyGamesList games={games} />
+        <>
+          {/* The space keeps the last stat and the first score apart in the page's plain text. */}
+          <MyStats session={session} playerId={playerId} />{' '}
+          <MyGamesList games={games} />
+        </>
       )}
     </section>
   )
@@ -293,7 +298,7 @@ function FullStandings({ session, endedFocus }: { session: Session; endedFocus: 
         {copy.fullStandings}
       </button>
       {open && (
-        <Sheet title={paddleStack.standings.title} onClose={() => setOpen(false)} fallbackFocus={() => endedFocus.current}>
+        <Sheet className="st-full" title={paddleStack.standings.title} onClose={() => setOpen(false)} fallbackFocus={() => endedFocus.current}>
           <Standings session={session} label={paddleStack.standings.title} />
         </Sheet>
       )}

@@ -55,13 +55,19 @@ function renderView(view: LiveStackView) {
 
 /** T10.6a: the live board's standings are in a sheet; the final ones are in the recap's (T10.6b). */
 const openStandings = () => fireEvent.click(screen.getByRole('button', { name: paddleStack.viewer.fullStandings }))
-const headers = () => within(screen.getByRole('table')).getAllByRole('columnheader').map((h) => h.textContent?.trim() ?? '')
+/** A cell's text without the Win % under W–L (T12.2; PlayerView.standings.t122.test.tsx has it). */
+function own(cell: Element): string {
+  const clone = cell.cloneNode(true) as Element
+  clone.querySelectorAll('.st-rate-under').forEach((el) => el.remove())
+  return clone.textContent!.trim()
+}
+const headers = () => within(screen.getByRole('table')).getAllByRole('columnheader').map(own)
 /** Each body row's cells as text. */
 const bodyRows = () =>
   within(screen.getByRole('table'))
     .getAllByRole('row')
     .slice(1)
-    .map((r) => within(r).getAllByRole('cell').map((c) => c.textContent?.trim() ?? ''))
+    .map((r) => within(r).getAllByRole('cell').map(own))
 
 beforeEach(() => {
   useLiveViewer.mockReset()
@@ -72,10 +78,10 @@ describe('PlayerView standings for a Winner only board (T9.3)', () => {
     expect(buildSnapshot(winnerPlayed())).toMatchObject({ v: 2, scoring: 'winner' })
   })
 
-  it('has no +/− column while live: #, Player, Last games, W–L only', () => {
+  it('has no +/− column while live: #, Player, Last games, W–L and Win % (T12.2) only', () => {
     renderView(viewOf(winnerPlayed()))
     openStandings()
-    expect(headers()).toEqual([st.place, st.player, st.last, st.record])
+    expect(headers()).toEqual([st.place, st.player, st.last, st.record, st.winRate])
     expect(screen.queryByRole('columnheader', { name: st.diff })).toBeNull()
   })
 
@@ -85,12 +91,12 @@ describe('PlayerView standings for a Winner only board (T9.3)', () => {
     openStandings()
     // Dee and Eli 1–0 share 1st; Ana and Ben 1–1 share 3rd; Cy and Fay 0–1 share 5th.
     expect(bodyRows()).toEqual([
-      ['1', 'Dee', st.recent(['W']), '1–0'],
-      ['1', 'Eli', st.recent(['W']), '1–0'],
-      ['3', 'Ana', st.recent(['L', 'W']), '1–1'],
-      ['3', 'Ben', st.recent(['W', 'L']), '1–1'],
-      ['5', 'Cy', st.recent(['L']), '0–1'],
-      ['5', 'Fay', st.recent(['L']), '0–1'],
+      ['1', 'Dee', st.recent(['W']), '1–0', '100%'],
+      ['1', 'Eli', st.recent(['W']), '1–0', '100%'],
+      ['3', 'Ana', st.recent(['L', 'W']), '1–1', '50%'],
+      ['3', 'Ben', st.recent(['W', 'L']), '1–1', '50%'],
+      ['5', 'Cy', st.recent(['L']), '0–1', '0%'],
+      ['5', 'Fay', st.recent(['L']), '0–1', '0%'],
     ])
     expect(bodyRows()).toHaveLength(standings(s).length)
   })
@@ -100,12 +106,12 @@ describe('PlayerView standings for a Winner only board (T9.3)', () => {
     // In the recap's sheet since T10.6b.
     const recap = within(screen.getByRole('region', { name: paddleStack.ended.title }))
     fireEvent.click(recap.getByRole('button', { name: paddleStack.recap.standings }))
-    expect(headers()).toEqual([st.place, st.player, st.last, st.record])
+    expect(headers()).toEqual([st.place, st.player, st.last, st.record, st.winRate])
   })
 
   it('a Points board keeps its +/− column', () => {
     renderView(viewOf(pointsPlayed()))
     openStandings()
-    expect(headers()).toEqual([st.place, st.player, st.last, st.record, st.diff])
+    expect(headers()).toEqual([st.place, st.player, st.last, st.record, st.winRate, st.diff])
   })
 })

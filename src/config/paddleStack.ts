@@ -3,7 +3,7 @@ import type { Format } from "../features/stack/types";
 // PaddleLine copy (Paddle Stack until T11.10; code names, storage keys and the address keep that name), re-exported by ./site (CLAUDE.md: visitor-facing copy lives in src/config/site.ts and its modules).
 /**
  * PaddleLine (`/paddle-stack`, Milestone 5): a free open-play queue for organizers. It runs on one
- * device and is a site tool, not a feature of the booking product (SPEC §3.1 "Feature claims").
+ * device or, once live, on several, and is a site tool, not a feature of the booking product (SPEC §3.1 "Feature claims").
  */
 const ordinal = (n: number) => {
   const teen = n % 100 >= 11 && n % 100 <= 13;
@@ -157,6 +157,13 @@ export const paddleStack = {
     },
     /** T10.3a: what the message says after an undo. */
     undone: "Undone",
+    /** T12.5: changes made here that another host's board left no room for; `what` is the one change's own message. */
+    notKept: (count: number, what?: string) =>
+      count > 1
+        ? `Another host got there first, so ${count} of your changes weren’t kept.`
+        : what
+          ? `Another host got there first, so this wasn’t kept: ${what}`
+          : "Another host got there first, so your last change wasn’t kept.",
     /** T10.3a: a court's own menu. */
     courtOptions: (n: number) => `Court ${n} options`,
     courtMenu: (n: number) => `Court ${n}`,
@@ -262,10 +269,12 @@ export const paddleStack = {
       stopped: "Stopped",
       title: "Live link",
     },
+    /** T12.6: this device came in with a co-host link. */
+    cohost: "You’re a co-host",
     undoHint: "Takes back the last change",
     tvHint: "Full screen, for a TV or tablet by the courts",
     windowHint: "For a second screen",
-    liveHint: "A link and QR code for players to follow on their phones",
+    liveHint: "Links for players to follow and for co-hosts to help",
     endHint: "Shows the final standings",
     restartHint: "Clears the players and the scores",
   },
@@ -281,6 +290,9 @@ export const paddleStack = {
     tip: "Tap a player for their card.",
     last: "Last games",
     record: "W–L",
+    /** T12.2: wins out of scored games. */
+    winRate: "Win %",
+    percent: (n: number | null) => (n === null ? "—" : `${n}%`),
     recent: (results: ("W" | "L")[]) => {
       const words = results.map((r) => (r === "W" ? "won" : "lost")).join(", ");
       return words.charAt(0).toUpperCase() + words.slice(1);
@@ -320,6 +332,14 @@ export const paddleStack = {
     games: "All games",
     gameCount: (n: number) => (n === 1 ? "1 game" : `${n} games`),
     court: (n: number) => `Court ${n}`,
+  },
+  /** On a player's own page, above their games (T12.3): the recap's and their phone's. */
+  myStats: {
+    average: "Average points",
+    averageOf: (scored: number, givenUp: number) => `${scored.toFixed(1)} scored, ${givenUp.toFixed(1)} given up`,
+    partner: "Best partner",
+    together: (names: string, won: number, lost: number) => `${names}, ${won}–${lost} together`,
+    streak: "Best win streak",
   },
   tv: {
     open: "TV mode",
@@ -431,14 +451,18 @@ export const paddleStack = {
     noResults: "No games yet",
     winsPercent: (n: number) => `${n}% wins`,
     lastResults: (n: number) => `Last ${n} games`,
-    /** Under a podium paddle's W–L. */
+    /** Under a podium paddle's W–L, with Win % where one line has room for both (T12.2). */
     place: (n: number) => ordinal(n),
+    placeAndRate: (n: number, rate: number) => `${ordinal(n)}, ${rate}%`,
     /** On the group card when the standings take more than one image (T9.1). */
     pageOf: (n: number, of: number) => `${n} of ${of}`,
     /** Arranging the player card (T8.7b, T10.7a). */
     layout: {
       hint: "Drag the card in the preview to move it.",
       size: "Card size",
+      /** How solid the panel behind the text is, and the slider's value read out (T12.1). */
+      opacity: "Card background",
+      opacityValue: (n: number) => `${n}%`,
       lookLabel: "Layout",
       looks: {
         big: "Big score",
@@ -486,6 +510,31 @@ export const paddleStack = {
     keep: "Keep my session",
     venueOf: (name: string) => `Open play at ${name}`,
   },
+  /** T12.6: opening a co-host link. */
+  cohost: {
+    opening: "Opening the live session…",
+    bad: "This co-host link doesn’t work. Ask for a new one.",
+    ended:
+      "This live session has ended or expired. Ask the organizer for a new link.",
+    notStarted:
+      "This session isn’t online yet. Wait a minute, then open the link again.",
+    cannotHost:
+      "This session can’t be run from a second device. It’s too long, or the organizer’s page is out of date: ask them to reload it, then open the link again.",
+    failed:
+      "Couldn’t open the live session. Check your connection, then open the link again.",
+    ask: "A session is already running on this device. Open the live one in its place?",
+    askNote: "The session on this device will be cleared.",
+    askLiveNote:
+      "The session on this device is live too. Its players’ link stays up, but this device can’t update it any more.",
+    replace: "Open the live session",
+    keep: "Keep my session",
+    /** Inside Messenger, Facebook or Instagram (the user's call, 2026-12-31). */
+    inApp: {
+      label: "Open in Safari or Chrome",
+      note: "You’re in this app’s own browser, and the session stays in it. To run it in Safari or Chrome, copy the link and paste it there.",
+      close: "Close",
+    },
+  },
   live: {
     goLive: "Go live",
     goLiveIntro:
@@ -493,11 +542,22 @@ export const paddleStack = {
     checking: "Quick check that you’re a person, then the link appears.",
     checkFailed:
       "The check didn’t load. Turn off anything that blocks it, then try again.",
+    playersTitle: "For players",
     linkLabel: "Link for players",
     qrLabel: "QR code for the link",
     copyLink: "Copy link",
     copied: "Link copied.",
     copyFailed: "Couldn’t copy. Select the link and copy it by hand.",
+    /** Opens the phone's share sheet (T12.6). */
+    sendLink: "Send link",
+    sendFailed: "Couldn’t open the share sheet. Copy the link instead.",
+    /** T12.6: the second link, for someone who helps run the session. */
+    cohost: {
+      title: "For a co-host",
+      add: "Add a co-host",
+      note: "Anyone with this link can run the session with you: keep score, change the line, even end it. It works until the session ends and can’t be taken back, so send it only to people you trust.",
+      linkLabel: "Link for a co-host",
+    },
     sending: "Going live…",
     status: {
       label: "Live status",
@@ -518,6 +578,8 @@ export const paddleStack = {
         "The board is too big to share live. Changes are kept on this device.",
       invalid_snapshot:
         "The board couldn’t be shared. Changes are kept on this device.",
+      cannot_follow:
+        "Another host carries on from here. This device can’t follow: the session is too long to run from two devices, or their page is out of date.",
     },
     errors: {
       unavailable: "Going live is off right now. The board keeps working.",
@@ -591,6 +653,9 @@ export const paddleStack = {
   },
   restart: "Start over",
   restartConfirm: "Start over? This clears the players and scores.",
+  /** T12.5: while the session is live. */
+  restartLiveConfirm:
+    "Start over on this device? The live session isn’t ended: any co-hosts and the players’ phones carry on. To end it for everyone, use End session.",
   storageNote:
     "This browser can’t save the session, so keep this tab open until you’re done.",
   venueCta: {
@@ -633,8 +698,12 @@ export const paddleStack = {
         body: "With Points, tap the side that won when a game ends, then what the other side scored; Other score takes any other result (the winner needs 11 or more). For short or timed games pick Winner only: one tap and it’s done. Tapped the wrong side? Undo takes it back. Add a court opens another one. To close one, tap the dots on it, then Close court: any court can go, the others keep their numbers, and one with a game on closes when that game ends. If a player has to stop, Replace a player, in the court’s menu, swaps in someone from the line. In Fair rotation, Skill groups and Winners vs Losers, Fixed match sets up a game you choose; it waits for its turn in the line.",
       },
       {
-        title: "Let players follow, and share the results",
-        body: "Go live gives you a link: players pick their name on their own phone and see which court they’re on or where they stand while they wait. End session shows the top three, the highlights and every game, on your screen and on the link. Tap a name in the standings to make that player a card for their story, with a choice of four fonts.",
+        title: "Let players follow, and share the work",
+        body: "Go live gives you a link for your group chat, and Send link opens your phone’s share sheet: players pick their name on their own phone and see which court they’re on or where they stand while they wait. To share the work, open Live and tap Add a co-host: whoever has that second link can run the session with you, from their own phone, until it ends, so send it only to people you trust.",
+      },
+      {
+        title: "Standings, recap and cards",
+        body: "The standings rank by wins, then Win %, and show each player’s last five games. End session shows the top three, the highlights and every game, on your screen and on the link. There, a player who picks their own name also sees their games and stats, such as their best partner and best win streak. Tap a name in the standings to make that player a card for their story: choose the font, the court or your own photo, and in most layouts how see-through the card is.",
       },
       {
         title: "Put the courts on a TV",
@@ -647,7 +716,7 @@ export const paddleStack = {
     items: [
       {
         q: "Is it free? Do players need an account?",
-        a: "It’s free, and nobody needs an account or an app. Only the organizer uses it; players watch the board, listen for their names or follow the live link.",
+        a: "It’s free, and nobody needs an account or an app. The organizer runs it, alone or with co-hosts; players watch the board, listen for their names or follow the live link.",
       },
       {
         q: "Which rotation should I pick?",
@@ -655,7 +724,7 @@ export const paddleStack = {
       },
       {
         q: "Where is my session saved? Can I use more than one phone?",
-        a: "In this browser on this device: a refresh or a closed tab picks up where you left off, and nothing is sent to us unless you go live or a venue opens the stack for you, which puts the board online for a day so players can follow it. One device runs the session; a TV window on the same device follows it.",
+        a: "In this browser on this device: a refresh or a closed tab picks up where you left off, and nothing is sent to us unless you go live or a venue opens the stack for you, which puts the board online for a day so players can follow it. To run it from more than one phone, go live and add a co-host: every phone then changes the same board. A TV window on the same device follows it.",
       },
       {
         q: "What if someone takes a break or leaves early?",

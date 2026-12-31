@@ -3,7 +3,7 @@
  * and rows, at story 1080×1920 or post 1080×1350. Pure: drawing is in drawCard.ts.
  */
 import { paddleStack } from '../../../config/paddleStack'
-import { gameWinner, recentResults, scoringOf, standings } from '../engine'
+import { gameWinner, recentResults, scoringOf, standings, winPercent } from '../engine'
 import type { Game, Session } from '../types'
 
 const { share } = paddleStack
@@ -52,6 +52,8 @@ export interface GroupCardRow {
   place: number
   name: string
   record: string
+  /** Whole percent, or null with no scored games (T12.2). */
+  winRate: number | null
   diff: string
 }
 
@@ -72,6 +74,8 @@ export interface GroupCardData {
   pages: number
   /** False in a Winner only session (T9.3): no +/− column. `groupCardPages` always sets it; absent counts as true. */
   points?: boolean
+  /** The rows have a Win % column (T12.2), the same on every image of one list; absent counts as false. The podium always says it. */
+  rates?: boolean
   footer: string
 }
 
@@ -121,7 +125,7 @@ export function playerCardData(session: Session, playerId: string, opts: { date:
     games: row.games,
     results: recentResults(session, playerId, MAX_RESULTS),
     record: `${row.wins}–${row.losses}`,
-    winRate: row.games > 0 ? Math.round((row.wins / row.games) * 100) : null,
+    winRate: winPercent(row),
     streak: bestStreak(session, playerId),
     diff: signed(row.pointsFor - row.pointsAgainst),
     title: session.title.trim(),
@@ -170,6 +174,7 @@ export function groupCardPages(session: Session, opts: { date: Date; size: CardS
     place: r.place,
     name: cut(r.name),
     record: `${r.wins}–${r.losses}`,
+    winRate: winPercent(r),
     diff: signed(r.pointsFor - r.pointsAgainst),
   }))
   // Someone who has only waited can stand between two who have played.
@@ -181,15 +186,21 @@ export function groupCardPages(session: Session, opts: { date: Date; size: CardS
   while (rest.length > 0) chunks.push(rest.splice(0, groupPageCapacity(opts.size, false)))
   const title = session.title.trim() || share.defaultTitle
   const date = formatDate(opts.date)
+  const points = scoringOf(session) === 'points'
+  const layouts = chunks.map((rows, i) => groupLayout(rows.length, opts.size, i === 0 && onPodium > 0))
+  // Two columns of rows have room for one number after W–L: +/−, or Win % in a Winner only session (T12.2). One rule for
+  // the whole list, so a short last image has the same columns as the ones before it.
+  const rates = !points || layouts.every((l) => l.columns === 1)
   return chunks.map((rows, i) => ({
     title,
     date,
     podium: i === 0 ? podium : [],
     rows,
-    ...groupLayout(rows.length, opts.size, i === 0 && onPodium > 0),
+    ...layouts[i],
     page: i + 1,
     pages: chunks.length,
-    points: scoringOf(session) === 'points',
+    points,
+    rates,
     footer: share.footer,
   }))
 }

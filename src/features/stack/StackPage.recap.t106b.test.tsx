@@ -195,7 +195,7 @@ describe('the same recap on both pages (T10.6b)', () => {
   const times = [0, 15, 30, 45, 60, 75].map((m) => T + m * 60_000)
   const withLocks = () => played(times, { locks: [['Ana', 'Ben'], ['Cy', 'Dee']], names: NAMES.map((name, i) => ({ name, level: i % 2 ? (3 as const) : (1 as const) })) })
   const CASES: [string, () => Session][] = [
-    ['doubles with pairs and levels, which the link doesn’t carry', withLocks],
+    ['doubles with pairs and levels, which the link doesn’t show', withLocks],
     ['a player who left', () => { const s = played(times); return removePlayer(s, s.players[0].id) }],
     ['Winner only', () => played(times, { scoring: 'winner' })],
     ['singles', () => played(times, { play: 'singles' })],
