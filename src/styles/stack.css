@@ -22,7 +22,7 @@
 .faq details[open] .chev { transform: rotate(180deg); }
 @media (prefers-reduced-motion: reduce) { .chev { transition: none; } }
 
-/* PaddleLine (/paddle-stack): the organizer's queue on one device. Wider than the text pages for the courts. */
+/* PaddleLine (/paddle-stack): the organizer's queue. Wider than the text pages for the courts. */
 .paddle-stack { max-width: 1040px; display: flex; flex-direction: column; gap: 24px; }
 /* PaddleLine's own display face (T8.2, the user's pick): loaded by features/stack/fonts.ts on this page only.
    Keep this list the same as STACK_DISPLAY there. Body text stays DM Sans; the rest of the site keeps Fraunces. */
@@ -350,6 +350,8 @@
 @media (min-width: 640px) {
   .sb-backdrop { align-items: center; padding: 16px; }
   .sb-sheet { max-width: 440px; max-height: calc(100dvh - 32px); border-radius: 26px; padding: 20px; box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3); }
+  /* Full standings (T12.7): room for the table's Win % column. */
+  .sb-sheet.st-full { max-width: 720px; }
 }
 .sb-sheet-head { display: flex; align-items: center; gap: 12px; }
 .stack-sheet .sb-sheet-head h2 { flex: 1; min-width: 0; margin: 0; font: 800 20px/1.2 var(--stack-display); letter-spacing: -0.01em; overflow-wrap: anywhere; }
@@ -459,7 +461,7 @@
 .sb-table { container: st-table / inline-size; }
 .sb-table .st-rate-col { display: none; }
 .sb-table :is(th, td):has(+ .st-rate-col:last-child) { padding-right: 0; }
-.sb-table .st-rate-under { display: block; font-size: 13px; font-weight: 500; line-height: 1.2; color: var(--text-soft); }
+.sb-table .st-rate-under { display: block; font-size: 13px; font-weight: 500; line-height: 1.3; color: var(--text-soft); }
 @container st-table (min-width: 520px) {
   .sb-table .st-rate-col { display: table-cell; }
   .sb-table :is(th, td):has(+ .st-rate-col:last-child) { padding-right: 6px; }

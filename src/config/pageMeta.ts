@@ -7,7 +7,7 @@ export const paddleStackMeta = {
   path: '/paddle-stack',
   title: 'PaddleLine by Plotline: a free open-play queue for pickleball',
   description:
-    'Run open play from one phone: singles or doubles, locked pairs, and six formats including Americano and Mexicano. The courts rotate on their own. Free, no account needed.',
+    'Run open play from your phone, alone or with co-hosts: singles or doubles, locked pairs, six formats including Americano and Mexicano. Free, no account needed.',
   url: 'https://plotline.fit/paddle-stack',
   image: 'https://plotline.fit/og-paddle-stack.jpg',
   imageAlt: 'PaddleLine by Plotline: a free open-play queue for your pickleball group, at plotline.fit/paddle-stack',

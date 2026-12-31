@@ -98,7 +98,7 @@ export function Recap({ session, date, children }: { session: Session; date: Dat
       </div>
 
       {open === 'standings' && (
-        <Sheet title={copy.standings} onClose={close}>
+        <Sheet className="st-full" title={copy.standings} onClose={close}>
           {games.length === 0 ? (
             <p>{paddleStack.standings.empty}</p>
           ) : (

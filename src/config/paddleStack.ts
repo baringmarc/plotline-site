@@ -3,7 +3,7 @@ import type { Format } from "../features/stack/types";
 // PaddleLine copy (Paddle Stack until T11.10; code names, storage keys and the address keep that name), re-exported by ./site (CLAUDE.md: visitor-facing copy lives in src/config/site.ts and its modules).
 /**
  * PaddleLine (`/paddle-stack`, Milestone 5): a free open-play queue for organizers. It runs on one
- * device and is a site tool, not a feature of the booking product (SPEC §3.1 "Feature claims").
+ * device or, once live, on several, and is a site tool, not a feature of the booking product (SPEC §3.1 "Feature claims").
  */
 const ordinal = (n: number) => {
   const teen = n % 100 >= 11 && n % 100 <= 13;
@@ -698,8 +698,12 @@ export const paddleStack = {
         body: "With Points, tap the side that won when a game ends, then what the other side scored; Other score takes any other result (the winner needs 11 or more). For short or timed games pick Winner only: one tap and it’s done. Tapped the wrong side? Undo takes it back. Add a court opens another one. To close one, tap the dots on it, then Close court: any court can go, the others keep their numbers, and one with a game on closes when that game ends. If a player has to stop, Replace a player, in the court’s menu, swaps in someone from the line. In Fair rotation, Skill groups and Winners vs Losers, Fixed match sets up a game you choose; it waits for its turn in the line.",
       },
       {
-        title: "Let players follow, and share the results",
-        body: "Go live gives you a link: players pick their name on their own phone and see which court they’re on or where they stand while they wait. To share the work, open Live and tap Add a co-host: whoever has that second link can run the session with you, from their own phone, until it ends. End session shows the top three, the highlights and every game, on your screen and on the link. Tap a name in the standings to make that player a card for their story, with a choice of four fonts.",
+        title: "Let players follow, and share the work",
+        body: "Go live gives you a link for your group chat, and Send link opens your phone’s share sheet: players pick their name on their own phone and see which court they’re on or where they stand while they wait. To share the work, open Live and tap Add a co-host: whoever has that second link can run the session with you, from their own phone, until it ends, so send it only to people you trust.",
+      },
+      {
+        title: "Standings, recap and cards",
+        body: "The standings rank by wins, then Win %, and show each player’s last five games. End session shows the top three, the highlights and every game, on your screen and on the link. There, a player who picks their own name also sees their games and stats, such as their best partner and best win streak. Tap a name in the standings to make that player a card for their story: choose the font, the court or your own photo, and in most layouts how see-through the card is.",
       },
       {
         title: "Put the courts on a TV",

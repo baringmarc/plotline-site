@@ -170,6 +170,34 @@ for (const theme of themes) {
       await checkPage(page, testInfo, { name: `live-viewer-win-percent-${theme}`, cards: '.sb-sheet > *' })
     })
 
+    // T12.7: the Full standings popup uses the room a wide screen has, so Win % gets its own column; on a phone, and in
+    // every other popup, nothing changes.
+    test('the Full standings popup is wide on a wide screen (T12.7)', async ({ page }, testInfo) => {
+      test.skip(!testInfo.project.name.endsWith('-laptop'), 'sets its own width, so once per engine')
+      const rows: [string, string][] = [['10–0', '100%'], ['12–10', '55%'], ['10–12', '45%'], ['0–10', '0%']]
+      const width = () => page.locator('.sb-sheet').evaluate((el) => (el as HTMLElement).offsetWidth)
+      for (const ended of [false, true]) {
+        await open(page, theme, ended, false, worstStandings(20))
+        await page.evaluate(() => document.fonts.ready)
+        const full = page.getByRole('button', { name: /^Full standings/ })
+        await full.click()
+        const table = page.getByRole('dialog', { name: /standings$/i }).getByRole('table')
+        for (const [screen, sheet, ownColumn] of [[360, 360, false], [551, 551, false], [639, 560, true], [640, 608, true], [820, 720, true], [1280, 720, true]] as const) {
+          await page.setViewportSize({ width: screen, height: 800 })
+          expect(await width(), `at ${screen} px`).toBe(sheet)
+          expect(await table.locator('th.st-rate-col').isVisible(), `Win % in a column at ${screen} px`).toBe(ownColumn)
+          await checkWinPercent(table, rows)
+          await checkPage(page, testInfo, { name: `full-standings-${ended ? 'recap' : 'live'}-${screen}-${theme}`, cards: '.sb-sheet > *' })
+        }
+        await checkHard(page, '.sb-sheet')
+        await page.keyboard.press('Escape')
+        await expect(full).toBeFocused()
+        if (!ended) continue
+        await page.getByRole('button', { name: /^All games/ }).click()
+        expect(await width(), 'All games keeps its width').toBe(440)
+      }
+    })
+
     // T12.3: the same three stats on the player's phone and in the recap, for the same games.
     test('more about each player (T12.3)', async ({ page }, testInfo) => {
       await open(page, theme, false, false, statsStack())

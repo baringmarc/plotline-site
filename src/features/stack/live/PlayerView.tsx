@@ -298,7 +298,7 @@ function FullStandings({ session, endedFocus }: { session: Session; endedFocus: 
         {copy.fullStandings}
       </button>
       {open && (
-        <Sheet title={paddleStack.standings.title} onClose={() => setOpen(false)} fallbackFocus={() => endedFocus.current}>
+        <Sheet className="st-full" title={paddleStack.standings.title} onClose={() => setOpen(false)} fallbackFocus={() => endedFocus.current}>
           <Standings session={session} label={paddleStack.standings.title} />
         </Sheet>
       )}

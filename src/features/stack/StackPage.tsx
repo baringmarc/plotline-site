@@ -63,7 +63,7 @@ const isHeld = ({ code, secret }: KeyLink) => {
 }
 const inApp = () => isInAppBrowser(navigator.userAgent ?? '')
 
-/** `/paddle-stack`: a free open-play queue on one device (SPEC §4 "PaddleLine rules"). */
+/** `/paddle-stack`: a free open-play queue, run from one device or, once live, from several (SPEC §4 "PaddleLine rules", "Several hosts"). */
 export function StackPage() {
   const [state, setState] = useState<StackState | null>(() => loadStack())
   /** Earlier sessions the board can go back to (T10.2): in memory only, latest last. */
