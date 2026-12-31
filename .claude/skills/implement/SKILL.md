@@ -81,10 +81,10 @@ If there are any, agree them with the user (AskUserQuestion; a risky task's plan
 
 Update the docs **before** the reviewer sees the task, so stale docs never reach review (L1 in CLAUDE.md):
 
-- TASKS.md: the task's `Notes:` line (test files, by-eye checks, disputes so far); in the Handoff, **State** (one line), **Next task**, the **Current milestone** line and **Blockers / notes**. Leave the task `[~]`; step 9 ticks it.
+- TASKS.md: the task's `Notes:` line (test files, by-eye checks, disputes so far); in the Handoff, **State** (one line), the **Current milestone** line and **Blockers / notes**. Leave the task `[~]` and **Next task** on this task: the test locks and `failures.jsonl` go by it, so moving it on before the review unlocks the tests and logs findings under the wrong task. Step 9 ticks the task and moves **Next task** on.
 - SPEC.md: the banner and goals if the task changed them, §6 rows for every choice made, and the sections whose behavior changed.
 - When a page, menu entry or section is added or removed, update every list of them: SPEC §3, README's page structure and the sitemap.
-- Grep README, SPEC and TASKS for the terms the task removed or renamed, and fix the leftovers. Write acceptance greps so they pass with the leftovers kept on purpose (for example the kept PLACEHOLDER marker on `bookCallUrl`).
+- Grep README, SPEC and TASKS for the terms the task removed or renamed, and fix the leftovers. Also read every SPEC, README and code comment that mentions the feature, since a leftover often says the old rule in other words. Write acceptance greps so they pass with the leftovers kept on purpose (for example the kept PLACEHOLDER marker on `bookCallUrl`).
 - Edit TASKS.md and SPEC.md with the Edit tool, not a Python or shell script: the guard reads a script's text and refuses it when it only mentions a locked test or a harness file.
 - Doc-only edits (`*.md`, `.claude/`) don't change the gate's fingerprint, so step 6 needn't re-run for them; any code edit does need it.
 
@@ -107,9 +107,9 @@ Update the docs **before** the reviewer sees the task, so stale docs never reach
 
 ## 9. Close
 
-The docs are already current (step 7). Close only ticks the task and commits:
+The docs are already current (step 7). Close only ticks the task, moves **Next task** on and commits:
 
-- Tick the task `[x]`, and add the reviewer's verdict and any follow-ups to its `Notes:` line. If this was the last task of the milestone, say so; breaking down the next milestone needs approval.
+- Tick the task `[x]`, move the Handoff's **Next task** on, and add the reviewer's verdict and any follow-ups to the task's `Notes:` line. If this was the last task of the milestone, say so; breaking down the next milestone needs approval.
 - **Commit, never push** (authorized by the user on 2026-10-27), once the reviewer has signed off. Do these as **three separate Bash calls, in this order**:
   1. **Stage.** Check `git status`, then `git add` only the files this run created or changed, including its TASKS/SPEC/RESEARCH updates. Leave unrelated dirty files out, and never stage `.env`, `supabase/functions/.env` or other secrets.
   2. **Gate.** Run `node .claude/hooks/verify-gate.mjs --full` with the task's files staged. It checks the whole working tree (`git diff HEAD` plus untracked files), so unrelated dirty code is verified too but not committed. It must pass on exactly these changes; staging or editing anything after it means running it again.
