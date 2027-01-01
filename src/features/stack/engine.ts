@@ -50,6 +50,8 @@ const EXACT_PAIRING_LIMIT = 24
 const SEARCH_STEPS = 200_000
 /** The same for mixing the courts filled together; enough for every way to fill three (T10.6c). */
 const MIX_STEPS = 400_000
+/** Americano: of the players level on turns, how many from the front of the line are tried for a court, every four of them. */
+const MIX_POOL = 12
 
 const FORMATS: readonly Format[] = [
   'fair',
@@ -890,25 +892,75 @@ function afterGameMoves(s: Session, g: Game) {
 type PairCost = (a: string, b: string) => number
 type Pair = [number, number]
 
-/**
- * Who goes on the free courts (Americano, Mexicano): fewest turns played first, then line order; [] when no court can
- * be filled. The free courts are filled together, so their players mix (T10.6c).
- */
-function nextByTurns(s: Session): string[] {
-  const n = perCourt(s)
-  const courtsInUse = Math.min(freeCourts(s).length, Math.floor(s.line.length / n))
-  if (courtsInUse === 0) return []
-  const turns = turnsPlayed(s)
+/** The waiting players, fewest turns played first, then line order. */
+function rankByTurns(s: Session, turns: Map<string, number>): string[] {
   const order = new Map(s.line.map((id, i) => [id, i]))
-  return [...s.line]
-    .sort((a, b) => (turns.get(a) ?? 0) - (turns.get(b) ?? 0) || order.get(a)! - order.get(b)!)
-    .slice(0, courtsInUse * n)
+  return [...s.line].sort((a, b) => (turns.get(a) ?? 0) - (turns.get(b) ?? 0) || order.get(a)! - order.get(b)!)
+}
+
+/** How many of the free courts the waiting players can fill; they are filled together, so their players mix (T10.6c). */
+const courtsToFill = (s: Session) => Math.min(freeCourts(s).length, Math.floor(s.line.length / perCourt(s)))
+
+/** Who goes on the free courts (Mexicano): fewest turns played first, then line order; [] when no court can be filled. */
+const nextByTurns = (s: Session): string[] => rankByTurns(s, turnsPlayed(s)).slice(0, courtsToFill(s) * perCourt(s))
+
+/** Every way to take `k` of the numbers from `from` up to `n`. */
+function* choose(n: number, k: number, from = 0): Generator<number[]> {
+  if (k === 0) yield []
+  else for (let i = from; i <= n - k; i++) for (const rest of choose(n, k - 1, i + 1)) yield [i, ...rest]
+}
+
+/**
+ * Who goes on the free courts in Americano (SPEC §4 "Americano"): fewest turns played first, as in `nextByTurns`, but
+ * among players level on turns a court takes those with the fewest repeats between them (`met`: partners in doubles,
+ * opponents in singles), then line order. By line order alone, 8 players on one court stay two groups of four for good.
+ */
+function nextToMix(s: Session, met: PairCost): string[] {
+  const n = perCourt(s)
+  const courts = courtsToFill(s)
+  if (courts === 0) return []
+  const turns = turnsPlayed(s)
+  const turnsOf = (id: string) => turns.get(id) ?? 0
+  const ranked = rankByTurns(s, turns)
+  const repeats = (ids: string[]) => pairPartners(ids, met).reduce((sum, [a, b]) => sum + met(a, b), 0)
+  const front = ranked.slice(0, courts * n)
+  // Filled together, the players at the front can mix over the courts: they go on unless that still repeats.
+  if (courts > 1 && repeats(front) === 0) return front
+
+  const chosen = new Set<string>()
+  for (let c = 0; c < courts; c++) {
+    const left = ranked.filter((id) => !chosen.has(id))
+    const last = turnsOf(left[n - 1])
+    const sure = left.filter((id) => turnsOf(id) < last)
+    const level = left.filter((id) => turnsOf(id) === last)
+    const pool = level.slice(0, MIX_POOL)
+    const spots = n - sure.length
+    // Exactly one more courtful left level on turns goes on next, as it stands: its repeats count too.
+    const leavesCourtful = level.length - spots === n
+    const tried = [...sure, ...pool]
+    const table = tried.map((a) => tried.map((b) => (a === b ? 0 : met(a, b))))
+    const fewest = ([a, b, x, y]: number[]) =>
+      n === 2 ? table[a][b] : Math.min(table[a][b] + table[x][y], table[a][x] + table[b][y], table[a][y] + table[b][x])
+    const places = (picks: number[]) => picks.reduce((sum, i) => sum + i, 0)
+    let best: number[] = []
+    let bestRepeats = Infinity
+    for (const picks of choose(pool.length, spots)) {
+      let count = fewest([...sure.keys(), ...picks.map((i) => sure.length + i)])
+      if (leavesCourtful) count += fewest([...pool.keys()].filter((i) => !picks.includes(i)).map((i) => sure.length + i))
+      if (count < bestRepeats || (count === bestRepeats && places(picks) < places(best))) {
+        best = picks
+        bestRepeats = count
+      }
+      // The first try is the front of the line: with no repeats, nothing beats it.
+      if (bestRepeats === 0 && places(best) === places([...best.keys()])) break
+    }
+    for (const id of [...sure, ...best.map((i) => pool[i])]) chosen.add(id)
+  }
+  const mixed = ranked.filter((id) => chosen.has(id))
+  return courts > 1 && repeats(mixed) >= repeats(front) ? front : mixed
 }
 
 function startAmericano(s: Session) {
-  const chosen = nextByTurns(s)
-  if (chosen.length === 0) return
-
   const partnered = new Map<string, number>()
   const opposed = new Map<string, number>()
   for (const g of s.games) {
@@ -924,11 +976,15 @@ function startAmericano(s: Session) {
         opposed.set(k, (opposed.get(k) ?? 0) + 1)
       }
   }
+  const partnerCost = (a: string, b: string) => partnered.get(pairKey(a, b)) ?? 0
+  const opponentCost = (a: string, b: string) => opposed.get(pairKey(a, b)) ?? 0
+  const chosen = nextToMix(s, s.play === 'singles' ? opponentCost : partnerCost)
+  if (chosen.length === 0) return
   const courts = freeCourts(s)
 
   if (s.play === 'singles') {
     // No partners: pair the players as opponents, avoiding repeat opponents.
-    const matches = pairPartners(chosen, (a, b) => opposed.get(pairKey(a, b)) ?? 0)
+    const matches = pairPartners(chosen, opponentCost)
     matches.forEach(([a, b], c) => {
       s.games.push({ id: nextGameId(s), court: courts[c], teamA: [a], teamB: [b], status: 'playing' })
       setStatus(s, [a, b], 'playing')
@@ -937,8 +993,6 @@ function startAmericano(s: Session) {
     return
   }
 
-  const partnerCost = (a: string, b: string) => partnered.get(pairKey(a, b)) ?? 0
-  const opponentCost = (a: string, b: string) => opposed.get(pairKey(a, b)) ?? 0
   mixCourts(chosen, partnerCost, opponentCost).forEach((sides, c) => startTeams(s, courts[c], ...sides))
 }
 

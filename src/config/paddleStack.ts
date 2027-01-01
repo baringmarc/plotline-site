@@ -82,7 +82,7 @@ export const paddleStack = {
       badge: "New partners",
       hint: "A new partner every game.",
       details:
-        "The waiting players with the fewest games take the free court, with the partners they’ve had least, so over the night everyone partners as many people as the numbers allow. Everyone keeps their own wins, losses and points. In singles it’s a new opponent every game. Partners change every game, so pairs can’t be locked.",
+        "The waiting players with the fewest games take the free court, with the partners they’ve had least, so over the night everyone partners as many people as the numbers allow. Once the same four run out of new partners, it mixes them with the others, so someone may play two games in a row. Everyone keeps their own wins, losses and points. In singles it’s a new opponent every game. Partners change every game, so pairs can’t be locked.",
     },
     {
       id: "winners-split",
@@ -687,7 +687,7 @@ export const paddleStack = {
       },
       {
         title: "Americano (Round Robin) and Mexicano",
-        body: "Both change partners, and the players with the fewest games go on first. Americano (Round Robin) gives everyone a new partner every game for as long as the numbers allow. Mexicano matches the four by the standings, 1st and 4th against 2nd and 3rd, so games stay close. Both mix best with a few players waiting: with nobody waiting, the same four go back on. Each player keeps their own wins, losses and points.",
+        body: "Both change partners, and the players with the fewest games go on first. Americano (Round Robin) gives everyone a new partner every game for as long as the numbers allow, and mixes the whole line to do it, so now and then someone plays two games in a row. Mexicano matches the four by the standings, 1st and 4th against 2nd and 3rd, so games stay close. Both mix best with a few players waiting: with nobody waiting, the same four go back on. Each player keeps their own wins, losses and points.",
       },
       {
         title: "Skill groups and Winners vs Losers",
