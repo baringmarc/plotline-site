@@ -438,9 +438,22 @@ export const paddleStack = {
     drawing: "Making the card…",
     /** Inside Messenger, Facebook or Instagram, whose browser blocks downloads and sharing (T8.7). */
     inAppNote:
-      "This app’s browser can’t save or share images. Press and hold the card to save it, or open this page in Safari or Chrome (••• → Open in browser).",
-    /** Under the preview on other touch screens. */
-    holdHint: "You can also press and hold the card to save it.",
+      "This app’s browser can’t save or share images. Tap the card, then press and hold it to save it, or open this page in Safari or Chrome (••• → Open in browser).",
+    /** A card seen full screen (T13.1). */
+    full: {
+      /** The button in the corner of the studio's preview. */
+      open: "See the card full screen",
+      title: "Your card",
+      alt: "The card",
+      /** Each image, when the standings take more than one. */
+      pageAlt: (n: number, of: number) => `Image ${n} of ${of}`,
+      count: (n: number, of: number) => `${n} of ${of}`,
+      /** On a touch screen: Save puts the image in Files on an iPhone, and this puts it in Photos. */
+      holdNote: "Press and hold to save it to Photos.",
+      /** Inside Messenger, Facebook or Instagram, in its place. */
+      inAppNote:
+        "This app’s browser can’t save or share images. Press and hold the card to save it, or open this page in Safari or Chrome (••• → Open in browser).",
+    },
     /** The player card's labels (with `record` in the standings). */
     winRateLabel: "Win rate",
     streakLabel: "Best streak",

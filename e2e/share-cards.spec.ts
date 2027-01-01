@@ -3,7 +3,7 @@
 // sharing a card with an uploaded photo: nothing but the cards' fonts may be fetched (TASKS.md T8.7 and T10.7a Acceptance).
 import { fileURLToPath } from 'node:url'
 import AxeBuilder from '@axe-core/playwright'
-import { expect, test, type Page, type Request } from '@playwright/test'
+import { expect, test, type Locator, type Page, type Request } from '@playwright/test'
 import { serialize } from '../src/features/stack/engine.ts'
 import { checkPage, setTheme, stubNetwork, watch } from './helpers.ts'
 import { themes } from './matrix.ts'
@@ -420,4 +420,261 @@ test('Win % on the standings card, in every font', async ({ page }, testInfo) =>
     }
   }
   expect(errors()).toEqual([])
+})
+
+// T13.1: a card seen full screen, at the sizes its picture was measured at: two phones with the browser's bars showing,
+// a laptop, and a phone on its side.
+const SCREENS = [
+  { name: 'a phone, 360×640', width: 360, height: 640, upright: true },
+  { name: 'a phone, 390×664', width: 390, height: 664, upright: true },
+  { name: 'a laptop', width: 1280, height: 800, upright: false },
+  { name: 'a phone on its side', width: 740, height: 360, upright: false },
+] as const
+const STORY = [1080, 1920]
+const POST = [1080, 1350]
+
+/** A touch screen in every engine, as far as the page can ask (Firefox can't be made one). */
+const touchScreen = (page: Page) =>
+  page.addInitScript(() => {
+    const real = window.matchMedia.bind(window)
+    window.matchMedia = (query) => (query === '(pointer: coarse)' ? Object.defineProperty(real(query), 'matches', { value: true }) : real(query))
+  })
+
+const studio = (page: Page) => page.getByRole('dialog', { name: 'Share a card' })
+const fullScreen = (page: Page) => page.getByRole('dialog', { name: 'Your card' })
+const sizeOf = (img: Locator) => img.evaluate((el: HTMLImageElement) => [el.naturalWidth, el.naturalHeight])
+const middleOf = async (el: Locator) => {
+  const b = (await el.boundingBox())!
+  return [b.x + b.width / 2, b.y + b.height / 2] as const
+}
+/** A press in the middle of the studio's picture, on whatever is there: the picture or the box over it. */
+const tapCard = async (page: Page) => page.mouse.click(...(await middleOf(studio(page).getByRole('img').first())))
+
+/** What's wrong with the picture: cut off, out of shape, or something over it that a press and hold would land on. */
+const pictureFaults = (img: Locator) =>
+  img.evaluate((el: HTMLImageElement) => {
+    const out = new Set<string>()
+    const r = el.getBoundingClientRect()
+    if (r.left < 0 || r.top < 0 || r.right > window.innerWidth || r.bottom > window.innerHeight) out.add(`off the screen: ${JSON.stringify(r)}`)
+    if (Math.abs(r.width / r.height / (el.naturalWidth / el.naturalHeight) - 1) > 0.01) out.add(`out of shape: ${r.width}×${r.height}`)
+    for (let i = 0; i <= 24; i++) {
+      for (let j = 0; j <= 24; j++) {
+        const top = document.elementFromPoint(r.left + 1 + ((r.width - 2) * i) / 24, r.top + 1 + ((r.height - 2) * j) / 24)
+        if (top !== el) out.add(`${top?.tagName}.${top?.className} over it`)
+      }
+    }
+    return [...out]
+  })
+
+/** What a person selects around the picture: a double click on each text, then a press dragged from `from` to `to`. */
+async function selectedText(page: Page, texts: Locator, from: Locator, to: Locator): Promise<string[]> {
+  const read = () => page.evaluate(() => window.getSelection()!.toString().trim())
+  const out: string[] = []
+  for (const text of await texts.all()) {
+    await page.mouse.dblclick(...(await middleOf(text)))
+    out.push(await read())
+  }
+  await page.mouse.move(...(await middleOf(from)))
+  await page.mouse.down()
+  await page.mouse.move(...(await middleOf(to)), { steps: 8 })
+  out.push(await read())
+  await page.mouse.up()
+  return out.filter(Boolean)
+}
+
+/** Everything about a card seen full screen that doesn't depend on which card it is. */
+async function checkFullScreen(page: Page, img: Locator, note?: string) {
+  const view = fullScreen(page)
+  await expect(img).toBeVisible()
+  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => {}))))
+  expect(await pictureFaults(img)).toEqual([])
+  for (const name of ['Save', 'Share', 'Close']) await expect(view.getByRole('button', { name, exact: true })).toBeInViewport({ ratio: 1 })
+  if (note) await expect(view.getByText(note)).toBeInViewport({ ratio: 1 })
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), 'sideways scroll').toBeLessThanOrEqual(0)
+  const title = view.getByRole('heading', { name: 'Your card' })
+  expect(await selectedText(page, view.locator('h2, h2 + p, .scf-count'), title, view.getByRole('button', { name: 'Close' }))).toEqual([])
+  const axe = await new AxeBuilder({ page }).include('.scf').analyze()
+  expect(axe.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(', ')}`)).toEqual([])
+}
+
+for (const theme of themes) {
+  for (const { name, width, height, upright } of SCREENS) {
+    test(`every card full screen on ${name}, ${theme}`, async ({ page }, testInfo) => {
+      test.skip(!testInfo.project.name.endsWith('-laptop'), 'sets its own size, so once per engine')
+      test.slow() // nine cards drawn and nine axe runs
+      await page.setViewportSize({ width, height })
+      await touchScreen(page)
+      await scoredBoard(page, theme, many(70))
+      const view = fullScreen(page)
+      const img = view.getByRole('img').first()
+
+      const see = async (what: string, size: number[]) => {
+        // Tapped while the change is still being drawn: what opens is the card picked.
+        await tapCard(page)
+        await expect(view, what).toBeVisible({ timeout: 20_000 })
+        await expect.poll(() => sizeOf(img), { message: what }).toEqual(size)
+        await test.step(what, () => checkFullScreen(page, img, 'Press and hold to save it to Photos.'))
+        const [full, small] = [(await img.boundingBox())!.width, (await studio(page).getByRole('img').first().boundingBox())!.width]
+        if (upright && size === STORY) expect(full / small, `${what}: ${full} px, ${small} in the studio`).toBeGreaterThanOrEqual(2)
+        else if (upright) expect(full, what).toBeGreaterThanOrEqual(width - 24)
+        else expect(full, `${what}: ${small} in the studio`).toBeGreaterThan(small * 1.05)
+        await page.screenshot({ path: testInfo.outputPath(`full-${what.replace(/\W+/g, '-')}-${theme}.png`) })
+        await page.keyboard.press('Escape')
+        await expect(view).toHaveCount(0)
+      }
+
+      await page.getByRole('button', { name: /^Share card for / }).first().click()
+      await previewReady(page)
+      const title = studio(page).getByRole('heading', { name: 'Share a card' })
+      expect(await selectedText(page, title, title, studio(page).getByRole('tab', { name: 'Show' })), 'around the studio’s preview').toEqual([])
+      for (const look of ['Big score', 'Tiles', 'Strip'] as const) {
+        await openTab(page, 'Layout')
+        await studio(page).getByRole('radio', { name: 'Story' }).check()
+        await studio(page).getByRole('radio', { name: look }).check()
+        await see(`${look}, story`, STORY)
+        await studio(page).getByRole('radio', { name: 'Post' }).check()
+        await see(`${look}, post`, POST)
+      }
+      await studio(page).getByRole('radio', { name: 'Sticker' }).check()
+      await see('Sticker', [1000, 820])
+      await studio(page).getByRole('button', { name: 'Close', exact: true }).click()
+
+      await page.getByRole('button', { name: 'Share standings' }).click()
+      await expect(studio(page).getByRole('img').first()).toBeVisible({ timeout: 20_000 })
+      await see('70 players, story', STORY)
+      await studio(page).getByRole('radio', { name: 'Post' }).check()
+      await see('70 players, post', POST)
+    })
+  }
+
+  test(`in and out of full screen, ${theme}`, async ({ page }, testInfo) => {
+    await page.addInitScript(() => Object.defineProperty(navigator, 'canShare', { value: undefined, configurable: true }))
+    await scoredBoard(page, theme)
+    const requests = otherRequests(page)
+    const view = fullScreen(page)
+    await page.getByRole('button', { name: /^Share card for / }).first().click()
+    await previewReady(page)
+    await openTab(page, 'Layout')
+    await studio(page).getByRole('radio', { name: 'Tiles' }).check()
+    const box = studio(page).getByRole('button', { name: 'Move the card' })
+    await expect(box).toBeVisible({ timeout: 20_000 })
+
+    // A drag moves the box and opens nothing, its click included; a press that slips 5 px opens the card and moves nothing.
+    const before = (await box.boundingBox())!
+    const [x, y] = await middleOf(box)
+    await page.mouse.move(x, y)
+    await page.mouse.down()
+    await page.mouse.move(x, y - 30, { steps: 5 })
+    await page.mouse.up()
+    await expect.poll(async () => (await box.boundingBox())!.y).toBeLessThan(before.y - 15)
+    await expect(view).toHaveCount(0)
+    const moved = (await box.boundingBox())!
+    await page.mouse.move(x, y - 30)
+    await page.mouse.down()
+    await page.mouse.move(x + 4, y - 27, { steps: 3 })
+    await page.mouse.up()
+    await expect(view).toBeVisible({ timeout: 20_000 })
+    expect(await box.boundingBox()).toEqual(moved)
+    await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => {}))))
+    await checkPage(page, testInfo, { name: `stack-card-full-${theme}`, cards: '.scf > .sb-sheet-head, .scf-picture, .scf .sc-actions' })
+    await expect(view.getByText(/Press and hold/), 'not on a computer').toHaveCount(0)
+
+    await page.keyboard.press('Escape')
+    await expect(view).toHaveCount(0)
+    await expect(box).toBeFocused()
+
+    // By keyboard, from the corner button: Tab stays inside, and Close gives the focus back.
+    await page.keyboard.press('Tab')
+    const corner = studio(page).getByRole('button', { name: 'See the card full screen' })
+    await expect(corner).toBeFocused()
+    await page.keyboard.press('Enter')
+    await expect(view).toBeVisible()
+    for (let i = 0; i < 5; i++) {
+      await page.keyboard.press('Tab')
+      expect(await view.evaluate((el) => el.contains(document.activeElement)), `Tab ${i + 1}`).toBe(true)
+    }
+    for (const button of ['Save', 'Share']) {
+      const download = page.waitForEvent('download')
+      await view.getByRole('button', { name: button, exact: true }).click()
+      expect((await download).suggestedFilename()).toMatch(/^paddleline-.+\.png$/)
+    }
+    await view.getByRole('button', { name: 'Close', exact: true }).click()
+    await expect(view).toHaveCount(0)
+    await expect(corner).toBeFocused()
+    await expect(studio(page)).toBeVisible()
+    expect(requests).toEqual([])
+  })
+}
+
+test('standings on several images open at the one tapped, and go from one to the next', async ({ page }) => {
+  test.slow() // four images at a time
+  await scoredBoard(page, 'light', many(150))
+  await page.getByRole('button', { name: 'Share standings' }).click()
+  const small = studio(page).getByRole('img')
+  await expect(small.first()).toBeVisible({ timeout: 20_000 })
+  const of = await small.count()
+  expect(of).toBeGreaterThan(2)
+  const view = fullScreen(page)
+  const image = (n: number) => view.getByRole('img', { name: `Image ${n} of ${of}` })
+  /** That image is the one on screen, whole, and the count says so. */
+  const at = async (n: number) => {
+    await expect(view.getByText(`${n} of ${of}`, { exact: true })).toBeVisible()
+    await expect.poll(() => pictureFaults(image(n)), { message: `image ${n}` }).toEqual([])
+    for (let other = 1; other <= of; other++) if (other !== n) await expect(image(other)).not.toBeInViewport()
+  }
+
+  await small.nth(1).click()
+  await at(2)
+  const row = view.getByRole('group', { name: `The ${of} images, side by side` })
+  await row.focus()
+  await page.keyboard.press('ArrowRight')
+  await at(3)
+  // Turning the device keeps the image.
+  const { width, height } = page.viewportSize()!
+  await page.setViewportSize({ width: height, height: width })
+  await at(3)
+  await page.setViewportSize({ width, height })
+  await at(3)
+  await row.focus()
+  await page.keyboard.press('ArrowLeft')
+  await at(2)
+  await page.keyboard.press('Escape')
+
+  // The corner button opens an image that's in view in the studio.
+  await studio(page).locator('.sc-pages').evaluate((el) => (el.scrollLeft = el.scrollWidth))
+  await expect(small.last()).toBeInViewport({ ratio: 0.9 })
+  const shown = await small.evaluateAll((els) => {
+    const r = els[0].parentElement!.getBoundingClientRect()
+    return els.findIndex((el) => el.getBoundingClientRect().left + el.getBoundingClientRect().width / 2 >= r.left)
+  })
+  expect(shown).toBeGreaterThan(0)
+  await studio(page).getByRole('button', { name: 'See the card full screen' }).click()
+  await at(shown + 1)
+})
+
+// The worst case of the notes (T13.1): Messenger's own browser, where the studio's note leaves its picture the least room.
+test.describe('inside Messenger', () => {
+  test.use({
+    userAgent:
+      'Mozilla/5.0 (iPhone; CPU iPhone OS 17_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 [FBAN/MessengerForiOS;FBAV/437.0.0.33.116;FBDV/iPhone14,2;FBMD/iPhone;FBSN/iOS;FBSV/17.1;FBSS/3;FBID/phone;FBLC/en_US;FBOP/5]',
+  })
+  for (const theme of themes) {
+    for (const { name, width, height, upright } of SCREENS) {
+      test(`the note and the card on ${name}, ${theme}`, async ({ page }, testInfo) => {
+        test.skip(!testInfo.project.name.endsWith('-laptop'), 'sets its own size, so once per engine')
+        await page.setViewportSize({ width, height })
+        await touchScreen(page)
+        await scoredBoard(page, theme)
+        await page.getByRole('button', { name: /^Share card for / }).first().click()
+        await previewReady(page)
+        await expect(studio(page).getByText(/Tap the card, then press and hold it/)).toBeVisible()
+        await tapCard(page)
+        const img = fullScreen(page).getByRole('img')
+        await checkFullScreen(page, img, 'This app’s browser can’t save or share images. Press and hold the card to save it, or open this page in Safari or Chrome (••• → Open in browser).')
+        const [full, small] = [(await img.boundingBox())!.width, (await studio(page).getByRole('img').boundingBox())!.width]
+        expect(full / small).toBeGreaterThanOrEqual(upright ? 2 : 1.05)
+        await page.screenshot({ path: testInfo.outputPath(`full-in-app-${theme}.png`) })
+      })
+    }
+  }
 })

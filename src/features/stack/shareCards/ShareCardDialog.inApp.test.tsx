@@ -5,9 +5,16 @@
 // shows under the preview; tests cover the detection and both notes."
 //
 // The plan's names: the dialog reads `navigator.userAgent` and `window.matchMedia('(pointer: coarse)')` (guarded when
-// matchMedia is missing); copy `paddleStack.share.inAppNote` (above the Share button) and `paddleStack.share.holdHint`
-// (under the preview). T10.7b keeps both; the note is above Save as well as Share.
+// matchMedia is missing); copy `paddleStack.share.inAppNote` (above the Share button). T10.7b: it's above Save as well as
+// Share.
+//
+// T13.1 (the user's calls, 2027-01-02; SPEC §6 row of that date: "the press-and-hold note moves there (replaces 'under
+// the preview' …)"): the hint under the preview is gone. The card opens full screen from the button `share.full.open` in
+// a second dialog, `share.full.title`, and that says to press and hold: `share.full.holdNote` on a touch screen,
+// `share.full.inAppNote` inside those apps, neither on a computer. The studio keeps `share.inAppNote`, which now says to
+// tap the card first.
 import { render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { paddleStack } from '../../../config/site'
 import { createSession, fillCourts, recordScore } from '../engine'
@@ -82,6 +89,12 @@ async function open() {
   return dialog()
 }
 
+/** The card full screen, opened from the studio (T13.1). */
+async function openFull(d: HTMLElement) {
+  await userEvent.click(await within(d).findByRole('button', { name: share.full.open }))
+  return screen.findByRole('dialog', { name: share.full.title })
+}
+
 /** True when `a` comes before `b` in the document. */
 const before = (a: Node, b: Node) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)
 
@@ -97,18 +110,18 @@ afterEach(() => {
 })
 
 describe('share copy for in-app browsers (config)', () => {
-  it('the in-app note says to press and hold the card, or open the page in Safari or Chrome', () => {
+  it('the in-app note says to tap the card, then press and hold it, or open the page in Safari or Chrome', () => {
     expect(typeof share.inAppNote).toBe('string')
-    expect(share.inAppNote).toMatch(/hold/i)
+    expect(share.inAppNote).toMatch(/\btap\b.*\bcard\b.*\bhold\b/i)
     expect(share.inAppNote).toMatch(/Safari/)
     expect(share.inAppNote).toMatch(/Chrome/)
   })
 
-  it('the hold hint says to press and hold the card to save it', () => {
-    expect(typeof share.holdHint).toBe('string')
-    expect(share.holdHint).toMatch(/hold/i)
-    expect(share.holdHint).toMatch(/save/i)
-    expect(share.holdHint).not.toBe(share.inAppNote)
+  it('the hold note says to press and hold the card to save it', () => {
+    expect(typeof share.full.holdNote).toBe('string')
+    expect(share.full.holdNote).toMatch(/hold/i)
+    expect(share.full.holdNote).toMatch(/save/i)
+    expect(share.full.holdNote).not.toBe(share.inAppNote)
   })
 })
 
@@ -126,13 +139,23 @@ describe('ShareCardDialog in Messenger, Facebook or Instagram: the in-app note a
       expect(before(note, shareBtn)).toBe(true)
       expect(before(note, within(d).getByRole('button', { name: share.saveButton }))).toBe(true)
     })
+
+    it(`shows it full screen too in ${name}, without the "tap the card" that is done by then (T13.1)`, async () => {
+      device(ua, true)
+      const view = await openFull(await open())
+      expect(within(view).getByText(share.full.inAppNote)).toBeInTheDocument()
+      expect(within(view).queryByText(share.inAppNote)).not.toBeInTheDocument()
+    })
   }
 
-  it('shows the in-app note instead of the hold hint (not both) on a touch screen', async () => {
+  it('shows the in-app note instead of the hold note (not both) on a touch screen', async () => {
     device(UA.messengerIos, true)
     const d = await open()
     expect(within(d).getByText(share.inAppNote)).toBeInTheDocument()
-    expect(within(d).queryByText(share.holdHint)).not.toBeInTheDocument()
+    expect(within(d).queryByText(share.full.holdNote)).not.toBeInTheDocument()
+    const view = await openFull(d)
+    expect(within(view).getByText(share.full.inAppNote)).toBeInTheDocument()
+    expect(within(view).queryByText(share.full.holdNote)).not.toBeInTheDocument()
   })
 
   it('still shows the in-app note when the browser has no matchMedia', async () => {
@@ -140,25 +163,29 @@ describe('ShareCardDialog in Messenger, Facebook or Instagram: the in-app note a
     const d = await open()
     expect(within(d).getByText(share.inAppNote)).toBeInTheDocument()
     expect(within(d).getByRole('button', { name: share.shareButton })).toBeInTheDocument()
+    expect(within(await openFull(d)).getByText(share.full.inAppNote)).toBeInTheDocument()
   })
 })
 
-describe('ShareCardDialog in other browsers: the hold hint on a touch screen', () => {
-  it('shows the hold hint under the preview in Safari on a touch screen, and no in-app note', async () => {
+describe('ShareCardDialog in other browsers: the hold note on a touch screen', () => {
+  it('shows the hold note full screen in Safari on a touch screen, not in the studio, and no in-app note', async () => {
     device(UA.safariIos, true)
     const d = await open()
-    const img = await within(d).findByRole('img', { name: share.previewAlt })
-    const hint = within(d).getByText(share.holdHint)
-    expect(before(img, hint)).toBe(true)
-    expect(before(hint, within(d).getByRole('tablist')), 'above the tabs').toBe(true)
+    await within(d).findByRole('img', { name: share.previewAlt })
+    expect(within(d).queryByText(share.full.holdNote), 'not in the studio any more').not.toBeInTheDocument()
     expect(within(d).queryByText(share.inAppNote)).not.toBeInTheDocument()
+    const view = await openFull(d)
+    expect(within(view).getByText(share.full.holdNote)).toBeInTheDocument()
+    expect(within(view).queryByText(share.full.inAppNote)).not.toBeInTheDocument()
   })
 
-  it('shows the hold hint in Chrome on Android (coarse pointer)', async () => {
+  it('shows the hold note in Chrome on Android (coarse pointer)', async () => {
     device(UA.chromeAndroid, true)
     const d = await open()
-    expect(await within(d).findByText(share.holdHint)).toBeInTheDocument()
     expect(within(d).queryByText(share.inAppNote)).not.toBeInTheDocument()
+    const view = await openFull(d)
+    expect(within(view).getByText(share.full.holdNote)).toBeInTheDocument()
+    expect(within(view).queryByText(share.full.inAppNote)).not.toBeInTheDocument()
   })
 
   it('asks matchMedia about a coarse pointer', async () => {
@@ -167,11 +194,13 @@ describe('ShareCardDialog in other browsers: the hold hint on a touch screen', (
     expect(window.matchMedia).toHaveBeenCalledWith('(pointer: coarse)')
   })
 
-  it('shows neither note on a fine pointer outside in-app browsers', async () => {
+  it('shows neither note on a fine pointer outside in-app browsers, in the studio or full screen', async () => {
     device(UA.chromeMac, false)
     const d = await open()
-    expect(within(d).queryByText(share.holdHint)).not.toBeInTheDocument()
-    expect(within(d).queryByText(share.inAppNote)).not.toBeInTheDocument()
+    const notes = [share.inAppNote, share.full.inAppNote, share.full.holdNote]
+    for (const note of notes) expect(within(d).queryByText(note)).not.toBeInTheDocument()
+    const view = await openFull(d)
+    for (const note of notes) expect(within(view).queryByText(note)).not.toBeInTheDocument()
   })
 
   it('opens without error and shows no in-app note when the browser has no matchMedia', async () => {
@@ -179,5 +208,7 @@ describe('ShareCardDialog in other browsers: the hold hint on a touch screen', (
     const d = await open()
     expect(within(d).getByRole('button', { name: share.shareButton })).toBeInTheDocument()
     expect(within(d).queryByText(share.inAppNote)).not.toBeInTheDocument()
+    const view = await openFull(d)
+    for (const note of [share.full.inAppNote, share.full.holdNote]) expect(within(view).queryByText(note)).not.toBeInTheDocument()
   })
 })

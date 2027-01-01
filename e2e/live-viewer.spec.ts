@@ -283,3 +283,46 @@ for (const theme of themes) {
     })
   })
 }
+
+// T13.1 (L7): a card seen full screen stays as it opened while the board behind it changes, and Escape still closes only it.
+test('a card full screen while the board changes', async ({ page }) => {
+  await open(page, 'light', false)
+  let send: (snapshot: unknown, version: number) => void = () => {}
+  // The Realtime channel, answered here: joined at once, then a board sent when the test says so.
+  await page.routeWebSocket(/\/realtime\//, (ws) => {
+    ws.onMessage((message) => {
+      const [joinRef, ref, topic, event] = JSON.parse(String(message)) as [string | null, string, string, string]
+      ws.send(JSON.stringify([joinRef, ref, topic, 'phx_reply', { status: 'ok', response: {} }]))
+      if (event === 'phx_join') {
+        send = (snapshot, version) =>
+          ws.send(JSON.stringify([null, null, topic, 'broadcast', { type: 'broadcast', event: 'snapshot', payload: { version, snapshot, ended: false } }]))
+      }
+    })
+  })
+  await page.reload()
+  await page.getByRole('combobox', { name: 'Your name' }).selectOption({ label: 'Carla' })
+  await page.getByRole('button', { name: 'Show my place' }).click()
+  await page.getByRole('button', { name: 'Make my card' }).click()
+  const studio = page.getByRole('dialog', { name: 'Share a card' })
+  const small = studio.getByRole('img', { name: 'Preview of the card' })
+  await expect(small).toBeVisible({ timeout: 20_000 })
+  const first = await small.getAttribute('src')
+  await small.click()
+  const view = page.getByRole('dialog', { name: 'Your card' })
+  const img = view.getByRole('img', { name: 'The card' })
+  await expect(img).toBeVisible()
+  const src = await img.getAttribute('src')
+
+  const s = midStack()
+  const next = fillCourts(recordScore(s, s.games.find((g) => g.status === 'playing')!.id, 11, 2))
+  send(buildSnapshot(next), 8)
+  await expect(small, 'the studio has the new board’s card').not.toHaveAttribute('src', first!, { timeout: 20_000 })
+  await expect(img).toHaveAttribute('src', src!)
+  // Still there to save: the picture's address works.
+  expect(await page.evaluate((url) => fetch(url).then((r) => r.blob()).then((b) => b.type), src!)).toBe('image/png')
+  await page.keyboard.press('Escape')
+  await expect(view).toHaveCount(0)
+  await expect(studio).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(studio).toHaveCount(0)
+})
