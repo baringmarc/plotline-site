@@ -93,14 +93,44 @@ function deepFreeze<T>(o: T): T {
 const finished = (s: Session) => s.games.filter((g) => g.status === 'scored' || g.status === 'skipped')
 const turnsOf = (s: Session, id: string) => finished(s).filter((g) => playersOf(g).includes(id)).length
 
-/** Who goes on and where: every free court (not a closed one, T10.8) there are players for, the fewest turns first, then line order. */
+/** Every way to take `k` of a list, in list order. */
+function takes<T>(list: readonly T[], k: number): T[][] {
+  if (k === 0) return [[]]
+  return list.flatMap((x, i) => takes(list.slice(i + 1), k - 1).map((rest) => [x, ...rest]))
+}
+
+/** The fewest repeats one court's players can have: partners in doubles, opponents in singles. */
+function courtRepeats(s: Session, ids: string[]): number {
+  return ids.length === 2 ? history(s).opposed(ids[0], ids[1]) : fewestRepeats(s, ids)[0]
+}
+
+/**
+ * Who goes on and where: every free court (not a closed one, T10.8) there are players for, the fewest turns first, then
+ * line order. In Americano, players level on turns go by the fewest repeats between them before line order (user,
+ * 2027-01-02); when exactly one more courtful of them is left, its repeats count too. This is for one court; courts
+ * filled together are held to `fillAndCheck`'s own checks.
+ */
 function goingOn(s: Session): { courts: number[]; ids: string[] } {
+  const n = perCourt(s)
   const free = Array.from({ length: s.courts }, (_, i) => i + 1).filter((c) => !s.closed?.includes(c) && !on(s, c))
-  const courts = free.slice(0, Math.floor(s.line.length / perCourt(s)))
-  const ids = [...s.line]
-    .sort((a, b) => turnsOf(s, a) - turnsOf(s, b) || s.line.indexOf(a) - s.line.indexOf(b))
-    .slice(0, courts.length * perCourt(s))
-  return { courts, ids }
+  const courts = free.slice(0, Math.floor(s.line.length / n))
+  const ranked = [...s.line].sort((a, b) => turnsOf(s, a) - turnsOf(s, b) || s.line.indexOf(a) - s.line.indexOf(b))
+  const ids = ranked.slice(0, courts.length * n)
+  if (s.format !== 'americano' || courts.length !== 1) return { courts, ids }
+  const last = turnsOf(s, ids[n - 1])
+  const sure = ranked.filter((id) => turnsOf(s, id) < last)
+  const level = ranked.filter((id) => turnsOf(s, id) === last)
+  const [best] = takes(level, n - sure.length)
+    .map((picks) => {
+      const left = level.filter((id) => !picks.includes(id))
+      return {
+        ids: [...sure, ...picks],
+        repeats: courtRepeats(s, [...sure, ...picks]) + (left.length === n ? courtRepeats(s, left) : 0),
+        places: picks.reduce((sum, id) => sum + level.indexOf(id), 0),
+      }
+    })
+    .sort((a, b) => a.repeats - b.repeats || a.places - b.places)
+  return { courts, ids: best.ids }
 }
 
 /** Mexicano's teams for them: by level before any score, then by the standings, line order among equals. */
@@ -159,9 +189,20 @@ function canAvoid(ids: string[], met: (a: string, b: string) => number): boolean
 
 /** Fills the courts as the board does after every action, and holds the result to the rule. Returns the new games. */
 function fillAndCheck(before: Session, label: string): { after: Session; started: Game[] } {
-  const { courts, ids } = goingOn(before)
+  const { courts, ids: front } = goingOn(before)
   const after = fillCourts(before)
   const started = after.games.slice(before.games.length)
+  // Americano may mix courts filled together from further back (user, 2027-01-02): only among players level on turns,
+  // and only when the players at the front can't all avoid a repeat.
+  const mixes = before.format === 'americano' && courts.length > 1
+  const ids = mixes ? started.flatMap(playersOf) : front
+  if (mixes) {
+    const { partnered, opposed } = history(before)
+    const turns = (list: string[]) => list.map((id) => turnsOf(before, id)).sort((a, b) => a - b)
+    expect(turns(ids), `${label}: the fewest turns go on`).toEqual(turns(front))
+    if (canAvoid(front, before.play === 'singles' ? opposed : partnered))
+      expect(sorted(names(before, ids)), `${label}: no repeat to avoid, so line order`).toEqual(sorted(names(before, front)))
+  }
   // Nothing already there changes: ended games, and the games still on court.
   expect(after.games.slice(0, before.games.length), label).toEqual(before.games)
   expect(started.map((g) => [g.court, g.status]), `${label}: the courts filled, lowest first`).toEqual(courts.map((c) => [c, 'playing']))

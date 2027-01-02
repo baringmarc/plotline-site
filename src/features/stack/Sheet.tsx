@@ -31,7 +31,8 @@ interface SheetProps {
 
 /**
  * The board's dialog (T10.3a): a sheet from the bottom of a phone, a centred card on a wide screen. Focus moves in and
- * stays in, Escape and the backdrop close it, and focus goes back to the control that opened it.
+ * stays in, Escape and the backdrop close it, and focus goes back to the control that opened it. With one over another
+ * (a share card seen full screen, T13.1) only the one on top takes the keys.
  */
 export function Sheet({ title, onClose, children, role = 'dialog', fallbackFocus, lead, note, actions, className }: SheetProps) {
   const titleId = useId()
@@ -51,8 +52,13 @@ export function Sheet({ title, onClose, children, role = 'dialog', fallbackFocus
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose()
-      if (e.key !== 'Tab' || !panel.current) return
+      if (!panel.current || panel.current.parentElement !== [...document.querySelectorAll('.stack-sheet')].at(-1)) return
+      if (e.key === 'Escape') {
+        // React can take this sheet away before the one under it hears the same press, and it would be on top by then.
+        e.stopImmediatePropagation()
+        onClose()
+      }
+      if (e.key !== 'Tab') return
       const items = tabStops(panel.current)
       if (items.length === 0) return
       const [first, last] = [items[0], items[items.length - 1]]

@@ -699,20 +699,21 @@ html:has(.stack-start) { scroll-padding-bottom: calc(120px + env(safe-area-inset
 .sc-studio :is(.sc-sizes label, .sc-choice, .sc-parts label, .sc-file) { position: relative; }
 
 /* The frame is exactly the card's shape, as large as the room allows, so the box over it lines up with the picture. */
-.sc-preview { flex: 1; min-height: 0; container-type: size; display: grid; place-items: center; align-content: center; padding: 0; margin: 8px 16px 12px; }
-.sc-preview:has(.sc-hold) { --sc-hold: 28px; }
-.sc-frame { position: relative; width: min(100cqw, (100cqh - var(--sc-hold, 0px)) * var(--sc-w) / var(--sc-h)); aspect-ratio: var(--sc-w) / var(--sc-h); }
-.sc-preview img { display: block; border-radius: 14px; box-shadow: 0 10px 26px rgba(30, 20, 16, 0.24); }
+.sc-preview { --sc-wide: min(100cqw, 100cqh * var(--sc-w) / var(--sc-h)); position: relative; flex: 1; min-height: 0; container-type: size; display: grid; place-items: center; align-content: center; padding: 0; margin: 8px 16px 12px; }
+.sc-frame { position: relative; width: var(--sc-wide); aspect-ratio: var(--sc-w) / var(--sc-h); }
+.sc-preview img { display: block; cursor: zoom-in; border-radius: 14px; box-shadow: 0 10px 26px rgba(30, 20, 16, 0.24); }
 .sc-frame img { width: 100%; height: 100%; }
 .sc-clear img { box-shadow: none; }
 .sc-clear, .sc-picture.clear { background: repeating-conic-gradient(var(--panel) 0 25%, var(--surface) 0 50%) 0 0 / 24px 24px; }
 .sc-clear { border-radius: 14px; }
 /* A see-through sticker's text stands on the checks themselves (T12.1), so they follow the card's colours, not the theme. */
-.sc-clear.sc-checks-dark { background-image: repeating-conic-gradient(#5c4c43 0 25%, #6a584e 0 50%); }
-.sc-clear.sc-checks-light { background-image: repeating-conic-gradient(var(--sand) 0 25%, var(--warm-white) 0 50%); }
-.sc-pages { display: flex; gap: 12px; width: 100cqw; height: calc(100cqh - var(--sc-hold, 0px)); padding: 0 4px 12px; overflow-x: auto; scroll-snap-type: x mandatory; border-radius: 14px; }
+.sc-clear.sc-checks-dark, .scf-dark { background-image: repeating-conic-gradient(#5c4c43 0 25%, #6a584e 0 50%); }
+.sc-clear.sc-checks-light, .scf-light { background-image: repeating-conic-gradient(var(--sand) 0 25%, var(--warm-white) 0 50%); }
+.sc-pages { display: flex; gap: 12px; width: 100cqw; height: 100cqh; padding: 0 4px 12px; overflow-x: auto; scroll-snap-type: x mandatory; border-radius: 14px; }
 .sc-pages img { height: 100%; width: auto; aspect-ratio: var(--sc-w) / var(--sc-h); scroll-snap-align: center; }
-.sc-hold { margin: 0; padding-top: 8px; font-size: 13px; line-height: 20px; }
+/* T13.1: opens the card full screen. Beside the picture's top corner where there's room, in the corner where there isn't. */
+.sc-corner { position: absolute; top: calc(50% - var(--sc-wide) * var(--sc-h) / var(--sc-w) / 2 + 8px); left: min(100% - 52px, 50% + var(--sc-wide) / 2 + 8px); display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 14px; background: var(--surface); color: var(--text); box-shadow: 0 2px 10px rgba(30, 20, 16, 0.24); cursor: pointer; }
+.sc-pages + .sc-corner { top: 8px; left: calc(100% - 52px); }
 .sc-box { position: absolute; min-width: 44px; min-height: 44px; padding: 0; border: 2px dashed rgba(255, 255, 255, 0.85); border-radius: 12px; background: transparent; box-shadow: 0 0 0 1px rgba(20, 14, 12, 0.5); cursor: grab; touch-action: none; }
 .sc-box:active { cursor: grabbing; }
 
@@ -761,4 +762,43 @@ html:has(.stack-start) { scroll-padding-bottom: calc(120px + env(safe-area-inset
 @media (min-width: 900px) and (min-height: 600px) {
   .sb-sheet.sc-studio { max-width: 980px; height: min(820px, 100dvh - 48px); border-radius: 26px; }
   .sc-panel { border-radius: 26px 0 26px 0; }
+}
+
+/* T13.1: a card seen full screen, over the studio. Nothing lies over the picture, and no text here or in the studio can
+   be selected, so a press and hold reaches the image itself. */
+.sc-studio, .scf { -webkit-user-select: none; user-select: none; }
+.sb-backdrop:has(> .scf) { padding: 0; }
+.sb-sheet.scf { gap: 0; max-width: none; height: 100dvh; max-height: none; padding: 6px 0 calc(10px + env(safe-area-inset-bottom, 0px)); border-radius: 0; background: var(--bg); box-shadow: none; overflow: hidden; }
+.scf .sb-sheet-head { flex: none; align-items: flex-start; gap: 8px; padding: 0 8px 6px 16px; }
+.scf .sb-sheet-title { display: grid; align-content: center; min-height: 44px; }
+.stack-sheet .scf .sb-sheet-head h2 { font-size: 18px; }
+.scf .sb-sheet-title p { margin: 0; font-size: 13px; line-height: 18px; }
+.scf .sb-sheet-head .sb-icon-btn { margin: 0; }
+.scf-count { flex: none; font-weight: 700; font-size: 14px; line-height: 44px; }
+.scf-stage { flex: 1; min-height: 0; margin: 0 12px; }
+/* The picture's own shape, as large as its room allows. */
+.scf-stage, .scf-page { container-type: size; display: grid; place-items: center; }
+.scf-picture { display: block; width: min(100cqw, 100cqh * var(--scf-w) / var(--scf-h)); aspect-ratio: var(--scf-w) / var(--scf-h); box-shadow: 0 6px 20px rgba(30, 20, 16, 0.24); }
+.scf-dark, .scf-light { background-size: 24px 24px; box-shadow: none; }
+.scf-row { position: relative; display: flex; gap: 12px; width: 100cqw; height: 100cqh; overflow: auto hidden; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; }
+.scf-page { flex: 0 0 100%; scroll-snap-align: center; scroll-snap-stop: always; }
+.scf-row:focus-visible { outline: 3px solid var(--highlight); outline-offset: 2px; }
+.scf-err { flex: none; margin: 10px 16px 0; }
+.scf .sc-actions { flex: none; width: min(480px, 100% - 32px); margin: 10px auto 0; }
+/* A wide screen or a phone on its side: the title and Close stand beside the picture, which gets their height. */
+@media (min-width: 560px) and (min-aspect-ratio: 5/4) {
+  .sb-sheet.scf { display: grid; grid-template: auto auto minmax(0, 1fr) auto auto / 148px minmax(0, 1fr) 148px; padding-top: 10px; }
+  .scf .sb-sheet-head { display: contents; }
+  .scf .sb-sheet-title { grid-area: 1 / 1 / 4 / 2; align-self: start; padding-left: 16px; }
+  .scf .sb-sheet-head .sb-icon-btn { grid-area: 1 / 3; justify-self: end; margin-right: 8px; }
+  .scf-count { grid-area: 2 / 3; justify-self: end; margin-right: 18px; line-height: 1.4; }
+  .scf-stage { grid-area: 1 / 2 / 4 / 3; margin: 0; }
+  .scf-err { grid-area: 4 / 1 / 5 / 4; }
+  .scf .sc-actions { grid-area: 5 / 1 / 6 / 4; }
+}
+/* On a phone on its side Save and Share do too, or the picture would be no larger than in the studio. */
+@media (min-width: 560px) and (min-aspect-ratio: 5/4) and (max-height: 500px) {
+  .scf-stage { grid-row: 1 / 6; }
+  .scf-err { grid-area: 4 / 1 / 6 / 2; align-self: end; margin: 0 0 0 16px; }
+  .scf .sc-actions { grid-area: 5 / 3; grid-template-columns: minmax(0, 1fr); width: 124px; margin: 0 16px 0 8px; }
 }

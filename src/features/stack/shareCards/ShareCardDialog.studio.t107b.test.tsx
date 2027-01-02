@@ -446,8 +446,8 @@ describe('the card studio: focus and the way out (T10.7b)', () => {
 
   it.each(['Escape', 'the backdrop', 'Close'])('%s closes it, and the focus goes back to what opened it', async (how) => {
     const user = await openFromPage()
-    // A click inside isn't a way out.
-    await user.click(await preview())
+    // A click inside isn't a way out. (On the title: a click on the picture opens it full screen, T13.1.)
+    await user.click(dialog().getByRole('heading', { name: share.dialogTitle }))
     await openTab(user, 'show')
     expect(dialogEl()).toBeInTheDocument()
     if (how === 'Escape') await user.keyboard('{Escape}')

@@ -1,22 +1,23 @@
 /**
  * The card studio (T8.7, T10.7b): a large preview, Story or Post, and tabs for the font, the court (or your own photo),
- * the layout and what's shown, with Save and Share always in view. Everything is drawn on this device; the font, the
+ * the layout and what's shown, with Save and Share always in view; the preview opens full screen (T13.1). Everything is drawn on this device; the font, the
  * layout and the hidden parts are remembered on it. The standings card has a font, a court and a size.
  */
-import { useEffect, useId, useMemo, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { paddleStack } from '../../../config/paddleStack'
 import { scoringOf } from '../engine'
-import { Icon } from '../Icon'
 import { Sheet } from '../Sheet'
-import { saveImages, shareOrDownloadMany } from '../shareImage'
 import { Tabs } from '../Tabs'
 import type { Session } from '../types'
 import { BACKGROUNDS, cardTheme, DEFAULT_DARKNESS, loadPhoto, releasePhoto, type CardBackground } from './backgrounds'
+import { CardActions, type Send } from './CardActions'
 import { groupCardPages, playerCardData, type CardSize } from './cardData'
+import { CardFullScreen } from './CardFullScreen'
 import { CardPreview } from './CardPreview'
 import { drawGroupCard, drawPlayerCard } from './drawCard'
 import { isInAppBrowser } from './inApp'
 import { loadCardLayout, saveCardLayout, showPart, type CardLayout } from './layout'
+import type { DrawnAs } from './picture'
 import { CourtTab, FontTab, LayoutTab, PHOTO, ShowTab } from './StudioTabs'
 
 const { share } = paddleStack
@@ -37,10 +38,31 @@ interface Choices {
   layout: CardLayout
 }
 
+/** The PNGs (one, or the standings card's images) and the choices they were drawn with. */
+interface Drawn {
+  blobs: Blob[]
+  key: Choices
+}
+
 const sameChoices = (a: Choices, b: Choices) => (Object.keys(a) as (keyof Choices)[]).every((k) => a[k] === b[k])
+/** The same picks, on a board that may have moved on. */
+const samePicks = (a: Choices, b: Choices) => sameChoices({ ...a, session: b.session }, b)
 
 const backgroundOf = (choice: string, photo: CanvasImageSource | null): CardBackground =>
   choice === PHOTO && photo ? { kind: 'photo', image: photo } : { kind: 'builtin', id: choice }
+
+const playerOf = ({ session, playerId }: Choices) => session.players.find((p) => p.id === playerId)
+
+const drawnAs = (c: Choices): DrawnAs => ({ size: c.size, look: playerOf(c) ? c.layout.look : null, dark: cardTheme(backgroundOf(c.choice, c.photo)).dark })
+
+/** The pictures with the names they're saved and shared under. */
+function named({ blobs, key }: Drawn) {
+  const player = playerOf(key)
+  return blobs.map((blob, i) => ({
+    blob,
+    fileName: player ? share.playerFileName(player.name) : blobs.length > 1 ? share.groupPageFileName(i + 1) : share.groupFileName,
+  }))
+}
 
 /** Draws the player's card (with `playerId`), or the standings card's images (T9.1: more than one for a long list), dated now. */
 function drawFor({ session, playerId, size, choice, photo, darkness, layout }: Choices): Promise<Blob[]> {
@@ -62,10 +84,13 @@ export function ShareCardDialog({ session, playerId, onClose }: { session: Sessi
   const [photo, setPhoto] = useState<CanvasImageSource | null>(null)
   const [darkness, setDarkness] = useState(DEFAULT_DARKNESS)
   const [layout, setLayout] = useState<CardLayout>(loadCardLayout)
-  // The preview's PNGs (one, or the standings card's images) and the choices they were drawn with.
-  const [drawn, setDrawn] = useState<{ blobs: Blob[]; key: Choices } | null>(null)
+  const [drawn, setDrawn] = useState<Drawn | null>(null)
+  // The card asked for full screen: the image tapped, and the pictures it opened with, which a later redraw doesn't
+  // change. There are none yet while the preview still shows what was picked before; picking something else drops it.
+  const [full, setFull] = useState<{ page: number; asked: Choices; drawn: Drawn | null } | null>(null)
   const [failed, setFailed] = useState(false)
   const [busy, setBusy] = useState(false)
+  const panel = useRef<HTMLDivElement>(null)
 
   // Read once: whether this is an in-app browser, and whether it's a touch screen.
   const [inApp] = useState(() => typeof navigator !== 'undefined' && isInAppBrowser(navigator.userAgent ?? ''))
@@ -90,12 +115,15 @@ export function ShareCardDialog({ session, playerId, onClose }: { session: Sessi
       drawFor(choices).then(
         (blobs) => {
           if (!live) return
-          setDrawn({ blobs, key: choices })
+          const next = { blobs, key: choices }
+          setDrawn(next)
+          setFull((f) => (!f || f.drawn ? f : samePicks(f.asked, choices) ? { ...f, drawn: next } : null))
           setFailed(false)
         },
         () => {
           if (!live) return
           setDrawn(null)
+          setFull((f) => (f?.drawn ? f : null))
           setFailed(true)
         },
       )
@@ -129,19 +157,13 @@ export function ShareCardDialog({ session, playerId, onClose }: { session: Sessi
     saveCardLayout(next)
   }
 
-  const send = async (how: typeof saveImages | typeof shareOrDownloadMany) => {
+  const send = async (how: Send) => {
     if (!drawn) return
     setFailed(false)
     setBusy(true)
     try {
       // The preview's PNG when it matches what's picked (the usual case, so the share sheet opens at once); otherwise draw it now.
-      const blobs = sameChoices(drawn.key, choices) ? drawn.blobs : await drawFor(choices)
-      await how(
-        blobs.map((blob, i) => ({
-          blob,
-          fileName: player ? share.playerFileName(player.name) : blobs.length > 1 ? share.groupPageFileName(i + 1) : share.groupFileName,
-        })),
-      )
+      await how(named(sameChoices(drawn.key, choices) ? drawn : { blobs: await drawFor(choices), key: choices }))
     } catch {
       setFailed(true)
     } finally {
@@ -166,6 +188,7 @@ export function ShareCardDialog({ session, playerId, onClose }: { session: Sessi
     },
   ]
 
+  const opened = full?.drawn
   return (
     <Sheet
       title={share.dialogTitle}
@@ -186,19 +209,15 @@ export function ShareCardDialog({ session, playerId, onClose }: { session: Sessi
     >
       <CardPreview
         blobs={drawn?.blobs ?? null}
-        drawnAs={{
-          size: drawn?.key.size ?? size,
-          look: player ? (drawn?.key.layout.look ?? layout.look) : null,
-          dark: cardTheme(backgroundOf(drawn?.key.choice ?? picked, drawn?.key.photo ?? photo)).dark,
-        }}
+        drawnAs={drawnAs(drawn?.key ?? choices)}
         failed={failed}
         size={size}
         layout={player ? shown : null}
         onLayout={(next) => setLayout(placed(next))}
         onLayoutDone={(next) => commit(placed(next))}
-        hint={!inApp && touch}
+        onOpen={(page) => setFull({ page, asked: choices, drawn: drawn && sameChoices(drawn.key, choices) ? drawn : null })}
       />
-      <div className="sc-panel">
+      <div ref={panel} className="sc-panel">
         <Tabs label={share.dialogTitle} look="sc" wide={false} open={tab} onOpen={setTab} tabs={player ? [font, court, ...playerTabs] : [font, court]} />
         {failed && (
           <p className="err" role="alert">
@@ -206,17 +225,20 @@ export function ShareCardDialog({ session, playerId, onClose }: { session: Sessi
           </p>
         )}
         {inApp && <p className="sc-inapp">{share.inAppNote}</p>}
-        <div className="sc-actions">
-          <button type="button" className="sc-save" disabled={!drawn || busy} onClick={() => void send(saveImages)}>
-            <Icon name="save" size={20} />
-            {share.saveButton}
-          </button>
-          <button type="button" className="sc-share" disabled={!drawn || busy} onClick={() => void send(shareOrDownloadMany)}>
-            <Icon name="share" size={20} />
-            {share.shareButton}
-          </button>
-        </div>
+        <CardActions disabled={!drawn || busy} onSend={(how) => void send(how)} />
       </div>
+      {opened && (
+        <CardFullScreen
+          blobs={opened.blobs}
+          drawnAs={drawnAs(opened.key)}
+          startAt={Math.min(full.page, opened.blobs.length - 1)}
+          note={inApp ? share.full.inAppNote : touch ? share.full.holdNote : undefined}
+          send={(how) => how(named(opened))}
+          onClose={() => setFull(null)}
+          // The button that opened it goes while a card can't be drawn.
+          fallbackFocus={() => panel.current?.closest<HTMLElement>('.sb-sheet') ?? null}
+        />
+      )}
     </Sheet>
   )
 }

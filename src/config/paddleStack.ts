@@ -82,7 +82,7 @@ export const paddleStack = {
       badge: "New partners",
       hint: "A new partner every game.",
       details:
-        "The waiting players with the fewest games take the free court, with the partners they’ve had least, so over the night everyone partners as many people as the numbers allow. Everyone keeps their own wins, losses and points. In singles it’s a new opponent every game. Partners change every game, so pairs can’t be locked.",
+        "The waiting players with the fewest games take the free court, with the partners they’ve had least, so over the night everyone partners as many people as the numbers allow. Once the same four run out of new partners, it mixes them with the others, so someone may play two games in a row. Everyone keeps their own wins, losses and points. In singles it’s a new opponent every game. Partners change every game, so pairs can’t be locked.",
     },
     {
       id: "winners-split",
@@ -438,9 +438,22 @@ export const paddleStack = {
     drawing: "Making the card…",
     /** Inside Messenger, Facebook or Instagram, whose browser blocks downloads and sharing (T8.7). */
     inAppNote:
-      "This app’s browser can’t save or share images. Press and hold the card to save it, or open this page in Safari or Chrome (••• → Open in browser).",
-    /** Under the preview on other touch screens. */
-    holdHint: "You can also press and hold the card to save it.",
+      "This app’s browser can’t save or share images. Tap the card, then press and hold it to save it, or open this page in Safari or Chrome (••• → Open in browser).",
+    /** A card seen full screen (T13.1). */
+    full: {
+      /** The button in the corner of the studio's preview. */
+      open: "See the card full screen",
+      title: "Your card",
+      alt: "The card",
+      /** Each image, when the standings take more than one. */
+      pageAlt: (n: number, of: number) => `Image ${n} of ${of}`,
+      count: (n: number, of: number) => `${n} of ${of}`,
+      /** On a touch screen: Save puts the image in Files on an iPhone, and this puts it in Photos. */
+      holdNote: "Press and hold to save it to Photos.",
+      /** Inside Messenger, Facebook or Instagram, in its place. */
+      inAppNote:
+        "This app’s browser can’t save or share images. Press and hold the card to save it, or open this page in Safari or Chrome (••• → Open in browser).",
+    },
     /** The player card's labels (with `record` in the standings). */
     winRateLabel: "Win rate",
     streakLabel: "Best streak",
@@ -687,7 +700,7 @@ export const paddleStack = {
       },
       {
         title: "Americano (Round Robin) and Mexicano",
-        body: "Both change partners, and the players with the fewest games go on first. Americano (Round Robin) gives everyone a new partner every game for as long as the numbers allow. Mexicano matches the four by the standings, 1st and 4th against 2nd and 3rd, so games stay close. Both mix best with a few players waiting: with nobody waiting, the same four go back on. Each player keeps their own wins, losses and points.",
+        body: "Both change partners, and the players with the fewest games go on first. Americano (Round Robin) gives everyone a new partner every game for as long as the numbers allow, and mixes the whole line to do it, so now and then someone plays two games in a row. Mexicano matches the four by the standings, 1st and 4th against 2nd and 3rd, so games stay close. Both mix best with a few players waiting: with nobody waiting, the same four go back on. Each player keeps their own wins, losses and points.",
       },
       {
         title: "Skill groups and Winners vs Losers",
@@ -703,7 +716,7 @@ export const paddleStack = {
       },
       {
         title: "Standings, recap and cards",
-        body: "The standings rank by wins, then Win %, and show each player’s last five games. End session shows the top three, the highlights and every game, on your screen and on the link. There, a player who picks their own name also sees their games and stats, such as their best partner and best win streak. Tap a name in the standings to make that player a card for their story: choose the font, the court or your own photo, and in most layouts how see-through the card is.",
+        body: "The standings rank by wins, then Win %, and show each player’s last five games. End session shows the top three, the highlights and every game, on your screen and on the link. There, a player who picks their own name also sees their games and stats, such as their best partner and best win streak. Tap a name in the standings to make that player a card for their story: choose the font, the court or your own photo, and in most layouts how see-through the card is. Tap the card to see it full screen, with Save and Share; on a phone, press and hold it there to save it to your photos.",
       },
       {
         title: "Put the courts on a TV",
