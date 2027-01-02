@@ -716,7 +716,7 @@ export const paddleStack = {
       },
       {
         title: "Standings, recap and cards",
-        body: "The standings rank by wins, then Win %, and show each player’s last five games. End session shows the top three, the highlights and every game, on your screen and on the link. There, a player who picks their own name also sees their games and stats, such as their best partner and best win streak. Tap a name in the standings to make that player a card for their story: choose the font, the court or your own photo, and in most layouts how see-through the card is.",
+        body: "The standings rank by wins, then Win %, and show each player’s last five games. End session shows the top three, the highlights and every game, on your screen and on the link. There, a player who picks their own name also sees their games and stats, such as their best partner and best win streak. Tap a name in the standings to make that player a card for their story: choose the font, the court or your own photo, and in most layouts how see-through the card is. Tap the card to see it full screen, with Save and Share; on a phone, press and hold it there to save it to your photos.",
       },
       {
         title: "Put the courts on a TV",
